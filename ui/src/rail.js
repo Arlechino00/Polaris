@@ -1,6 +1,7 @@
 // Right rail, in three tabs: Decide (what waits for the officer), Shelters (list, then one shelter's
 // analysis with its sensor charts) and Nodes (what needs a technician, then every node's health).
 import { droneSvg } from './drone.js'
+import { nodeSchematic } from './schematic.js'
 import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
 
 const STATUS = {
@@ -177,14 +178,14 @@ export function shelterList(v) {
 
 // One sensor field over time, only when the node reported it at least twice.
 const FIELDS = [
-  { id: 'occ', title: 'People inside', unit: '', type: 'shelter_status', get: (e, p) => (e.space_left != null ? (e.capacity ?? p.capacity) - e.space_left : null),
+  { id: 'occ', title: 'People inside', src: 'staff tally · LD2410 radar', unit: '', type: 'shelter_status', get: (e, p) => (e.space_left != null ? (e.capacity ?? p.capacity) - e.space_left : null),
     lines: (p) => (p.capacity ? [{ y: p.capacity, label: `capacity ${p.capacity}`, kind: 'info' }] : []), min: 0, stepped: true },
-  { id: 'co', title: 'CO', unit: 'ppm', type: 'shelter_env', get: (e) => e.co_ppm,
+  { id: 'co', title: 'CO', src: 'ZE03 electrochemical', unit: 'ppm', type: 'shelter_env', get: (e) => e.co_ppm,
     lines: () => [{ y: 30, label: 'warn 30', kind: 'warn' }, { y: 50, label: 'alarm 50', kind: 'alarm' }], min: 0, mark: true },
-  { id: 'co2', title: 'CO₂', unit: 'ppm', type: 'shelter_env', get: (e) => e.co2_ppm, lines: () => [{ y: 1500, label: 'warn 1,500', kind: 'warn' }], min: 0, mark: true },
-  { id: 'temp', title: 'Temperature', unit: '°C', type: 'shelter_env', get: (e) => e.temp_c, lines: () => [] },
-  { id: 'pm25', title: 'PM2.5', unit: 'µg/m³', type: 'shelter_env', get: (e) => e.pm25, lines: () => [], min: 0 },
-  { id: 'batt', title: 'Battery', unit: '%', type: 'heartbeat', get: (e) => e.batt_pct, lines: () => [{ y: 25, label: 'swap 25 %', kind: 'warn' }], min: 0 },
+  { id: 'co2', title: 'CO₂', src: 'no CO₂ sensor on the kit', unit: 'ppm', type: 'shelter_env', get: (e) => e.co2_ppm, lines: () => [{ y: 1500, label: 'warn 1,500', kind: 'warn' }], min: 0, mark: true },
+  { id: 'temp', title: 'Temperature', src: 'PMS5003T', unit: '°C', type: 'shelter_env', get: (e) => e.temp_c, lines: () => [] },
+  { id: 'pm25', title: 'PM2.5', src: 'PMS5003T laser', unit: 'µg/m³', type: 'shelter_env', get: (e) => e.pm25, lines: () => [{ y: 150, label: 'smoke 150', kind: 'warn' }], min: 0 },
+  { id: 'batt', title: 'Battery', src: 'node supply', unit: '%', type: 'heartbeat', get: (e) => e.batt_pct, lines: () => [{ y: 25, label: 'swap 25 %', kind: 'warn' }], min: 0 },
 ]
 
 export function sensorSeries(events, p) {
@@ -226,7 +227,7 @@ export function shelterDetail(v, id) {
   const node = nodeHealth(v).find((n) => n.id === p.id)
   const charts = series.map((s) => {
     const last = s.points[s.points.length - 1]
-    return `<figure class="ch"><figcaption>${esc(s.title)} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
+    return `<figure class="ch"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
   }).join('')
   const table = ev.length
     ? `<details class="tbl"><summary>All readings <span>${ev.length}</span>${CHEV_DOWN}</summary><table><thead><tr><th>Time</th><th>Type</th><th>Values</th></tr></thead><tbody>${[...ev].reverse().map((e) => `<tr><td>${hmz(e.rx_ts)}</td><td>${esc(WHAT[e.type] || e.type)}</td><td>${esc(LATEST.map(([k, f]) => (e[k] != null ? f(e[k]) : null)).filter(Boolean).concat(e.space_left != null ? [`${e.space_left} places left`] : [], e.batt_pct != null ? [`battery ${e.batt_pct} %`] : []).join(' · ') || '–')}</td></tr>`).join('')}</tbody></table></details>`
@@ -342,7 +343,9 @@ export function nodesTab(v) {
   const table = nodes.length
     ? `<h3>All nodes <small>${nodes.length}</small></h3><div class="nhead"><span>Node</span><span>Kind</span><span>Last packet</span><span>Battery</span><span>Sensors</span><span>Last reset</span></div>${nodes.map((n) => nodeRow(n)).join('')}`
     : '<p class="quiet">No node has reported in this event log.</p>'
-  return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${table}`, count: items.length }
+  const sn = nodes.find((n) => n.kind === 'shelter')
+  const wiring = `<h3>Shelter node wiring${sn ? ` <small>${esc(sn.id)} · live from its last heartbeat</small>` : ''}</h3>${nodeSchematic(sn)}`
+  return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${table}${wiring}`, count: items.length }
 }
 
 // ---------------------------------------------------------------- officer register (create, bind, retire)

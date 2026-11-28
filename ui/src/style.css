@@ -727,3 +727,31 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
   .drone-live .props path { animation: none; }
   .drone-chip .drone-ic { transition: none; }
 }
+
+/* ---------------------------------------------------------------- shelter node wiring (live sensor_ok) */
+.sx { display: block; width: 100%; height: auto; margin: 6px 0 10px; }
+.sx text { fill: var(--ink); }
+.sx-mcu { fill: var(--ink); }
+.sx .sx-mcu-t { fill: var(--white) !important; }
+.sx-box rect { fill: var(--white); stroke: var(--ink); stroke-width: 2; }
+.sx-box.s-off rect { stroke: var(--red); }
+.sx-box.s-unk rect { stroke: var(--ink-3); }
+.sx-box.s-local rect { stroke: var(--ink-3); }
+.sx-strike { stroke: var(--red); stroke-width: 2; }
+.sx-part { font: 700 14px/1 var(--cond); letter-spacing: .02em; }
+.sx-sub { font: 500 12px/1 var(--sans); fill: var(--ink-2) !important; }
+.sx-st { font: 700 11px/1 var(--cond); letter-spacing: .08em; }
+.s-off .sx-st { fill: var(--red) !important; }
+.sx-wire { stroke: var(--ink); stroke-width: 2; fill: none; }
+.sx-dot { fill: var(--ink); }
+.sx-pin { font: 600 11px/1 var(--cond); letter-spacing: .04em; fill: var(--ink-2) !important; }
+.sx-rail { stroke: var(--ink); stroke-width: 2.5; }
+.sx-gnd { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 2 3; }
+.sx-drop { stroke: var(--ink-3); stroke-width: 1.5; }
+.sx-t { width: 100%; border-collapse: collapse; font: 500 13px/18px var(--sans); }
+.sx-t th, .sx-t td { text-align: left; vertical-align: top; padding: 6px 6px 6px 0; border-top: 1px solid var(--line); }
+.sx-t thead th { font: 700 12px/16px var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); border-top: 0; }
+.sx-t tbody th { font: 700 14px/18px var(--cond); white-space: nowrap; }
+.sx-t small { display: block; font: 500 12px/16px var(--sans); color: var(--ink-2); }
+.sx-t tr.s-off small:first-of-type { color: var(--red); font-weight: 700; }
+figcaption .src { display: block; font: 500 12px/16px var(--sans); font-style: normal; color: var(--ink-2); }
