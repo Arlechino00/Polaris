@@ -102,7 +102,7 @@ Read it with any serial monitor at 115200, or a one-line pyserial read.
 - ✅ `hosttest/countertest`: reboots never reuse a counter, and every storage-failure path stops sending, with the fault latched. Mutation-checked: removing the write check or the open check makes the test fail.
 - ✅ `nodes/gateway/tests/test_flash_guard.py`: a second upload of the same (node, key) is refused. Compile-only and failed uploads aren't recorded.
 - ✅ **Flashed and running on the kit** (ESP32-S3, 16 MB flash, 8 MB PSRAM, native USB-Serial/JTAG on `/dev/ttyACM0`). Encrypted frames reach `gateway.py --link serial`, verified and assessed. The counter skips a full reserved block on every reboot, so there's no reuse.
-- ⏸ **Sensors blocked on the kit's power supply (28 Nov).** With the sensors unpowered, the diag line shows 1–5 bytes per UART since boot, the MQ-5 at about 107 mV (so **no over-voltage at GPIO10**), and the detector contact open, which correctly fails safe as an alarm.
+- ⏸ **Sensors blocked on the kit's power supply (28 Nov).** With the sensors unpowered, the diag line shows 1–5 bytes per UART since boot, the MQ-5 at about 107 mV (so **no over-voltage at GPIO10**), and the detector contact open, which fails closed (reads as an alarm).
 - ❌ **Sensor parsers not yet checked against real frames.** The sensor parsers (ZE03 decimals, LD2410 frame layout, PMS5003T word order) follow the public protocol descriptions and need checking against the real modules.
 - ❌ BLE has not been tested against `gateway.py --link ble`.
 - ⚠️ Check that the MQ-5 module's analog output stays ≤ 3.3 V at GPIO10. Divide it if the module runs at 5 V.

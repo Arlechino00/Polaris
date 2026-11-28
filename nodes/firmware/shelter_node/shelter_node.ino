@@ -411,6 +411,7 @@ void setup() {
   send_heartbeat();
 }
 
+#if DIAG_EVERY_MS > 0
 static void diag() {
   static uint32_t last = 0;
   if (millis() - last < DIAG_EVERY_MS) return;
@@ -422,6 +423,7 @@ static void diag() {
                 (unsigned long)analogReadMilliVolts(PIN_MQ5), r.mq_base_mv, r.gas_rel, r.gas,
                 digitalRead(PIN_EXT_GAS), r.gas_alarm, ctr.fault);
 }
+#endif
 
 void loop() {
   poll_co();
@@ -430,7 +432,9 @@ void loop() {
   sample_mq5();
   sample_ext_gas();
   poll_button();
+#if DIAG_EVERY_MS > 0
   diag();
+#endif
 
   uint32_t now = millis();
   Local s = local_state();
