@@ -62,6 +62,7 @@ Sample: [`data/node_events.sample.jsonl`](../../data/node_events.sample.jsonl), 
 - **`shelter_env` fields, all optional:** `co_ppm`, `co2_ppm`, `gas`, `gas_rel`, `gas_alarm`, `smoke`, `pm25`, `temp_c`, `rh`, `water`, `door` (`open`/`locked`), `power` (`ok`/`lost`), `presence` (`none`/`moving`/`still`/`moving_still`).
 - **A missing field means not sensed, never zero or false.**
 - **MQ readings are `gas` / `gas_rel` only, never ppm.** `co_ppm` comes from the electrochemical ZE03-CO.
+- `heartbeat` carries `uptime_s`, `reset_reason` (esp_reset_reason_t) and `sensor_ok` (bitmask, see `nodes/firmware/README.md`), plus `batt_mv` / `batt_pct` if the node has a battery.
 - `node_silent` fires once after 3 missed heartbeat intervals (`heartbeat_s` in `nodes.json`). `node_back` fires on the node's next verified frame.
 
 ## Files
