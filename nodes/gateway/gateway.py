@@ -104,6 +104,7 @@ class Gateway:
         # flagged node_silent (last_rx_ts None = not heard since the gateway started).
         start = self.clock()
         self.last_rx: dict[int, tuple[float, str | None]] = {n: (start, None) for n in registry.nodes}
+        self.last_link: dict[int, str] = {}
         self.silent: set[int] = set()
         self.pseudonyms = Pseudonyms(registry.all_keys(), self.replay, clock)
         self.legacy_warned: set[int] = set()
@@ -177,12 +178,13 @@ class Gateway:
             silent_s = round(self.clock() - last_t, 1)
             self._write(self._liveness("node_back", node, h.node_id, last_ts, silent_s), node)
         self.last_rx[h.node_id] = (self.clock(), rx_ts)
+        self.last_link[h.node_id] = link
 
         event = {"v": 1, "node": node["name"], "node_id": h.node_id, "key_id": h.key_id, "type": msg_type}
         event.update(fields)
         if "edge_ref" in fields:
             event["edge"] = self.reg.edge_map.get(f"{node['name']}:{fields['edge_ref']}")
-        for meta in ("deployed_by", "deployed_ts", "site", "lon", "lat"):
+        for meta in ("deployed_by", "deployed_ts", "site"):
             if meta in node:
                 event[meta] = node[meta]
         event.update({"rx_ts": rx_ts, "seq": h.seq, "auth": "ok", "link": link})
@@ -211,16 +213,16 @@ class Gateway:
                 self.second_opinion.submit(event, feats)
         if self.recon is not None:
             try:
-                self.recon.maybe_emit(event, node)
-            except Exception:
-                pass  # recon trigger must never drop or crash event handling
+                self.recon.maybe_emit(event, node, last_link=self.last_link.get(event.get("node_id")))
+            except Exception as e:
+                print(f"gateway: recon trigger failed: {e!r}", file=sys.stderr)
 
     def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
         ev = {
             "v": 1, "node": node["name"], "node_id": node_id, "type": kind,
             "last_rx_ts": last_rx_ts, "silent_s": silent_s, "rx_ts": self.wallclock(), "auth": "gateway",
         }
-        for meta in ("deployed_by", "deployed_ts", "site", "lon", "lat"):
+        for meta in ("deployed_by", "deployed_ts", "site"):
             if meta in node:
                 ev[meta] = node[meta]
         return ev

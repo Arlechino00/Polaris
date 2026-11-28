@@ -140,7 +140,7 @@ For each **escalated** event, a second opinion goes to `data/build/second_opinio
 ## Candidate-site recon & drone-placed nodes (SITE-2-NODES)
 
 - **Node → site recon trigger (`recon.py`):** when a verified hazard (`shelter_env` gas/CO ≥ 30/severity ≥ 3, `road_blocked`, `gnss_interference`, `node_silent`) hits a node bound to a candidate site (`site: "C-001"` in `nodes.json`) or within `300 m` (`SCENARIO`) of a candidate in `data/out/sites.geojson`, the gateway appends a deduped request to `data/build/site_recon_requests.jsonl` so the `SITE-2` drone queue prioritizes that site.
-- **Drone-placed ground sensors (`SIMULATED`):** optional `deployed_by: "drone"`, `deployed_ts` (UTC ISO-8601, starts the SITE-2 settle window), `site`, `lon`, and `lat` fields pass through from `nodes.json` into `node_events.jsonl`. `nodes/demo/drone_drop.py` simulates a drone dropping a quiet-profile (47 B v2) node at a candidate medical-tent or shelter site and feeding its authenticated frames through the real `Gateway`. No physical drone hardware exists at the hackathon.
+- **Drone-placed ground sensors (`SIMULATED`):** optional `deployed_by: "drone"`, `deployed_ts` (UTC ISO-8601, starts the SITE-2 settle window), and `site` (id only; `lon`/`lat` stay in `nodes.json` and are never copied into IFACE-2 events) pass through into `node_events.jsonl`. `nodes/demo/drone_drop.py` simulates a drone dropping a quiet-profile (47 B v2) node at a candidate medical-tent or shelter site and feeding its authenticated frames through the real `Gateway`. No physical drone hardware exists at the hackathon.
 
 ## Files
 
