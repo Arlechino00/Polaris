@@ -21,7 +21,7 @@
 | 0 s | **Press and hold the detector's TEST button** (replay: it fires on its own) | — | — |
 | +1 s | "The node sees it first. The alarm sounds locally, no network needed." | Kit LED flashes red and the buzzer sounds | (physical) |
 | +1 s | "The gateway verifies the message: encrypted, authenticated, replay-protected." | Escalation card: *S1 · real event · severity 5/5* with its proof row | the model reading says "synthetic + officer decisions" |
-| +5 s | "A second reading confirms it, and the engine acts." | S1 is struck **unusable**, its margin goes to 0, new arrivals are reassigned to S2–S4 | — |
+| +5 s | "A second reading confirms it, and the engine acts." | S1 is struck **unusable**, its margin goes to 0, new arrivals are reassigned to remaining usable shelters outside the hazard polygon (S2, S4; S3 only with a live L3 override) | — |
 | +10 s | "The system never evacuates on its own. The officer decides." | Evacuation request with its proof → presenter clicks **Approve** | `layer: human` in the log |
 | +20 s | "And every decision teaches the model." (optional) | Escalation card → **Real event** | Officer log: "confirmed" |
 
@@ -32,7 +32,7 @@ If the kit doesn't trigger within 10 s, say *"let me show you the recorded run"*
 - **Replay** events carry `link: sim` and key id 9, which is `REPLAY`.
 - **Mesh simulator** events carry `link: meshsim`, which is `SIMULATED`.
 - **Places, blocks and capacities** come from the scenario file: `SCENARIO`.
-- ⚠️ **Open:** the engine currently sets `status_source: "LIVE HW"` for any node-backed shelter. It should come from the event's `link` (ENGINE-1 owner), so the replay never reads as live.
+- The engine maps each event's `link` to its display label (`LINK_SOURCE` in `engine/engine.py`), so replays read as `REPLAY` rather than `LIVE HW`.
 
 ## Rehearse and log
 ```sh

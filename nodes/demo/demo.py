@@ -40,6 +40,7 @@ SHELTER = "S1"
 
 RUN_FILES = ["node_events.jsonl", "node_rejects.log", "escalations.jsonl", "officer_decisions.jsonl",
              "second_opinions.jsonl", "gateway_state.json"]
+UI_RUN_FILES = ["decisions.jsonl", "escalation_decisions.jsonl"]
 
 # Replay timeline (seconds after the trigger cue). Mirrors what the kit sends when the
 # detector's TEST button is held: an alarm, then the 5 s alarm re-report that confirms it.
@@ -62,11 +63,12 @@ def say(t0: float | None, msg: str) -> None:
 
 def archive(build: Path = BUILD, out: Path = OUT, ui_dir: Path = REPO / "data" / "ui") -> Path | None:
     """Move the last run's runtime files aside. Only plain files directly inside data/out and
-    data/ui move: data/out/sample/ is the committed IFACE-3 sample and must never be touched."""
+    allow-listed run files in data/ui move: data/out/sample/ and persistent UI files
+    (alert_ellipse.json, registry*.jsonl, overrides.jsonl) are never touched."""
     moves = [(build / f, "") for f in RUN_FILES if (build / f).exists()]
-    for d, sub in ((out, "out"), (ui_dir, "ui")):
-        if d.exists():
-            moves += [(f, sub) for f in d.iterdir() if f.is_file()]
+    if out.exists():
+        moves += [(f, "out") for f in out.iterdir() if f.is_file()]
+    moves += [(ui_dir / f, "ui") for f in UI_RUN_FILES if (ui_dir / f).exists()]
     if not moves:
         return None
     dest = build / "archive" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
