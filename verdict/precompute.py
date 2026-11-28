@@ -46,7 +46,8 @@ def make_feature(graph, segment, predictions, from_masks=False):
 
     assert verdict in VERDICTS and 0 <= conf <= 1, (segment_id, verdict, conf)
     if conf < MIN_CONF or (evidence == "DRONE" and osnma is not True):
-        verdict = "UNSURE"
+        # an unauthenticated frame keeps its reading but never shows decisive confidence (reads as a contradiction)
+        verdict, conf = "UNSURE", min(conf, round(MIN_CONF - 0.01, 2))
     return {
         "type": "Feature",
         "geometry": {"type": "LineString", "coordinates": coordinates},
@@ -174,6 +175,7 @@ def check_routes(segments, properties, require_all=True):
         assert p["frame_id"] is None or isinstance(p["frame_id"], str), p
         assert p["s1_change"] is None or 0 <= p["s1_change"] <= 1, p
         assert p["verdict"] == "UNSURE" or p["conf"] >= MIN_CONF, p
+        assert p["verdict"] != "UNSURE" or p["conf"] < MIN_CONF, p
         evidence = p["evidence"]
         assert evidence in {"EMS", "DRONE", "S1", "NODE"}, p
         assert (evidence == "EMS") == (segment.get("ems") is not None), p
@@ -229,6 +231,9 @@ def main(argv=None):
     if args.events is not None:
         with args.events.open(encoding="utf-8") as stream:
             apply_events(scenario, properties, (json.loads(line) for line in stream if line.strip()), args.now)
+    for p in properties:  # every UNSURE path (cap, decay, conflict, silence) shows sub-decisive confidence
+        if p["verdict"] == "UNSURE":
+            p["conf"] = min(p["conf"], round(MIN_CONF - 0.01, 2))
     counts = check_routes(segments, properties, require_all=args.events is None)
     for rank, p in enumerate(rank_s1(properties), start=1):
         p["s1_rank"] = rank

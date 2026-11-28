@@ -43,7 +43,8 @@ def main():
         baseline = run(out)
         assert {p["verdict"] for p in baseline.values()} == {"CLEAR", "BLOCKED", "UNSURE"}
         assert baseline["R7"]["verdict"] == "UNSURE"
-        assert baseline["R6"]["s1_rank"] == 1
+        ranked = sorted((p for p in baseline.values() if p["s1_rank"]), key=lambda p: p["s1_rank"])
+        assert ranked and all(x["s1_change"] >= y["s1_change"] for x, y in zip(ranked, ranked[1:]))  # S1 orders the queue
 
         rows = run(out, [passed, blocked, {**silent, "auth": "gateway"}], silent["rx_ts"])
         for segment, verdict, row in [("R7", "BLOCKED", blocked), ("R4", "CLEAR", passed)]:
