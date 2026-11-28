@@ -153,7 +153,7 @@ function appendEscalationDecision(req, res) {
       return send(res, 400, JSON.stringify({ error: 'need an escalation id and decision confirm|fault|dismiss' }))
     }
     const { queue, officer } = escalationFiles()
-    const entry = readLines(queue).find((e) => e.id === d.id)
+    const entry = readLines(queue).filter((e) => e.id === d.id).pop() // updates share an id: the latest line wins
     if (!entry) return send(res, 404, JSON.stringify({ error: `no escalation ${d.id}` }))
     if ([...readLines(officer), ...readLines(ESC_DECISIONS)].some((x) => x.id === d.id)) {
       return send(res, 409, JSON.stringify({ error: `${d.id} is already decided` }))
@@ -236,6 +236,7 @@ function appendRegistry(req, res) {
       const nodeId = Number(d.node_id)
       if (!Number.isInteger(nodeId) || nodeId < 1 || nodeId > 65535) return bad('node id must be a whole number')
       if (typeof d.place !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(d.place)) return bad('choose the shelter this node is in')
+      if (!knownPlaces().has(d.place)) return bad(`${d.place} is not a current place: choose one from the list`, 409) // a bind to nowhere would hide the node's alarms
       const rec = { ts: now, op: 'bind', id: `N-${nodeId}`, node_id: nodeId, place: d.place, by, installer: clean(d.installer, 60) || by }
       write(REGISTRY, rec)
       return send(res, 200, JSON.stringify(rec))
@@ -251,7 +252,31 @@ function appendRegistry(req, res) {
   })
 }
 
+// Places a node may be bound to: the engine's places plus officer-added ones that are not retired.
+function knownPlaces() {
+  const ids = new Set()
+  try {
+    for (const f of JSON.parse(fs.readFileSync(path.join(iface3Dir(), 'places.geojson'), 'utf8')).features || []) ids.add(f.properties?.id)
+  } catch {
+    // no engine output yet: only officer-added places count
+  }
+  for (const r of [...readLines(REGISTRY), ...readLines(RESTRICTED)]) {
+    if (r.op === 'create') ids.add(r.id)
+    else if (r.op === 'retire') ids.delete(r.id)
+  }
+  return ids
+}
+
+// DNS rebinding: Vite's allowedHosts check runs after plugin middlewares, so the data API and sign-in check
+// the Host header themselves. A rebinding page needs a domain name; localhost and IP literals can't be rebound.
+const EXTRA_HOSTS = new Set((process.env.CASSINI_HOSTS || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean))
+function hostOk(host) {
+  const h = String(host || '').toLowerCase().replace(/:\d+$/, '')
+  return h === 'localhost' || h.endsWith('.localhost') || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.startsWith('[') || EXTRA_HOSTS.has(h)
+}
+
 function dataApi(server) {
+  server.middlewares.use((req, res, next) => (hostOk(req.headers.host) ? next() : send(res, 403, JSON.stringify({ error: 'unknown host; add it to CASSINI_HOSTS' }))))
   server.middlewares.use(authMiddleware()) // AUTH-1: sign-in and roles when CASSINI_AUTH=1, else a no-op
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')

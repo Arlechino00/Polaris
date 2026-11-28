@@ -57,8 +57,10 @@ async function poll() {
     ])
     state.overrides = await getLines('/ui/overrides.jsonl')
     state.regRows = [...(await getLines('/ui/registry.jsonl')), ...(await getLines('/ui/registry_restricted.jsonl'))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
-    const binds = foldRegistry(state.regRows).binds // a node bound in the register reports for its shelter
-    state.events = state.events.map((e) => (binds[e.node_id] ? { ...e, node: binds[e.node_id] } : e))
+    const reg = foldRegistry(state.regRows) // a node bound in the register reports for its shelter
+    // only onto a place that exists: a bind to an unknown or retired place must never hide a node's alarm
+    const known = new Set([...(state.files.places.features || []).map((x) => x.properties.id), ...reg.places.map((p) => p.id)])
+    state.events = state.events.map((e) => (known.has(reg.binds[e.node_id]) ? { ...e, node: reg.binds[e.node_id] } : e))
     state.source ||= await getJson('/api/source').catch(() => null)
     state.lastOk = Date.now()
     state.error = null
@@ -79,6 +81,7 @@ function foldRegistry(rows) {
     else if (r.op === 'retire') {
       delete places[r.id]
       if (r.id.startsWith('N-')) delete binds[r.id.slice(2)]
+      for (const k in binds) if (binds[k] === r.id) delete binds[k] // nodes in a retired place report as themselves again
     } else if (r.op === 'bind') binds[r.node_id] = r.place
     else if (r.op === 'contact') contacts[r.id] = r
   }
