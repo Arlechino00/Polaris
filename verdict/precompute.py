@@ -4,12 +4,17 @@ import argparse
 import json
 import pickle
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 if __package__:
     from .score_ladi import BUILD, MIN_CONF, ROOT, SCORE_PATH, VERDICTS, mask_verdict, write_json_atomic
 else:
     from score_ladi import BUILD, MIN_CONF, ROOT, SCORE_PATH, VERDICTS, mask_verdict, write_json_atomic
+
+NODE_VERDICTS = {"road_blocked": "BLOCKED", "debris": "BLOCKED", "passage_confirmed": "CLEAR"}
+CONFLICT_WINDOW = timedelta(minutes=15)
+MAX_AGE = timedelta(minutes=60)
 
 
 def make_feature(graph, segment, predictions, from_masks=False):
@@ -48,7 +53,8 @@ def make_feature(graph, segment, predictions, from_masks=False):
         "properties": {
             "id": segment_id, "edge": edge, "frame_id": frame_id, "osnma": osnma,
             "verdict": verdict, "conf": conf, "source": "REPLAY", "label": label,
-            "evidence": evidence, "s1_change": s1_change, "s1_rank": None,
+            "evidence": evidence, "node": None, "obs_ts": None,
+            "s1_change": s1_change, "s1_rank": None, "drone_rank": None,
         },
     }
 
@@ -60,7 +66,104 @@ def rank_s1(properties):
     return sorted(candidates, key=lambda p: (-p["s1_change"], p["id"]))
 
 
-def check_routes(segments, properties):
+def parse_time(value):
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def apply_events(scenario, properties, events, now=None):
+    """Fuse authenticated observations and rank the flight queue.
+
+    s1_rank stays the S1-only rank among UNSURE segments with change scores.
+    """
+    edge_map = scenario["edge_map"]
+    edges_by_node = edge_map["nodes"]
+    owners = {segment: node for node, edges in edges_by_node.items() for segment in edges.values()}
+    timeline = sorted(
+        ((parse_time(event["rx_ts"]), event) for event in events if event.get("auth") == "ok"),
+        key=lambda entry: entry[0],
+    )
+    if now is None and timeline:
+        now = timeline[-1][0]
+
+    observations, silent = {}, {}
+    interference, priority = set(), set()
+    for time, event in timeline:
+        if time > now:
+            break
+        node, kind = event["node"], event["type"]
+        edges = edges_by_node.get(node, {})
+        if kind in {"node_silent", "node_back", "gnss_interference"}:
+            priority.update(edges.values())
+            if kind == "node_silent":
+                silent[node] = event["rx_ts"]
+            elif kind == "node_back":
+                silent.pop(node, None)
+            else:
+                interference.add(node)
+            continue
+
+        verdict = NODE_VERDICTS.get(kind)
+        if kind in {"assess", "assess.escalate", "escalate", "sensor_fault"}:
+            if event.get("officer_confirmed") is True:
+                verdict = event.get("verdict")
+        if verdict not in VERDICTS or not event.get("edge"):
+            continue
+        edge_key = ",".join(str(event["edge"][part]) for part in ("u", "v", "key"))
+        segment = edges.get(edge_key)
+        if segment is not None:
+            priority.add(segment)
+            previous = observations.get(segment)
+            if previous is None or time > previous[0] or verdict == "BLOCKED":
+                observations[segment] = (time, verdict, event["rx_ts"])
+
+    for segment, p in zip(scenario["segments"], properties, strict=True):
+        evidence = p["evidence"]
+        node = owners.get(p["id"])
+        if evidence == "EMS":
+            p["obs_ts"] = segment["ems"].get("time")
+        elif node in silent:
+            p.update(verdict="UNSURE", conf=0.0, evidence="NODE", node=node,
+                     obs_ts=silent[node], label=edge_map["label"])
+        else:
+            drone_time = None
+            trusted_drone = False
+            if evidence == "DRONE":
+                p["obs_ts"] = (segment.get("galileo_fix") or {}).get("time")
+                if p["obs_ts"] is not None:
+                    drone_time = parse_time(p["obs_ts"])
+                if drone_time is not None and now is not None and drone_time > now:
+                    p.update(verdict="UNSURE", conf=0.0, evidence="S1", obs_ts=None)
+                    drone_time = None
+                trusted_drone = (
+                    drone_time is not None and p["osnma"] is True and node not in interference
+                )
+                if not trusted_drone:
+                    p["verdict"] = "UNSURE"
+
+            observation = observations.get(p["id"])
+            if observation is not None:
+                node_time, node_verdict, obs_ts = observation
+                conflict = (
+                    trusted_drone and {node_verdict, p["verdict"]} == {"BLOCKED", "CLEAR"}
+                    and abs(node_time - drone_time) <= CONFLICT_WINDOW
+                )
+                if not trusted_drone or node_time >= drone_time:
+                    p.update(verdict=node_verdict, conf=float(node_verdict != "UNSURE"),
+                             evidence="NODE", node=node, obs_ts=obs_ts, label=edge_map["label"])
+                if conflict:
+                    p["verdict"] = "UNSURE"
+
+        if now is not None and p["obs_ts"] is not None and now - parse_time(p["obs_ts"]) > MAX_AGE:
+            p["verdict"] = "UNSURE"
+
+    queue = sorted((p for p in properties if p["id"] in priority), key=lambda p: p["id"])
+    queue.extend(p for p in rank_s1(properties) if p["id"] not in priority)
+    for rank, p in enumerate(queue, start=1):
+        p["drone_rank"] = rank
+
+
+def check_routes(segments, properties, require_all=True):
     assert len({p["id"] for p in properties}) == len(properties), "Duplicate segment IDs"
     for segment, p in zip(segments, properties, strict=True):
         assert isinstance(p["id"], str) and p["id"], p
@@ -71,33 +174,47 @@ def check_routes(segments, properties):
         assert p["frame_id"] is None or isinstance(p["frame_id"], str), p
         assert p["s1_change"] is None or 0 <= p["s1_change"] <= 1, p
         assert p["verdict"] == "UNSURE" or p["conf"] >= MIN_CONF, p
-        if segment.get("ems") is not None:
-            assert p["evidence"] == "EMS", p
-        elif p["frame_id"] is not None:
-            assert p["evidence"] == "DRONE", p
-            assert p["osnma"] is True or p["verdict"] == "UNSURE", p
+        evidence = p["evidence"]
+        assert evidence in {"EMS", "DRONE", "S1", "NODE"}, p
+        assert (evidence == "EMS") == (segment.get("ems") is not None), p
+        assert p["obs_ts"] is None or isinstance(p["obs_ts"], str), p
+        if evidence == "NODE":
+            assert isinstance(p["node"], str) and p["obs_ts"] is not None, p
         else:
-            assert p["evidence"] == "S1" and p["verdict"] == "UNSURE", p
+            assert p["node"] is None, p
+        if evidence == "DRONE":
+            assert p["frame_id"] is not None, p
+            assert p["osnma"] is True or p["verdict"] == "UNSURE", p
+        if evidence == "S1":
+            assert p["verdict"] == "UNSURE" and p["obs_ts"] is None, p
+        if require_all and segment.get("ems") is None:
+            assert evidence == ("DRONE" if p["frame_id"] is not None else "S1"), p
     counts = Counter(p["verdict"] for p in properties)
     missing = set(VERDICTS) - counts.keys()
-    assert not missing, (
+    assert not require_all or not missing, (
         f"Replay is missing verdicts: {', '.join(sorted(missing))}. "
         "Check the scenario or use --from-masks if model scores are inconclusive."
     )
     return counts
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "data" / "out",
                         help="output directory (default: data/out)")
     parser.add_argument("--from-masks", action="store_true",
                         help="use RescueNet mask thresholds for drone verdicts")
-    args = parser.parse_args()
+    parser.add_argument("--events", type=Path, help="IFACE-2 node events JSONL")
+    parser.add_argument("--now", type=parse_time,
+                        help="ISO replay time (default: newest authenticated event)")
+    args = parser.parse_args(argv)
+    if args.now is not None and args.events is None:
+        parser.error("--now requires --events")
 
-    segments = json.loads(Path(__file__).with_name("scenario_routes.json").read_text(
+    scenario = json.loads(Path(__file__).with_name("scenario_routes.json").read_text(
         encoding="utf-8"
-    ))["segments"]
+    ))
+    segments = scenario["segments"]
     predictions = {}
     if not args.from_masks:
         if not SCORE_PATH.is_file():
@@ -109,7 +226,10 @@ def main():
 
     features = [make_feature(graph, segment, predictions, args.from_masks) for segment in segments]
     properties = [feature["properties"] for feature in features]
-    counts = check_routes(segments, properties)
+    if args.events is not None:
+        with args.events.open(encoding="utf-8") as stream:
+            apply_events(scenario, properties, (json.loads(line) for line in stream if line.strip()), args.now)
+    counts = check_routes(segments, properties, require_all=args.events is None)
     for rank, p in enumerate(rank_s1(properties), start=1):
         p["s1_rank"] = rank
     out = args.out / "routes.geojson"
