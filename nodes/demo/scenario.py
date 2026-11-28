@@ -30,7 +30,10 @@ REPO = HERE.parent.parent
 PY = sys.executable
 
 sys.path.insert(0, str(REPO / "nodes" / "gateway"))
-from assess import Assessor  # noqa: E402
+try:
+    from assess import Assessor  # noqa: E402
+except ImportError:
+    Assessor = None  # optional ML assessor when scikit-learn is not installed
 from frame import seal_v2  # noqa: E402
 from gateway import Gateway, Registry, append_line  # noqa: E402
 from recon import SiteReconTrigger  # noqa: E402
@@ -73,7 +76,8 @@ def _emit_simulated_track(track_path: Path, site_id: str, target_lon: float, tar
         try:
             _run_py(drone_track_mod, [
                 "--task", site_id,
-                "--target", f"{target_lon},{target_lat}",
+                "--target", str(target_lon), str(target_lat),
+                "--start-ts", t0.isoformat(timespec="seconds").replace("+00:00", "Z"),
                 "--time-scale", str(time_scale),
                 "--out", str(track_path),
             ])
@@ -161,7 +165,11 @@ def run_scenario(
     _pause(auto, "ACT 1: Attack cordon")
     t0 = time.monotonic()
     try:
-        _run_py(REPO / "engine" / "engine.py", ["--events", str(events_path), "--out", str(out)])
+        route_args = []
+        if (sample / "routes.geojson").exists():
+            shutil.copy2(sample / "routes.geojson", routes_path)
+            route_args = ["--routes", str(routes_path)]
+        _run_py(REPO / "engine" / "engine.py", ["--events", str(events_path), *route_args, "--out", str(out)])
         record(1, "Attack cordon", "live", time.monotonic() - t0,
                "SCENARIO hazard polygon written to data/out/hazard.geojson; Galileo CAMF ellipse ready")
     except Exception as e:
@@ -184,7 +192,8 @@ def run_scenario(
                 "nodes": [{"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30}]
             }))
             gw = Gateway(Registry(nodes_json, keys, tdp / "none.json"), build,
-                         assessor=Assessor.trained(seed=7), recon=SiteReconTrigger(build, sites_path))
+                         assessor=Assessor.trained(seed=7) if Assessor else None,
+                         recon=SiteReconTrigger(build, sites_path))
             gw.handle(seal_v2(s1_key, 1, 9, 1, "shelter_env",
                               {"co_ppm": 4, "gas": False, "gas_rel": 3, "gas_alarm": False}), "sim")
             gw.handle(seal_v2(s1_key, 1, 9, 2, "shelter_env",
@@ -260,7 +269,8 @@ def run_scenario(
             ]}))
             clock_ts = [t_mid]
             gw = Gateway(Registry(nodes_json, keys, tdp / "none.json"), build,
-                         wallclock=lambda: clock_ts[0], assessor=Assessor.trained(seed=7),
+                         wallclock=lambda: clock_ts[0],
+                         assessor=Assessor.trained(seed=7) if Assessor else None,
                          recon=SiteReconTrigger(build, sites_path))
             # Mid-window clean reading on C-004 + CO 45 ppm on C-005.
             gw.handle(seal_v2(k4, 94, 9, 1, "shelter_env",
