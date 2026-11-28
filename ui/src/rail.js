@@ -18,7 +18,7 @@ function lastEnv(events, node) {
 
 export function decisionCards(v) {
   const reqs = v.assignment?.evacuation_requests || []
-  if (!reqs.length) return { html: '<p class="quiet">Nothing waits for your approval.</p>', waiting: 0 }
+  if (!reqs.length) return { html: '', waiting: 0 }
   let waiting = 0
   const html = reqs.map((r) => {
     const p = v.byId[r.place] || {}
@@ -92,8 +92,9 @@ function shelterRow(p, v) {
   const notes = []
   if (p.status_reason && p.status_reason !== 'stale_feed') notes.push(reasonText(p.status_reason, p))
   if (p.occupancy != null && p.occupancy >= p.capacity) notes.push('no room for arrivals')
-  const pend = v.pendingPlaces.has(p.id)
-  if (pend) notes.push('evacuation awaiting your approval')
+  const pend = v.pendingPlaces.has(p.id) || v.escNodes.has(p.id)
+  if (v.pendingPlaces.has(p.id)) notes.push('evacuation awaiting your approval')
+  if (v.escNodes.has(p.id)) notes.push('sensor alert waits for your check')
   const asg = flows.map((f) => `<div class="as"><p>${esc(who(f.block))} → ${esc(p.id)} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min` : ''}</p><small>${esc(f.reason || '')}</small></div>`).join('')
   return `<div class="row-s${v.sel === p.id ? ' sel' : ''}" role="button" tabindex="0" data-sel="${esc(p.id)}" data-k="row:${esc(p.id)}" aria-pressed="${v.sel === p.id}">
     ${gauge(p)}<div>
@@ -101,6 +102,41 @@ function shelterRow(p, v) {
     ${budget(p, assigned)}
     ${notes.length ? `<p class="note${pend ? ' warn' : ''}">${esc(notes.join(' · '))}</p>` : ''}
     ${asg}</div></div>`
+}
+
+const WHAT = {
+  shelter_env: 'shelter air and sensors', shelter_status: 'shelter occupancy', node_silent: 'node went silent',
+  road_blocked: 'road blocked', passage_confirmed: 'passage confirmed', gnss_interference: 'GNSS interference', heartbeat: 'node health',
+}
+const READS = { real_event: 'a real event', sensor_fault: 'a sensor fault', normal: 'normal', unknown: 'unclear' }
+const DONE = { confirm: 'confirmed real', fault: 'marked sensor fault', dismiss: 'dismissed' }
+
+// Escalations the local model could not settle on its own (NODES-1 #13/#15). Nothing marked with an
+// esc_id is acted on until the officer decides. The three answers carry equal weight on purpose:
+// the model's reading is shown as text, never pre-selected, so the console does not nudge agreement.
+export function escalationCards(v) {
+  const pending = v.escalations.filter((e) => !v.escDecided[e.id])
+    .sort((a, b) => (b.event?.assess?.severity ?? 0) - (a.event?.assess?.severity ?? 0) || String(b.rx_ts).localeCompare(String(a.rx_ts)))
+  const cards = pending.map((e) => {
+    const ev = e.event || {}
+    const a = ev.assess || {}
+    const busy = v.pending === e.id ? ' disabled' : ''
+    const err = v.decisionError?.place === e.id ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
+    const conf = a.conf != null ? ` · ${Math.round(a.conf * 100)} % sure` : ''
+    return `<div class="card esc"><div class="dt"><b>${esc(ev.node)} · ${esc(WHAT[ev.type] || String(ev.type).replaceAll('_', ' '))}</b><span>${hmz(e.rx_ts)}</span></div>
+      <p class="model">Model reads <b>${esc(READS[a.label] || a.label || 'unknown')}</b> · severity ${esc(a.severity ?? '–')}/5${conf}<small>Local model trained on synthetic data plus officer decisions</small></p>
+      <p class="proof"><em>PROOF</em><span>${esc((a.reasons || []).join(' · ') || 'no reasons given')}</span></p>${err}
+      <div class="btns three">
+        <button data-esc="confirm" data-id="${esc(e.id)}"${busy}>Real event</button>
+        <button data-esc="fault" data-id="${esc(e.id)}"${busy}>Sensor fault</button>
+        <button data-esc="dismiss" data-id="${esc(e.id)}"${busy}>Nothing</button>
+      </div></div>`
+  }).join('')
+  const log = Object.values(v.escDecided).sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, 3)
+  const logHtml = log.length
+    ? `<div class="olog"><p class="lbl">Officer log</p>${log.map((d) => `<p><b>${esc(d.id.split('-')[0])}</b> ${esc(DONE[d.decision] || d.decision)}${d.overruled ? ' · overruled the model' : ''}<small>${when(d.ts)} · ${esc(d.officer || '')}</small></p>`).join('')}</div>`
+    : ''
+  return { html: cards + logHtml, waiting: pending.length }
 }
 
 export function shelterRows(v) {

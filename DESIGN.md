@@ -318,6 +318,17 @@ Always shown explicitly. It has a white fill, a 1.5px ink border, 6px corners, a
 - **Label:** condensed 600 14px on a white wash at 86%, with 4px corners, 2px by 6px padding and an optional secondary line in 500 weight. Red text is used for unusable and blocked items. Notices are magenta on a land wash at 90%.
 - **Blocked route:** a 30px by 6px red strike placed across the route at its midpoint.
 
+### Escalation card
+- A decision card for an event the local model could not settle. The title is the node and what happened ("S1 · shelter air and sensors"), with the time as "12:01 (1001Z)".
+- Below it, the model's reading in plain words ("Model reads a real event · severity 4/5 · 96 % sure"), with a muted line saying the model was trained on synthetic data plus officer decisions.
+- The proof row holds the model's `reasons`.
+- Three answers of **equal weight**: Real event, Sensor fault, Nothing. None is filled or pre-selected, so the console never nudges the officer to agree with the model.
+- Each decision moves to the **Officer log** (the last three entries), marked "overruled the model" when the officer disagreed.
+
+### Time stamps
+- Every time carries its date. The data clock shows a NATO UTC date-time group (`281500Z NOV 26`, condensed 600 24px) over the local Galați time (`Sat 28 Nov, 17:00 EET`, condensed 600 17px). **Both are full ink, because local time matters as much as Zulu.**
+- Logged decisions show both clocks. Rows show local time with the Zulu time: `17:00 (1500Z)`.
+
 ### Navigation
 There is no navigation. The console is a single screen. The map has zoom controls only. Rotation and pitch are disabled, so the chart stays north-up.
 
@@ -332,6 +343,8 @@ There is no navigation. The console is a single screen. The map has zoom control
 - **Do** show time margins as a range with confidence on a gauge staff, such as "2–5 h low confidence".
 - **Do** lift the selected shelter on the chart and in the list together, and step everything else back.
 - **Do** keep primary targets at least 44px tall.
+- **Do** give the officer's answers to a model equal weight, and show the model's reading as text, not as a pre-selected button.
+- **Do** label every ID code in the map key: S shelter, M medical tent, B block of people to place, R checked road.
 
 ### Don't:
 - **Don't** use the word "safe" anywhere. Show how long, how sure and where there is room.

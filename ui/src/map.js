@@ -79,7 +79,7 @@ const AROUND = (gap) => (w, h) => [
 ]
 const BELOW = (gap) => (w, h) => [[0, h / 2 + gap], [0, -(h / 2 + gap)], [w / 2 + gap, 0], [-(w / 2 + gap), 0]]
 const ABOVE = (w, h) => [[0, -(h / 2 + 4)], [0, h / 2 + 4]]
-const AT = () => [[0, 0], [0, -16], [0, 16]]
+const AT = (w) => [[0, 0], [0, -16], [0, 16], [-w / 2, 0], [w / 2, 0]]
 
 export function createChart(el, { onSelect }) {
   const map = new maplibregl.Map({
@@ -134,7 +134,9 @@ export function createChart(el, { onSelect }) {
   function declutter() {
     // overlays and the river name are obstacles
     const kept = [...el.parentElement.querySelectorAll('.ov:not([hidden])'), nameMarker?.getElement()].filter(Boolean).map((o) => o.getBoundingClientRect())
-    const hit = (r) => kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top)
+    const box = el.getBoundingClientRect()
+    const out = (r) => r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom // labels stay inside the map
+    const hit = (r) => out(r) || kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top)
     const pad = (r) => ({ left: r.left - 3, right: r.right + 3, top: r.top - 2, bottom: r.bottom + 2 })
     let hidden = 0
     const ordered = markers.filter((m) => m.getElement().firstChild.dataset.pri != null)
@@ -236,8 +238,8 @@ export function createChart(el, { onSelect }) {
     for (const f of blocks?.features || []) {
       const b = f.properties
       const un = !assigned.has(b.id)
-      add(centre(coords(f.geometry)), `<span class="blk ${un ? 'un-a' : ''}"><i></i>${esc(b.id)}${un ? ' · unassigned' : ''}</span>`, {
-        pri: 4, place: AT, cls: `tag-map${related.has(b.id) ? ' rel' : ''}`,
+      add(centre(coords(f.geometry)), `<span class="blk ${un ? 'un-a' : ''}"><i></i>${esc(b.id)} · ${esc(b.pop)} people${un ? ' · unassigned' : ''}</span>`, {
+        pri: un ? 2 : 4, place: AT, cls: `tag-map${related.has(b.id) ? ' rel' : ''}`, // unassigned people outrank other block ids
       })
     }
 

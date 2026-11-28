@@ -70,8 +70,8 @@ h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .fl { text-align: right; font: 500 13px/16px var(--sans); }
 .clock { display: grid; text-align: right; }
 .clock b { font: 600 24px/26px var(--cond); color: var(--ink); letter-spacing: .02em; }
-.clock small { font: 500 13px/16px var(--sans); color: var(--ink-2); }
-.feed.bad .clock b { color: var(--red); }
+.clock small { font: 600 17px/20px var(--cond); color: var(--ink); letter-spacing: .02em; } /* local time is as important as Zulu: full ink */
+.feed.bad .clock :is(b, small) { color: var(--red); }
 .feed.bad { color: var(--red); }
 
 /* layout */
@@ -93,7 +93,12 @@ h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .scn { left: 14px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; font: 500 14px/20px var(--sans); }
 .scn[hidden] { display: none; }
 .key { right: 14px; width: 232px; padding: 10px 12px 12px; }
-.key summary { list-style: none; cursor: pointer; }
+.key summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin: -4px -6px 0; padding: 2px 6px; border-radius: 4px; list-style: none; cursor: pointer; }
+.key summary:hover { background: var(--paper); }
+.key summary .lbl { color: var(--ink); }
+.key .chev { flex: none; color: var(--ink); transition: rotate .15s var(--ease-out); }
+.key:not([open]) .chev { rotate: -90deg; }
+.key .sub { margin-top: 6px; }
 .key summary::-webkit-details-marker { display: none; }
 .key:not([open]) { padding-bottom: 10px; }
 .key .row { display: flex; align-items: center; gap: 10px; font: 500 14px/22px var(--sans); }
@@ -101,7 +106,6 @@ h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .key .hk { width: 34px; height: 6px; background: var(--hatch); box-shadow: 0 0 0 1px var(--ink); }
 .key .layers { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .key .layers .row { justify-content: space-between; }
-.key .credit { margin-top: 6px; font: 500 12px/16px var(--sans); color: var(--ink-2); }
 
 .strip {
   display: flex;
@@ -180,6 +184,15 @@ h2 small {
 }
 .proof em { flex: none; font: 700 12px/18px var(--cond); font-style: normal; letter-spacing: .08em; color: var(--ink-2); }
 .btns { display: flex; gap: 10px; margin-top: 10px; }
+.btns.three button { flex: 1; padding: 0 10px; }
+.model { margin-top: 6px; font: 500 15px/20px var(--sans); }
+.model small { display: block; font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.card.esc .dt b { font-size: 19px; line-height: 24px; }
+.olog { margin-top: 12px; }
+.olog p:not(.lbl) { margin-top: 4px; font: 500 14px/18px var(--sans); }
+.olog small { display: block; font: 500 13px/16px var(--sans); color: var(--ink-2); }
+.codes p:not(.lbl) { font: 500 13px/18px var(--sans); }
+.codes b { font: 700 14px/18px var(--cond); }
 .done { margin-top: 10px; font: 600 15px/20px var(--sans); }
 .done small { display: block; font: 500 13px/18px var(--sans); color: var(--ink-2); }
 
@@ -369,6 +382,8 @@ button:disabled { cursor: progress; opacity: .6; }
   .rail { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .truth { margin-left: 0; }
   .key { width: auto; max-width: calc(100% - 28px); }
+  .btns.three { gap: 8px; }
+  .btns.three button { padding: 0 6px; font-size: 15px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

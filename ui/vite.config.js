@@ -18,8 +18,18 @@ function eventsFile() {
   const live = env('CASSINI_EVENTS', 'data/build/node_events.jsonl')
   return fs.existsSync(live) ? live : path.join(ROOT, 'data/node_events.sample.jsonl')
 }
+// Officer escalations (NODES-1 #15): the gateway writes the queue and officer.py its decisions;
+// the console writes its own decisions file, so every file keeps one writer. Live files pair with
+// live files, samples with samples.
+function escalationFiles() {
+  const live = env('CASSINI_ESCALATIONS', 'data/build/escalations.jsonl')
+  if (fs.existsSync(live)) return { queue: live, officer: env('CASSINI_OFFICER_DECISIONS', 'data/build/officer_decisions.jsonl') }
+  return { queue: path.join(ROOT, 'data/escalations.sample.jsonl'), officer: path.join(ROOT, 'data/officer_decisions.sample.jsonl') }
+}
 const UI_DIR = path.join(ROOT, 'data/ui')
 const DECISIONS = path.join(UI_DIR, 'decisions.jsonl')
+const ESC_DECISIONS = path.join(UI_DIR, 'escalation_decisions.jsonl')
+const ESC_FINAL = { confirm: 'real_event', fault: 'sensor_fault', dismiss: 'normal' }
 // Medical-tent locations stay out of a public view (PRODUCT.md). The officer console is the coordinator build.
 const PUBLIC_VIEW = process.env.CASSINI_VIEW === 'public'
 
@@ -79,6 +89,62 @@ function appendDecision(req, res) {
   })
 }
 
+function readLines(file) {
+  if (!fs.existsSync(file)) return []
+  return fs.readFileSync(file, 'utf8').split('\n').flatMap((l) => {
+    try {
+      return l.trim() ? [JSON.parse(l)] : []
+    } catch {
+      return [] // a half-written last line
+    }
+  })
+}
+
+function readBody(req, res, then) {
+  let body = ''
+  req.on('data', (c) => {
+    body += c
+    if (body.length > 4096) req.destroy()
+  })
+  req.on('end', () => {
+    try {
+      then(JSON.parse(body))
+    } catch {
+      send(res, 400, JSON.stringify({ error: 'body is not JSON' }))
+    }
+  })
+}
+
+// Same record shape as nodes/gateway/escalation.py, written to the console's own file.
+function appendEscalationDecision(req, res) {
+  readBody(req, res, (d) => {
+    if (!ESC_FINAL[d.decision] || typeof d.id !== 'string' || d.id.length > 120) {
+      return send(res, 400, JSON.stringify({ error: 'need an escalation id and decision confirm|fault|dismiss' }))
+    }
+    const { queue, officer } = escalationFiles()
+    const entry = readLines(queue).find((e) => e.id === d.id)
+    if (!entry) return send(res, 404, JSON.stringify({ error: `no escalation ${d.id}` }))
+    if ([...readLines(officer), ...readLines(ESC_DECISIONS)].some((x) => x.id === d.id)) {
+      return send(res, 409, JSON.stringify({ error: `${d.id} is already decided` }))
+    }
+    const assess = entry.event?.assess || {}
+    const rec = {
+      id: d.id,
+      decision: d.decision,
+      final_label: ESC_FINAL[d.decision],
+      overruled: assess.label !== ESC_FINAL[d.decision],
+      assess,
+      officer: 'ISU duty officer (console)',
+      note: String(d.note ?? '').slice(0, 200),
+      ts: new Date().toISOString(),
+    }
+    fs.mkdirSync(UI_DIR, { recursive: true })
+    fs.appendFile(ESC_DECISIONS, JSON.stringify(rec) + '\n', (err) =>
+      err ? send(res, 500, JSON.stringify({ error: 'could not write the escalation log' })) : send(res, 200, JSON.stringify(rec)),
+    )
+  })
+}
+
 function dataApi(server) {
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')
@@ -97,10 +163,16 @@ function dataApi(server) {
       return fs.existsSync(DECISIONS) ? readOr404(res, DECISIONS) : send(res, 200, '', 'application/x-ndjson')
     }
     if (p === '/api/decision' && req.method === 'POST') return appendDecision(req, res)
+    if (p === '/api/escalation' && req.method === 'POST') return appendEscalationDecision(req, res)
+    if (p === '/iface2/escalations.jsonl' || p === '/iface2/officer_decisions.jsonl' || p === '/ui/escalation_decisions.jsonl') {
+      const f = p === '/ui/escalation_decisions.jsonl' ? ESC_DECISIONS : escalationFiles()[p.includes('officer') ? 'officer' : 'queue']
+      return fs.existsSync(f) ? readOr404(res, f) : send(res, 200, '', 'application/x-ndjson') // nothing escalated yet
+    }
     if (p === '/api/source') {
       return send(res, 200, JSON.stringify({
         iface3: path.relative(ROOT, iface3Dir()),
         events: path.relative(ROOT, eventsFile()),
+        escalations: path.relative(ROOT, escalationFiles().queue),
         view: PUBLIC_VIEW ? 'public' : 'coordinator',
       }))
     }

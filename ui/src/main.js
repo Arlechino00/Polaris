@@ -9,7 +9,7 @@ import '@fontsource/barlow-condensed/700.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
-import { decisionCards, maintenance, minutesBetween, shelterRows, unassignedRows } from './rail.js'
+import { decisionCards, escalationCards, maintenance, minutesBetween, shelterRows, unassignedRows } from './rail.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
 
 const POLL_MS = 2000
@@ -17,7 +17,7 @@ const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
 const TRUTH_ORDER = ['LIVE HW', 'REAL DATA', 'REPLAY', 'SCENARIO', 'SIMULATED', 'STUB']
 const $ = (id) => document.getElementById(id)
 
-const state = { files: null, manifest: null, events: [], decisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, pending: null, decisionError: null }
+const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, pending: null, decisionError: null }
 
 async function getJson(url) {
   const r = await fetch(url, { cache: 'no-store' })
@@ -44,10 +44,12 @@ async function poll() {
       state.files = Object.fromEntries(IFACE3.map((n, i) => [n, got[i]]))
       state.manifest = man
     }
-    ;[state.events, state.decisions, state.ellipse] = await Promise.all([
+    ;[state.events, state.decisions, state.ellipse, state.escalations, state.escDecisions] = await Promise.all([
       getLines('/iface2/events.jsonl'),
       getLines('/ui/decisions.jsonl'),
       getJson('/ui/alert_ellipse.json').catch(() => null),
+      getLines('/iface2/escalations.jsonl'),
+      Promise.all([getLines('/iface2/officer_decisions.jsonl'), getLines('/ui/escalation_decisions.jsonl')]).then(([a, b]) => [...a, ...b]),
     ])
     state.source ||= await getJson('/api/source').catch(() => null)
     state.lastOk = Date.now()
@@ -75,7 +77,11 @@ function viewModel() {
   const staleMin = {}
   for (const p of places) if (p.freshness === 'STALE' && lastRx[p.id]) staleMin[p.id] = minutesBetween(lastRx[p.id], now)
   const reqs = f.assignment.evacuation_requests || []
+  const escDecided = Object.fromEntries(state.escDecisions.map((d) => [d.id, d]))
   return {
+    escalations: state.escalations,
+    escDecided,
+    escNodes: new Set(state.escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
     places, byId, flowsTo, lastDecision, lastRx, staleMin,
     assignment: f.assignment,
     events: state.events,
@@ -107,7 +113,8 @@ function layerLabel(fc, keys = ['label']) {
 function keyHtml() {
   const f = state.files
   const walk = String(state.manifest.walk_model || '')
-  return `<summary class="lbl">Line form</summary>
+  return `<summary><span class="lbl">Map key</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+  <p class="lbl sub">Line form</p>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3"/></svg>Live · route clear</div>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3" stroke-dasharray="7 5"/></svg>Estimated · unsure</div>
   <div class="row"><i class="hk"></i>Stale</div>
@@ -119,7 +126,12 @@ function keyHtml() {
     <div class="row">Cordon ${layerLabel(f.hazard)}</div>
     ${walk ? `<div class="row">Walk times <span class="tg">${walk.includes('STUB') ? 'STUB' : 'REAL DATA'}</span></div>` : ''}
     <div class="row">Basemap <span class="tg">REAL DATA</span></div>
-    <p class="credit">Basemap © OpenStreetMap contributors</p>
+  </div>
+  <div class="layers codes">
+    <p class="lbl">Codes</p>
+    <p><b>S1</b> shelter · <b>M1</b> medical tent</p>
+    <p><b>B01</b> block of people to place</p>
+    <p><b>R1</b> checked road</p>
   </div>`
 }
 
@@ -138,7 +150,7 @@ let lastKey = ''
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.ellipse?.generated_at, state.sel, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.ellipse?.generated_at, state.sel, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -157,8 +169,11 @@ function render() {
   $('audit').innerHTML = auditHtml()
 
   const d = decisionCards(v)
-  $('decide').innerHTML = d.html
-  $('decide-count').textContent = d.waiting ? `${d.waiting} waiting` : ''
+  const e = escalationCards(v)
+  $('decide').innerHTML = d.html + e.html || '<p class="quiet">Nothing waits for your approval.</p>'
+  if (!d.waiting && !e.waiting && (d.html || e.html)) $('decide').insertAdjacentHTML('afterbegin', '<p class="quiet">Nothing waits for your approval.</p>')
+  const waiting = d.waiting + e.waiting
+  $('decide-count').textContent = waiting ? `${waiting} waiting` : ''
   $('shelter-key').innerHTML = '<span style="white-space:nowrap">Staff 0–12 h</span><i class="k o"></i>inside<i class="k a"></i>assigned<i class="k u"></i>unknown'
   $('shelters').innerHTML = shelterRows(v)
   $('shelters').classList.toggle('has-sel', !!state.sel)
@@ -196,6 +211,27 @@ function select(id) {
   if (state.sel) chart.focus(state.sel, state.files.places)
 }
 
+async function decideEscalation(btn) {
+  const id = btn.dataset.id
+  state.pending = id
+  state.decisionError = null
+  render()
+  try {
+    const r = await fetch('/api/escalation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, decision: btn.dataset.esc }),
+    })
+    const body = await r.json()
+    if (!r.ok) throw new Error(body.error || `server answered ${r.status}`)
+    state.escDecisions = [...state.escDecisions, body]
+  } catch (err) {
+    state.decisionError = { place: id, msg: `Not logged: ${err.message}. Check that the console server is running, then try again.` }
+  }
+  state.pending = null
+  render()
+}
+
 async function decide(btn) {
   const place = btn.dataset.place
   state.pending = place
@@ -220,6 +256,8 @@ async function decide(btn) {
 document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')
   if (act) return decide(act)
+  const escBtn = e.target.closest('[data-esc]')
+  if (escBtn) return decideEscalation(escBtn)
   const s = e.target.closest('.rail [data-sel]')
   if (s) select(s.dataset.sel)
 })
