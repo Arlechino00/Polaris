@@ -1,7 +1,7 @@
 """Regenerate data/node_events.sample.jsonl through the real gateway code path.
 
 Everything here is SCENARIO data: a throwaway key, a fixed clock and a scripted
-timeline. Two nodes:
+timeline, with the #13 local assessment attached. Two nodes:
   S1  shelter node: fills up, CO and gas rise, the certified detector trips, full.
   R7  route node on the mesh: a blocked segment, GNSS interference, a confirmed
       passage, then silence (lost, maybe destroyed) and back.
@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from frame import seal
+from assess import Assessor
 from gateway import REPO, Gateway, Registry
 
 OUT = REPO / "data" / "node_events.sample.jsonl"
@@ -74,7 +75,7 @@ def main() -> None:
         (d / "nodes.json").write_text(json.dumps({"nodes": NODES}))
         (d / "edge_map.json").write_text(json.dumps(EDGE_MAP))
         gw = Gateway(Registry(d / "nodes.json", d / "keys", d / "edge_map.json"), d / "build",
-                     clock=lambda: t[0], wallclock=wall)
+                     clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained())
 
         seqs = {n["node_id"]: 0 for n in NODES}
         checks = list(LIVENESS_CHECK_AT)

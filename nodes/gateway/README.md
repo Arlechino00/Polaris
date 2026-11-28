@@ -69,6 +69,26 @@ Route segments map to **placeholder** OSM edges (`u`/`v` 9000xx) until ROUTE-1's
 - `heartbeat` carries `uptime_s`, `reset_reason` (esp_reset_reason_t) and `sensor_ok` (bitmask, see `nodes/firmware/README.md`), plus `batt_mv` / `batt_pct` if the node has a battery.
 - `node_silent` fires once after 3 missed heartbeat intervals (`heartbeat_s` in `nodes.json`). `node_back` fires on the node's next verified frame.
 
+## Assessment (`assess`, #13)
+
+With assessment on (the default; `--no-assess` turns it off), every event line gets an `assess` object:
+
+```json
+"assess": {"label": "real_event", "severity": 5, "conf": 1.0, "escalate": true, "source": "local",
+           "model": "dtree-d6-s7-n4000+guards-v1",
+           "reasons": ["signals: CO, MQ-5, certified detector", "certified gas detector tripped"]}
+```
+
+- **`label`:** `normal` | `real_event` | `sensor_fault` | `unknown`. **`severity`:** 1–5, a rule on the readings, never learned. **`conf`:** 0–1. **`reasons`:** short, human-readable.
+- **`escalate: true` means the officer decides.** That happens for `unknown`, for confidence < 0.6, and for any real event at severity ≥ 4. Nothing high-risk is acted on automatically. Avoiding a road is low-risk, so `road_blocked` is severity 3 and routing acts on it straight away.
+- **Shelter environment frames:** a decision tree (scikit-learn), trained at gateway start in about 1 s on **synthetic SCENARIO events**, followed by guard rules the model can't override:
+  - a lone MQ-5 rise is a `sensor_fault` until a second signal agrees (GO-1);
+  - the certified detector is a real event on its own;
+  - a CO jump over 150 ppm/min with nothing else is a fault.
+- **Other event types use plain rules:** route reports, GNSS interference, shelter status, liveness.
+- **Accuracy:** 1.000 held-out accuracy on synthetic data. The classes are separable by construction, so **this is not a real-world accuracy figure**. No real incident data exists. The #15 learning loop retrains on officer-labelled cases (`train(extra=...)`).
+- **Thresholds are placeholders, not medical guidance.** Assessment runs locally, offline, and the readings never leave the laptop.
+
 ## Files
 
 | File | Purpose |
@@ -79,5 +99,6 @@ Route segments map to **placeholder** OSM edges (`u`/`v` 9000xx) until ROUTE-1's
 | `provision.py` | Per-node key generation, optional C header for the firmware |
 | `sim_node.py` | Simulated node, for when the hardware is off |
 | `make_sample.py` | Regenerates the IFACE-2 sample file (SCENARIO) |
+| `assess.py` | Local event assessment: model + guard rules (#13) |
 | `nodes.json` | Node registry (no secrets) |
 | `edge_map.json` | Route segment → OSM edge, filled once ROUTE-1's graph exists |
