@@ -39,10 +39,10 @@ export function decisionCards(v) {
     ].filter(Boolean).join(' · ')
     let foot
     if (last?.action === 'approve') {
-      foot = `<p class="done">Approved ${when(last.ts)}<small>Send the order through ISU channels.</small></p>`
+      foot = `<p class="done">Approved ${when(last.ts)}<small>On ${dtg(last.engine_generated_at)} data. Send the order through ISU channels.</small></p>`
     } else {
       if (!last) waiting++
-      const held = last?.action === 'hold' ? `<p class="done">Held ${when(last.ts)}<small>You can still approve.</small></p>` : ''
+      const held = last?.action === 'hold' ? `<p class="done">Held ${when(last.ts)}<small>On ${dtg(last.engine_generated_at)} data. You can still approve.</small></p>` : ''
       const err = v.decisionError?.place === r.place ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
       const busy = v.pending === r.place ? ' disabled' : ''
       foot = `${held}${err}<div class="btns">

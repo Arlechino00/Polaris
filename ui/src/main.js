@@ -245,9 +245,9 @@ function renderFeed() {
   el.classList.toggle('bad', !!state.error)
   const g = state.manifest.generated_at
   const clock = `<span class="clock"><b>${dtg(g)}</b><small>${local(g)}</small></span>`
-  el.innerHTML = state.error
-    ? `<span class="fl">Engine unreachable</span>${clock}`
-    : clock
+  // the label keeps the clock from reading as the current time, and says when it is the committed sample
+  const what = state.source?.iface3?.endsWith('sample') ? 'Sample data' : 'Data'
+  el.innerHTML = state.error ? `<span class="fl">Engine unreachable<br>showing</span>${clock}` : `<span class="fl">${what}</span>${clock}`
 }
 
 // Selecting a shelter (map marker, row or node) opens its analysis in the Shelters tab.
