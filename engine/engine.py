@@ -253,13 +253,29 @@ def assign(scn, places, walk=walk_min):
                 continue
             if dst == "sink":
                 flows.append({"block": sid, "place": None, "people": q, "walk_min": None,
-                              "reason": "unassigned: no usable place with space within the time limit"})
+                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit)})
             else:
                 f = places[dst]
                 m = walk(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]})
                 flows.append({"block": sid, "place": dst, "people": q, "walk_min": round(m, 1),
                               "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space"})
     return flows
+
+
+def _unassigned_reason(G, sid, loc, places, walk, limit):
+    """Say why people are left over: places in reach are full, or every usable shelter is too far."""
+    if any(n != "sink" for n in G.successors(sid)):
+        return "unassigned: shelters within reach are full"
+    times = [(walk(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}), pid)
+             for pid, f in places.items()
+             if f["properties"]["kind"] == "shelter" and f["properties"]["status"] != "unusable"
+             and f["properties"]["freshness"] != "STALE"]
+    if not times:
+        return "unassigned: no usable shelter"
+    m, pid = min(times)
+    if m > limit:
+        return f"unassigned: beyond the {limit} min walk limit (nearest usable {pid}, {m:.1f} min)"
+    return f"unassigned: nearest usable {pid} ({m:.1f} min) runs out of time margin first"
 
 
 def block_square(b, d=0.004):
