@@ -1,4 +1,4 @@
-# NODES-1 gateway
+# Polaris gateway (NODES-1)
 
 Receives encrypted frames from shelter and route nodes, verifies them, and writes IFACE-2 events for routing and the engine.
 

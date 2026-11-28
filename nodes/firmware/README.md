@@ -1,4 +1,4 @@
-# NODES-1 shelter node firmware (ESP32-S3 kit)
+# Polaris shelter node firmware (NODES-1, ESP32-S3 kit)
 
 Monitors the inside of a shelter, warns staff on the spot, and reports encrypted frames to the gateway (`nodes/gateway/`).
 

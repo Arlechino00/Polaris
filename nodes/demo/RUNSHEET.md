@@ -1,4 +1,4 @@
-# Demo run sheet: a shelter goes unusable (#19)
+# Polaris demo run sheet: a shelter goes unusable (#19)
 
 **Goal:** a gas alarm in shelter S1 goes through the system: verified on the gateway, assessed, sent to the officer, marked unusable by the engine, new arrivals rerouted. The officer approves the evacuation. **This takes under 60 s from the trigger.** The replay measures **about 5 s to "S1 unusable"**.
 

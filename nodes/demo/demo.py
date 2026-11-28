@@ -1,4 +1,4 @@
-"""#19: run the "shelter goes unusable" demo, live from the kit or as a labelled replay.
+"""#19: run the Polaris "shelter goes unusable" demo, live from the kit or as a labelled replay.
 
     nodes/gateway/.venv/bin/python nodes/demo/demo.py live --port /dev/ttyACM0
     nodes/gateway/.venv/bin/python nodes/demo/demo.py replay          # kit unplugged: same on-screen result

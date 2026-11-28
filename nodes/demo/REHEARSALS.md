@@ -1,4 +1,4 @@
-# Rehearsal log (#19)
+# Polaris rehearsal log (#19)
 
 Acceptance: **two clean rehearsals on the presentation laptop.** `demo.py --log` appends rows. Fill in the laptop and notes by hand.
 
