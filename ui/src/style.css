@@ -61,13 +61,16 @@ body {
   background: var(--white);
   border-bottom: 1px solid var(--line);
 }
-/* Polaris brand: the mark in chart ink, the wordmark set like a section heading, then a hairline
-   before the incident title. Ink only: magenta and status colours stay reserved (DESIGN.md). */
-.brand { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none;
-  padding-right: 18px; border-right: 1px solid var(--line); align-self: stretch; }
+/* Polaris brand (logo supplied by the team, traced to SVG): mark and wordmark in chart ink
+   (currentColor), the pin in magenta, then a hairline before the incident title. The brand is the
+   one place magenta appears outside chart notices; it never goes on the map (DESIGN.md). */
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none;
+  padding-right: 16px; border-right: 1px solid var(--line); align-self: stretch; }
 .brand-mark { width: 34px; height: 34px; flex: none; }
-.brand-word { font: 700 20px/1 var(--cond); letter-spacing: .12em; text-transform: uppercase; }
+.brand-word { height: 17px; width: auto; flex: none; }
 .brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+/* Keep the header on one row on 1280-1440 px projectors: the mark alone carries the brand there. */
+@media (min-width: 901px) and (max-width: 1500px) { .brand-word { display: none; } }
 h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .incident { font: 500 15px/20px var(--sans); color: var(--ink-2); }
 .truth { margin-left: auto; display: flex; align-items: center; gap: 8px; }
