@@ -6,12 +6,22 @@ Stdlib only, so UI-1 can regenerate it without the engine environment. With netw
 walking paths, route segments and walk minutes follow real OSM streets instead of straight lines.
 Usage: python engine/make_sample.py [out_dir]
 """
+import argparse
 import json
 import os
 import sys
 from datetime import datetime, timezone
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "out", "sample")
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_WEATHER = os.path.join(os.path.dirname(HERE), "data", "weather_galati.replay.json")
+
+_ap = argparse.ArgumentParser()
+_ap.add_argument("out_dir", nargs="?", default=os.path.join("data", "out", "sample"))
+_ap.add_argument("--weather", help="street weather JSON file (defaults to WEATHER_FILE env or data/weather_galati.replay.json)")
+_ap.add_argument("--no-weather", action="store_true", help="disable street weather loading")
+_args = _ap.parse_args()
+
+OUT = _args.out_dir
 NOW = datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
 LABEL = "SCENARIO"
 
@@ -89,7 +99,29 @@ hazard = {"type": "FeatureCollection", "features": [
 
 
 
-def on_streets():
+def _load_weather_stdlib():
+    if _args.no_weather:
+        return None
+    path = _args.weather
+    if path is None:
+        env = os.environ.get("WEATHER_FILE")
+        path = (env.strip() or None) if env is not None else DEFAULT_WEATHER
+    if not path or not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    if not isinstance(raw, dict):
+        return None
+    return {
+        "t_c": raw.get("t_c"),
+        "rh": raw.get("rh"),
+        "rain": bool(raw["rain"]) if raw.get("rain") is not None else None,
+        "source": raw.get("source"),
+        "ts": raw.get("ts"),
+    }
+
+
+def on_streets(weather):
     """Redraw the hand-placed lines along the walk graph's streets, keeping their ends, ids and verdicts."""
     try:
         import engine  # networkx; optional
@@ -108,7 +140,7 @@ def on_streets():
             if path:
                 fl["path"], fl["path_edges"] = path, edges
                 fl["walk_min"] = round(engine.walk_min(a, b, graph=graph, dist={}))
-                fl["conditions"] = engine.route_conditions(path)  # None without numpy + shapely
+                fl["conditions"] = engine.route_conditions(path, weather=weather)  # None without numpy + shapely
     for r in routes["features"]:
         cs = r["geometry"]["coordinates"]
         path, _ = engine.walk_path(ll(cs[0]), ll(cs[-1]), graph=graph)
@@ -118,7 +150,9 @@ def on_streets():
     return True
 
 
-STREETS = on_streets()
+WEATHER = _load_weather_stdlib()
+assignment["weather"] = WEATHER
+STREETS = on_streets(WEATHER)
 
 files = {
     "places.geojson": {"type": "FeatureCollection", "features": places},

@@ -91,8 +91,10 @@ def _corridor_source(route_ids, route_sources):
     return "SCENARIO"
 
 
-def plan_corridors(endpoints, route_features=(), *, graph=None):
+def plan_corridors(endpoints, route_features=(), *, graph=None, weather=engine._UNSET):
     """Compute least-exposed corridor from each medpoint to any hospital or depot."""
+    if weather is engine._UNSET:
+        weather = engine.load_weather()
     prev_graph, prev_dist = engine._graph, engine._dist
     if graph is not None:
         engine._graph, engine._dist = graph, {}
@@ -172,10 +174,10 @@ def plan_corridors(endpoints, route_features=(), *, graph=None):
                         "visibility": "officer",
                         "source": _corridor_source(rids, route_sources),
                         "label": "SCENARIO",
-                        "conditions": engine.route_conditions(coords),
+                        "conditions": engine.route_conditions(coords, weather=weather),
                     },
                 })
-        return {"type": "FeatureCollection", "features": features}
+        return {"type": "FeatureCollection", "weather": weather, "features": features}
     finally:
         if graph is not None:
             engine._graph, engine._dist = prev_graph, prev_dist
@@ -183,13 +185,14 @@ def plan_corridors(endpoints, route_features=(), *, graph=None):
             engine._walk_with_verdicts.cache_clear()
 
 
-def run(places_path=None, routes_path=None, endpoints_path=None, out_path=None):
+def run(places_path=None, routes_path=None, endpoints_path=None, out_path=None, weather_path=engine._UNSET):
     endpoints = load_endpoints(places_path, endpoints_path)
     route_features = []
     if routes_path:
         with open(routes_path, encoding="utf-8") as fh:
             route_features = json.load(fh).get("features", [])
-    fc = plan_corridors(endpoints, route_features)
+    weather = engine.load_weather(weather_path)
+    fc = plan_corridors(endpoints, route_features, weather=weather)
     if out_path:
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
         engine.write_atomic(os.fspath(out_path), fc)
@@ -202,18 +205,24 @@ def main():
     ap.add_argument("--routes", help="routes.geojson with route verdicts")
     ap.add_argument("--endpoints", help="JSON list of SCENARIO endpoints")
     ap.add_argument("--out", default=os.path.join("data", "out", "sample", "corridors.geojson"))
+    ap.add_argument("--weather", help="street weather JSON file (defaults to WEATHER_FILE env or data/weather_galati.replay.json)")
+    ap.add_argument("--no-weather", action="store_true", help="disable street weather loading")
     ap.add_argument("--watch", action="store_true", help="Replan when an input file changes")
     a = ap.parse_args()
+    weather_path = None if a.no_weather else (a.weather if a.weather is not None else engine._UNSET)
 
     def replan():
-        fc = run(a.places, a.routes, a.endpoints, a.out)
+        fc = run(a.places, a.routes, a.endpoints, a.out, weather_path=weather_path)
         print(f"wrote {len(fc['features'])} corridors -> {a.out}", flush=True)
 
     if not a.watch:
         replan()
         return
 
+    resolved_weather = engine._resolve_weather_path(weather_path)
     inputs = [Path(path) for path in (a.places, a.routes, a.endpoints) if path]
+    if resolved_weather and os.path.exists(resolved_weather):
+        inputs.append(Path(resolved_weather))
     previous = None
     try:
         while True:

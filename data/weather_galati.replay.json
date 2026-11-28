@@ -1,0 +1,10 @@
+{
+  "ts": "2024-11-25T20:00:00Z",
+  "t_c": -1.2,
+  "rh": 99,
+  "rain": false,
+  "precip_mm": 0.0,
+  "lat": 45.44,
+  "lon": 28.05,
+  "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)"
+}

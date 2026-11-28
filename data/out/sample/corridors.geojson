@@ -1,5 +1,12 @@
 {
  "type": "FeatureCollection",
+ "weather": {
+  "t_c": -1.2,
+  "rh": 99,
+  "rain": false,
+  "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)",
+  "ts": "2024-11-25T20:00:00Z"
+ },
  "features": [
   {
    "type": "Feature",
@@ -106,6 +113,12 @@
      },
      "missing": [],
      "flags": [
+      {
+       "code": "ice",
+       "text": "Freezing (-1.2 degC): icy surfaces likely",
+       "level": "warn",
+       "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)"
+      },
       {
        "code": "climb",
        "text": "Long climb: +17 m over 510 m",

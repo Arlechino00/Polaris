@@ -29,6 +29,8 @@ try:
 except ImportError:
     _route_profile = None
 DEFAULT_SCENARIO = os.path.join(HERE, "scenario_galati.json")
+DEFAULT_WEATHER = os.path.join(os.path.dirname(HERE), "data", "weather_galati.replay.json")
+_UNSET = object()
 
 WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
 CO_WARN, CO_ALARM = 30, 50           # ppm (CO_WARN = WHO 1 h, matches firmware/console)
@@ -98,12 +100,44 @@ def walk_min(a, b, *, graph=None, dist=None):
     return math.inf if d is None else d + ma + mb
 
 
-def route_conditions(coords):
-    """What a route is like on the ground (climb, steps, unpaved, woodland, low ground, lighting), or None."""
+def _resolve_weather_path(path=_UNSET):
+    if path is None:
+        return None
+    if path is _UNSET:
+        env = os.environ.get("WEATHER_FILE")
+        if env is not None:
+            return env.strip() or None
+        return DEFAULT_WEATHER
+    return path
+
+
+def load_weather(path=_UNSET):
+    """Load street weather JSON (never shelter-air temp_c). Returns dict or None if absent/disabled."""
+    resolved = _resolve_weather_path(path)
+    if not resolved or not os.path.exists(resolved):
+        return None
+    with open(resolved, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    if not isinstance(raw, dict):
+        return None
+    return {
+        "t_c": raw.get("t_c"),
+        "rh": raw.get("rh"),
+        "rain": bool(raw["rain"]) if raw.get("rain") is not None else None,
+        "source": raw.get("source"),
+        "ts": raw.get("ts"),
+    }
+
+
+def route_conditions(coords, weather=None):
+    """What a route is like on the ground (climb, steps, unpaved, woodland, low ground, lighting, weather), or None."""
     if _route_profile is None or not coords or len(coords) < 2:
         return None
+    w = None
+    if weather:
+        w = {k: weather[k] for k in ("t_c", "rh", "rain", "source") if k in weather and weather[k] is not None}
     try:
-        return _route_profile(coords)
+        return _route_profile(coords, weather=w)
     except ValueError:
         return None
 
@@ -371,7 +405,7 @@ def _hazard_blocked(pid, f, poly, l3_overrides):
     return point_in_polygon(lon, lat, poly)
 
 
-def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None):
+def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None, weather=None):
     """Capacity-limited min-cost flow: blocks + evacuees of unusable shelters -> usable shelters."""
     limit, buf = scn["walk_limit_min"], scn["buffer_people"]
     poly = (scn.get("hazard") or {}).get("polygon")
@@ -424,7 +458,7 @@ def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None):
                               "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space",
                               "path": coords, "path_edges": edges,
                               "route_ids": _match_route_ids(edges, route_edges),
-                              "conditions": route_conditions(coords)})
+                              "conditions": route_conditions(coords, weather=weather)})
     return flows
 
 
@@ -458,7 +492,8 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, registry_path=None, overrides_path=None):
+def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, registry_path=None,
+             overrides_path=None, weather_path=_UNSET):
     t0 = time.perf_counter()
     with open(scenario_path, encoding="utf-8") as fh:
         scn = json.load(fh)
@@ -479,8 +514,10 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
         routes = {"type": "FeatureCollection", "features": features}
     extra_places, binds = fold_registry(registry_path, scn) if registry_path else ([], {})
     l3_overrides = live_l3_overrides(overrides_path, now) if overrides_path else set()
+    weather = load_weather(weather_path)
     places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places, events=events, now=now, binds=binds)
-    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]), l3_overrides=l3_overrides)
+    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]),
+                   l3_overrides=l3_overrides, weather=weather)
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}
             for pid, f in places.items() if f["properties"]["status"] == "unusable"]
@@ -488,7 +525,8 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
     files = {
         "places.geojson": {"type": "FeatureCollection", "features": list(places.values())},
         "assignment.json": {"generated_at": gen, "label": lbl, "solver": "networkx min_cost_flow",
-                            "walk_model": walk_model(), "flows": flows, "evacuation_requests": evac},
+                            "walk_model": walk_model(), "weather": weather,
+                            "flows": flows, "evacuation_requests": evac},
         "routes.geojson": routes,
         "blocks.geojson": {"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [block_square(b)]},
@@ -521,21 +559,25 @@ def main():
     ap.add_argument("--routes", help="precomputed route verdict GeoJSON")
     ap.add_argument("--registry", help="officer place/node register JSONL (data/ui/registry.jsonl)")
     ap.add_argument("--overrides", help="officer location-check overrides JSONL (data/ui/overrides.jsonl)")
-    ap.add_argument("--watch", action="store_true", help="re-solve whenever events, routes, registry or overrides change")
+    ap.add_argument("--weather", help="street weather JSON file (defaults to WEATHER_FILE env or data/weather_galati.replay.json)")
+    ap.add_argument("--no-weather", action="store_true", help="disable street weather loading")
+    ap.add_argument("--watch", action="store_true", help="re-solve whenever events, routes, registry, overrides or weather change")
     a = ap.parse_args()
+    weather_path = None if a.no_weather else (a.weather if a.weather is not None else _UNSET)
     if not a.watch:
         ms = run_once(a.events, a.scenario, a.out, routes_path=a.routes,
-                      registry_path=a.registry, overrides_path=a.overrides)
+                      registry_path=a.registry, overrides_path=a.overrides, weather_path=weather_path)
         print(f"solved in {ms} ms -> {a.out}")
         return
-    watched = (a.events, a.routes, a.registry, a.overrides)
+    watched = (a.events, a.routes, a.registry, a.overrides, _resolve_weather_path(weather_path))
     last = None
     while True:
         key = _watch_key(watched)
         if key != last:
             last = key
             ms = run_once(a.events, a.scenario, a.out, now=datetime.now(timezone.utc),
-                          routes_path=a.routes, registry_path=a.registry, overrides_path=a.overrides)
+                          routes_path=a.routes, registry_path=a.registry, overrides_path=a.overrides,
+                          weather_path=weather_path)
             print(f"solved in {ms} ms")
         time.sleep(0.25)
 
