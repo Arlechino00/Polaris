@@ -74,7 +74,40 @@
     "role": "courier",
     "visibility": "officer",
     "source": "SCENARIO",
-    "label": "SCENARIO"
+    "label": "SCENARIO",
+    "conditions": {
+     "length_m": 564,
+     "climb_m": 15,
+     "descent_m": 0,
+     "max_grade": 0.045,
+     "steep_m": 0,
+     "share_unpaved": 0.0,
+     "steps": 0,
+     "share_forest": 0.0,
+     "share_low_ground": 0.0,
+     "share_unlit": 0.0,
+     "share_major_road": 0.832,
+     "coverage": {
+      "roads": 0.867,
+      "surface": 0.832,
+      "lit": 0.832
+     },
+     "missing": [],
+     "flags": [
+      {
+       "code": "climb",
+       "text": "Long climb: +17 m over 560 m",
+       "level": "warn",
+       "source": "REAL DATA (GLO-30)"
+      },
+      {
+       "code": "major_road",
+       "text": "Along main roads 83%: traffic and crossings, keep groups on the pavement",
+       "level": "info",
+       "source": "REAL DATA (OSM)"
+      }
+     ]
+    }
    }
   }
  ]

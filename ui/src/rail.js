@@ -24,6 +24,23 @@ function lastEnv(events, node) {
 const proofOf = (ev) => (ev?.assess?.reasons?.length ? ev.assess.reasons.join(' · ') : readingText(ev))
 
 // ---------------------------------------------------------------- Decide tab
+// What a route is like on the ground (engine/route_profile.py), so whoever sends people or couriers knows first.
+// Danger and check flags are listed; notes fold away. The level is a word, never colour alone.
+const COND_LVL = { danger: 'DANGER', warn: 'CHECK', info: 'NOTE' }
+function condList(c) {
+  if (!c) return ''
+  const km = c.length_m >= 1000 ? `${(c.length_m / 1000).toFixed(1)} km` : `${Math.round(c.length_m)} m`
+  const climbFlag = (c.flags || []).some((f) => f.code === 'climb') // its text carries the climb; one number, not two
+  const head = `<p class="cond-sum">${km}${c.climb_m != null && !climbFlag ? ` · up ${Math.round(c.climb_m)} m · down ${Math.round(c.descent_m)} m` : ''}</p>`
+  const row = (f) => {
+    const [label, data] = String(f.source || '').split(/ \((.*)\)$/)
+    return `<li class="cl-${esc(f.level)}"><span class="lv">${COND_LVL[f.level] || 'NOTE'}</span><span>${esc(f.text)} <span class="tg" title="${esc(f.source || '')}">${esc(label)}</span>${data ? ` <small>${esc(data.split(',')[0])}</small>` : ''}</span></li>`
+  }
+  const top = (c.flags || []).filter((f) => f.level !== 'info')
+  const notes = (c.flags || []).filter((f) => f.level === 'info')
+  return `<div class="cond">${head}${top.length ? `<ul>${top.map(row).join('')}</ul>` : ''}${notes.length ? `<details><summary>${notes.length} note${notes.length > 1 ? 's' : ''} on this route</summary><ul>${notes.map(row).join('')}</ul></details>` : ''}</div>`
+}
+
 export function decisionCards(v) {
   const reqs = v.assignment?.evacuation_requests || []
   let waiting = 0
@@ -250,7 +267,7 @@ export function shelterDetail(v, id) {
     </div></div>
     ${locationChecks(p, v)}
     ${waits ? `<button type="button" class="jump" data-tab="decide">${waits} ${waits === 1 ? 'decision waits' : 'decisions wait'} in Decide</button>` : ''}
-    ${flows.length ? `<h3>Assigned here</h3>${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small></div>`).join('')}` : ''}
+    ${flows.length ? `<h3>Assigned here</h3>${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small>${condList(f.conditions)}</div>`).join('')}` : ''}
     <h3>Sensors ${env ? `<small>latest ${hmz(env.rx_ts)}</small>` : ''}</h3>
     ${latest ? `<p class="kv">${esc(latest)}</p>` : ''}
     ${charts || (ev.length ? '<p class="quiet">Too few readings for a trend.</p>' : `<p class="quiet">No node readings. Engine estimate (${esc(truthOf(p))}).</p>`)}
@@ -513,7 +530,7 @@ export function sitesTab(v) {
   }).join('')
   const cor = v.corridors.length ? `<p class="lbl sub">Supply corridors · couriers only</p>${v.corridors.map((x) => {
     const c = x.properties
-    return `<p class="corr"><b>${esc(c.id)}</b> ${esc(c.from)} → ${esc(c.to || 'none')}<span>${c.minutes != null ? `${Math.round(c.minutes)} min · ` : ''}${esc(c.status)}${c.unsure_segments ? ` · ${c.unsure_segments} unsure segment${c.unsure_segments > 1 ? 's' : ''}` : ''}</span></p>`
+    return `<div class="corr"><p><b>${esc(c.id)}</b> ${esc(c.from)} → ${esc(c.to_name || c.to || 'none')}</p><span>${c.minutes != null ? `${Math.round(c.minutes)} min · ` : ''}${esc(c.status)}${c.unsure_segments ? ` · ${c.unsure_segments} unsure segment${c.unsure_segments > 1 ? 's' : ''}` : ''}</span>${condList(c.conditions)}</div>`
   }).join('')}` : ''
   return qHtml + cards + cor
 }

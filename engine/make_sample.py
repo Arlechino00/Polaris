@@ -108,6 +108,7 @@ def on_streets():
             if path:
                 fl["path"], fl["path_edges"] = path, edges
                 fl["walk_min"] = round(engine.walk_min(a, b, graph=graph, dist={}))
+                fl["conditions"] = engine.route_conditions(path)  # None without numpy + shapely
     for r in routes["features"]:
         cs = r["geometry"]["coordinates"]
         path, _ = engine.walk_path(ll(cs[0]), ll(cs[-1]), graph=graph)

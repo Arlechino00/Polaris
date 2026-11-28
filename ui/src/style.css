@@ -707,7 +707,19 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .dq li::before { counter-increment: dq; content: counter(dq); grid-row: span 2; font: 700 16px/20px var(--cond); }
 .dq li span { grid-column: 2; color: var(--ink-2); }
 .corr { margin-top: 6px; font: 500 15px/20px var(--sans); }
-.corr span { display: block; font-size: 14px; color: var(--ink-2); }
+.corr > span { display: block; font-size: 14px; color: var(--ink-2); }
+/* route conditions under a walk or corridor: the level word carries the meaning, colour only repeats it */
+.cond { margin-top: 4px; }
+.cond-sum { font: 500 14px/18px var(--cond); color: var(--ink-2); }
+.cond ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.cond li { display: grid; grid-template-columns: 58px 1fr; gap: 6px; font: 500 14px/18px var(--cond); color: var(--ink); padding: 2px 0; }
+.cond .lv { font-weight: 700; letter-spacing: .04em; color: var(--ink-2); }
+.cond .cl-danger .lv { color: var(--red); }
+.cond .cl-warn .lv { color: #8A6A00; }
+.cond .tg { font-size: 11px; padding: 0 5px; margin-left: 2px; vertical-align: 1px; }
+.cond small { color: var(--ink-2); font-size: 12px; }
+.cond details { margin-top: 2px; }
+.cond summary { font: 600 13px/22px var(--cond); color: var(--ink-2); cursor: pointer; min-height: 24px; }
 /* labels inside a small meta line: same height as its text, not a full chip */
 .card.site .fine .tg { padding: 0 5px; border-width: 1px; font-size: 12px; line-height: 16px; vertical-align: 1px; margin-left: 2px; }
 

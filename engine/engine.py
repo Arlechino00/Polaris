@@ -24,6 +24,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from margin import MODEL_LABEL as MARGIN_MODEL, compute_margin  # noqa: E402
+try:
+    from route_profile import profile as _route_profile  # noqa: E402  (numpy + shapely; optional)
+except ImportError:
+    _route_profile = None
 DEFAULT_SCENARIO = os.path.join(HERE, "scenario_galati.json")
 
 WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
@@ -92,6 +96,16 @@ def walk_min(a, b, *, graph=None, dist=None):
         dist[nb] = nx.single_source_dijkstra_path_length(graph, nb, cutoff=120, weight="min")
     d = dist[nb].get(na)
     return math.inf if d is None else d + ma + mb
+
+
+def route_conditions(coords):
+    """What a route is like on the ground (climb, steps, unpaved, woodland, low ground, lighting), or None."""
+    if _route_profile is None or not coords or len(coords) < 2:
+        return None
+    try:
+        return _route_profile(coords)
+    except ValueError:
+        return None
 
 
 def walk_path(a, b, *, graph=None):
@@ -400,7 +414,7 @@ def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None):
             if dst == "sink":
                 flows.append({"block": sid, "place": None, "people": q, "walk_min": None,
                               "reason": _unassigned_reason(G, sid, loc, places, walk, limit, poly, l3_overrides),
-                              "path": None, "path_edges": None, "route_ids": []})
+                              "path": None, "path_edges": None, "route_ids": [], "conditions": None})
             else:
                 f = places[dst]
                 ploc = {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}
@@ -409,7 +423,8 @@ def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None):
                 flows.append({"block": sid, "place": dst, "people": q, "walk_min": round(m, 1),
                               "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space",
                               "path": coords, "path_edges": edges,
-                              "route_ids": _match_route_ids(edges, route_edges)})
+                              "route_ids": _match_route_ids(edges, route_edges),
+                              "conditions": route_conditions(coords)})
     return flows
 
 

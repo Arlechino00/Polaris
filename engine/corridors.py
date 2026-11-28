@@ -172,6 +172,7 @@ def plan_corridors(endpoints, route_features=(), *, graph=None):
                         "visibility": "officer",
                         "source": _corridor_source(rids, route_sources),
                         "label": "SCENARIO",
+                        "conditions": engine.route_conditions(coords),
                     },
                 })
         return {"type": "FeatureCollection", "features": features}

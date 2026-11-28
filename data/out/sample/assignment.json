@@ -83,7 +83,40 @@
    ],
    "route_ids": [
     "R1"
-   ]
+   ],
+   "conditions": {
+    "length_m": 786,
+    "climb_m": 0,
+    "descent_m": 3,
+    "max_grade": 0.018,
+    "steep_m": 0,
+    "share_unpaved": 0.0,
+    "steps": 0,
+    "share_forest": 0.0,
+    "share_low_ground": 0.0,
+    "share_unlit": 0.0,
+    "share_major_road": 0.266,
+    "coverage": {
+     "roads": 0.918,
+     "surface": 0.873,
+     "lit": 0.234
+    },
+    "missing": [],
+    "flags": [
+     {
+      "code": "no_sidewalk",
+      "text": "No pavement along a main road 180 m: people walk in the traffic lane",
+      "level": "warn",
+      "source": "REAL DATA (OSM)"
+     },
+     {
+      "code": "lit_unknown",
+      "text": "Street lighting not mapped on 77%: check before a night move",
+      "level": "info",
+      "source": "REAL DATA (OSM)"
+     }
+    ]
+   }
   },
   {
    "block": "B02",
@@ -267,7 +300,40 @@
      1535
     ]
    ],
-   "route_ids": []
+   "route_ids": [],
+   "conditions": {
+    "length_m": 1269,
+    "climb_m": 3,
+    "descent_m": 3,
+    "max_grade": 0.028,
+    "steep_m": 0,
+    "share_unpaved": 0.0,
+    "steps": 0,
+    "share_forest": 0.0,
+    "share_low_ground": 0.0,
+    "share_unlit": 0.0,
+    "share_major_road": 0.583,
+    "coverage": {
+     "roads": 0.941,
+     "surface": 0.925,
+     "lit": 0.0
+    },
+    "missing": [],
+    "flags": [
+     {
+      "code": "lit_unknown",
+      "text": "Street lighting not mapped on 100%: check before a night move",
+      "level": "info",
+      "source": "REAL DATA (OSM)"
+     },
+     {
+      "code": "major_road",
+      "text": "Along main roads 58%: traffic and crossings, keep groups on the pavement",
+      "level": "info",
+      "source": "REAL DATA (OSM)"
+     }
+    ]
+   }
   },
   {
    "block": "B03",
@@ -677,7 +743,40 @@
    ],
    "route_ids": [
     "R3"
-   ]
+   ],
+   "conditions": {
+    "length_m": 1325,
+    "climb_m": 0,
+    "descent_m": 16,
+    "max_grade": 0.087,
+    "steep_m": 60,
+    "share_unpaved": 0.0,
+    "steps": 0,
+    "share_forest": 0.0,
+    "share_low_ground": 0.0,
+    "share_unlit": 0.0,
+    "share_major_road": 0.113,
+    "coverage": {
+     "roads": 0.959,
+     "surface": 0.944,
+     "lit": 0.301
+    },
+    "missing": [],
+    "flags": [
+     {
+      "code": "steep",
+      "text": "Steep 60 m (up to 9%): hard with stretchers and wheelchairs",
+      "level": "warn",
+      "source": "REAL DATA (GLO-30)"
+     },
+     {
+      "code": "lit_unknown",
+      "text": "Street lighting not mapped on 70%: check before a night move",
+      "level": "info",
+      "source": "REAL DATA (OSM)"
+     }
+    ]
+   }
   },
   {
    "block": "B04",
