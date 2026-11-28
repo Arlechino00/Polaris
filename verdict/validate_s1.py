@@ -68,10 +68,12 @@ for t in (0.3, 0.5, 0.7):
     metrics = threshold_metrics(valid_scores, valid_truth, t)
     out["thresholds"][t] = {key: round(metrics[key], 3) for key in ("precision", "recall", "iou")}
 
-sweep = {step / 2: threshold_metrics(valid_scores, valid_truth, (step / 2) / full_db)
+water = tags.get("MODE") == "water"  # score is not a dB drop, so the drop sweep does not apply
+sweep = {} if water else {step / 2: threshold_metrics(valid_scores, valid_truth, (step / 2) / full_db)
          for step in range(1, 17)}
 # Increasing threshold order breaks F1 ties in favor of the lowest drop.
-out["fitted_drop_db"] = max(sweep, key=lambda t: sweep[t]["f1"])
+out["mode"] = tags.get("MODE", "change")
+out["fitted_drop_db"] = max(sweep, key=lambda t: sweep[t]["f1"]) if sweep else None
 out["drop_thresholds_db"] = {t: {key: round(metrics[key], 6) for key in ("f1", "iou")}
                              for t, metrics in sweep.items()}
 

@@ -105,6 +105,17 @@ def change_score(before, after, drop=False, full_db=FULL_DB):
     return score.astype(np.float32)
 
 
+WATER_HI, WATER_LO = -12.0, -18.0  # dB: score 0 at -12, 0.5 at -15, 1 at -18 (EMSR758: -15 dB holds 52% flooded vs 20% dry)
+
+
+def water_score(after):
+    """Open-water score from calibrated after-scene sigma0 (needs --cal). Water is dark in VV."""
+    db = to_db(uniform_filter(after, WIN, output=np.float64))
+    score = np.clip((WATER_HI - db) / (WATER_HI - WATER_LO), 0, 1)
+    score[~(after > 0)] = np.nan
+    return score.astype(np.float32)
+
+
 def write_raster(path, data, transform, **tags):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with rasterio.open(path, "w", driver="GTiff", height=data.shape[0], width=data.shape[1], count=1,
@@ -121,25 +132,33 @@ if __name__ == "__main__":
     ap.add_argument("--drop", action="store_true", help="score only backscatter decrease (flood water)")
     ap.add_argument("--cal", nargs=2, metavar=("BEFORE_XML", "AFTER_XML"), help="calibrate intensity to sigma0")
     ap.add_argument("--full-db", type=float, default=FULL_DB, help="change in dB that maps to score 1 (default: 6)")
+    ap.add_argument("--mode", choices=["change", "water"], default="change",
+                    help="change: before/after dB change; water: dark after-scene sigma0 (flood default, needs --cal)")
     ap.add_argument("--out", default=os.path.join(BUILD, "s1_change.tif"))
     a = ap.parse_args()
     if not np.isfinite(a.full_db) or a.full_db <= 0:
         ap.error("--full-db must be finite and positive")
+    if a.mode == "water" and not a.cal:
+        ap.error("--mode water needs --cal (absolute sigma0)")
 
     # self-check: same image -> zero change, a 10x amplitude drop (20 dB) -> full change
     dn = np.full((10, 10), 100, dtype=np.float32)
     power = np.square(dn)
     assert np.nanmax(change_score(power, power)) == 0 and np.nanmin(change_score(power, power / 100)) == 1
     np.testing.assert_allclose(calibrate_sigma0(power, np.full_like(power, 25)), (dn / 5) ** 2)
+    assert np.allclose(water_score(np.full((10, 10), 10 ** -1.5)), 0.5)  # -15 dB -> 0.5
 
     before_xml, after_xml = a.cal or (None, None)
     before, tr = geocode(a.before, a.bbox, before_xml)
     after, _ = geocode(a.after, a.bbox, after_xml)
-    score = change_score(before, after, a.drop, a.full_db)
+    score = water_score(after) if a.mode == "water" else change_score(before, after, a.drop, a.full_db)
     assert np.isfinite(score).mean() > 0.5, "scenes barely overlap the bbox: check footprint"
     if a.cal:
         write_raster(os.path.join(BUILD, "s1_after_sigma0_db.tif"), to_db(after), tr, UNITS="dB")
-    write_raster(a.out, score, tr, FULL_DB=a.full_db, CALIBRATED="YES" if a.cal else "NO")
+    tags = {"MODE": a.mode, "CALIBRATED": "YES" if a.cal else "NO"}
+    if a.mode == "change":
+        tags["FULL_DB"] = a.full_db
+    write_raster(a.out, score, tr, **tags)
     print(f"{a.out}: valid {np.isfinite(score).mean():.0%}, mean {np.nanmean(score):.2f}, "
           f">0.5 {np.nanmean(score > 0.5):.1%}")
 
