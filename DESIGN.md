@@ -1,5 +1,5 @@
 ---
-name: Galați officer console
+name: Polaris officer console
 description: A lower-Danube pilot chart for the ISU duty officer. It shows how much time is left under the keel and how sure the reading is.
 colors:
   chart-paper: "#F3F6F5"
@@ -166,7 +166,21 @@ components:
     padding: "2px 6px"
 ---
 
-# Design System: Galați officer console
+# Design System: Polaris officer console
+
+## Brand
+**Name:** Polaris. **Mark:** taking the pole star's altitude. A horizon line, a sight line rising to a north star, and a graduated sextant arc between them. Navigators read their latitude from the height of Polaris above the horizon. The console reads how much margin a shelter has and how sure that reading is. The mark is a measurement with its own scale, drawn as a chart symbol.
+- **Ink only.** The mark and wordmark use navy chart ink (`currentColor` in the inline SVG) and white for the paper halves of the star. **Magenta and the status colours never appear in the brand** (the Overprint and Never-Colour-Alone rules).
+- **Star:** a four-point star with a long north ray, printed half ink and half paper, as a compass point is printed on a chart. **Not a compass rose in a ring:** that form is too close to the NATO emblem, so it was rejected.
+- **Wordmark:** POLARIS in Barlow Condensed 700, uppercase, 0.12em tracking. It's the same face as the section headings, slightly wider. In standalone files the letters are outlined, so no font is needed.
+- **In the console header:** the mark at 34px, the wordmark at 20px, then a hairline before the incident title. Below 900px the hairline drops and the brand stacks above the title.
+- **Files** (`ui/public/brand/`):
+  - `polaris-mark.svg` (currentColor);
+  - `polaris-lockup.svg` (ink on light);
+  - `polaris-lockup-paper.svg` (on chart paper, for docs and slides);
+  - `polaris-lockup-reverse.svg` (white on navy);
+  - `ui/public/favicon.svg` (simplified: bolder strokes, solid star, for 16–32px).
+- **Clear space:** at least the star's height around the lockup. Never recolour it, add effects, or set it on the map.
 
 ## Overview
 

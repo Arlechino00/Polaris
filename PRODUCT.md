@@ -1,6 +1,8 @@
-# Product
+# Product: Polaris
 
 <!-- impeccable:product-schema 1 -->
+
+**Polaris** is the product name. The officer console is its main screen. Brand assets live in `ui/public/brand/` (see DESIGN.md › Brand).
 
 ## Platform
 

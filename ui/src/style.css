@@ -61,6 +61,13 @@ body {
   background: var(--white);
   border-bottom: 1px solid var(--line);
 }
+/* Polaris brand: the mark in chart ink, the wordmark set like a section heading, then a hairline
+   before the incident title. Ink only: magenta and status colours stay reserved (DESIGN.md). */
+.brand { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none;
+  padding-right: 18px; border-right: 1px solid var(--line); align-self: stretch; }
+.brand-mark { width: 34px; height: 34px; flex: none; }
+.brand-word { font: 700 20px/1 var(--cond); letter-spacing: .12em; text-transform: uppercase; }
+.brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .incident { font: 500 15px/20px var(--sans); color: var(--ink-2); }
 .truth { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -437,6 +444,7 @@ button:disabled { cursor: progress; opacity: .6; }
   .mapcol { height: 62dvh; }
   .rail { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
   .truth { margin-left: 0; }
+  .brand { border-right: 0; padding-right: 0; }
   .key { width: auto; max-width: calc(100% - 28px); }
   .btns.three { gap: 8px; }
   .btns.three button { padding: 0 6px; font-size: 15px; white-space: nowrap; }
