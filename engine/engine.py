@@ -112,7 +112,7 @@ def _route_walk(features):
         elif props["verdict"] == "UNSURE":
             unsure.add(tuple(edge))
     walk = _walk_with_verdicts(graph, frozenset(blocked), frozenset(unsure)) if blocked or unsure else walk_min
-    return walk, len(features) - missing, missing
+    return walk, len(blocked) + len(unsure), missing  # applied = edges changed; CLEAR changes nothing
 
 
 def read_events(path):
