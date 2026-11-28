@@ -212,7 +212,9 @@ def main():
             load_json(args.blocks)["features"], places,
         )
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    tmp = args.out.with_name(args.out.name + ".tmp")  # atomic like every IFACE-3 file: the console never reads half a file
+    tmp.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    tmp.replace(args.out)
     counts = Counter(feature["properties"]["suitability"] for feature in output["features"])
     summary = ", ".join(f"{counts[state]} {state}" for state in ("EXCLUDED", "RANKED", "REJECTED"))
     print(f"Wrote {args.out.as_posix()} ({summary}) using {walk_model()}")
