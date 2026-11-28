@@ -4,7 +4,7 @@
 
 **After a drone strike or debris alert, Polaris helps a county civil-protection officer screen and rank terrain-suitable, hazard-excluded sites for temporary shelters and medical tents, verify which shelters still have breathable air inside and room left, confirm clear routes, and open humanitarian supply corridors. A human approves every site and every evacuation.** Built for the 12th CASSINI Hackathon (Bucharest, 27–29 Nov 2026), Challenge 2: space-enabled crisis response and civil resilience.
 
-- **Copernicus (EMS, Sentinel-1, DEM GLO-30):** rules out damaged, flooded, low-ground, and hazard-zone candidates for temporary shelters and medical tents (VIKOR site ranking), and ranks which roads to check first.
+- **Copernicus (EMS, Sentinel-1, DEM GLO-30):** rules out damaged, flooded, low-ground, and hazard-zone candidates for temporary shelters and medical tents (VIKOR site ranking; the candidates' satellite attributes are `SCENARIO` values for now), and ranks which roads to check first.
 - **Galileo:** authenticated time and position (OSNMA, `SIMULATED`), and the emergency-alert ellipse audit (EWSS/CAMF).
 - **Drones + ground sensor nodes:** *"Satellites pick the candidates. A drone checks the site and drops the sensor. People go in only after the sensor reports."* Drones check top-ranked candidate sites and roads (`REPLAY`) and emplace quiet-profile ground sensor nodes (`SIMULATED` drop flow through the real encrypted gateway). Inside shelters and on routes, nodes report CO, gas, air, occupancy, door, and power over an encrypted, quiet mesh (`NODES-2`). A node that goes silent is evidence too.
 
@@ -12,11 +12,11 @@
 
 | Part | What it does | Where |
 |---|---|---|
-| Site screening + corridors | Satellite/DEM/hazard exclusion + VIKOR ranking for temporary shelters & medical tents (`SITE-1`); courier-only humanitarian corridors (`CORRIDOR-1`) | `site/`, [`engine/`](engine/) |
+| Site screening + corridors | Satellite/DEM/hazard exclusion + VIKOR ranking for temporary shelters & medical tents (`SITE-1`); courier-only humanitarian corridors (`CORRIDOR-1`) | [`site/`](site/), [`engine/`](engine/) |
 | Sensor nodes + gateway | ESP32-S3 shelter node, quiet v2 frames (`NODES-2`), verified events, local assessment, officer escalation & learning loop, VAKYN/SVM second opinion, site recon trigger & `SIMULATED` drone-placed node flow (`SITE-2-NODES`), LoRa mesh simulator | [`nodes/`](nodes/) |
 | Engine | Shelter time margins and capacity-limited assignment, re-solved on every event | [`engine/`](engine/) |
 | Route Verdict | Road segments and candidate-site recon from EMS, drone, Sentinel-1 and node evidence | [`verdict/`](verdict/) |
-| Officer console | The chart, candidate sites, decisions waiting, shelters/nodes, courier corridors, offline mode (`CASSINI_OFFLINE=1`), sign-in roles, and Galileo alert audit | [`ui/`](ui/) |
+| Officer console | The chart, decisions waiting, shelters/nodes, the officer register, offline mode (`CASSINI_OFFLINE=1`), sign-in roles, and Galileo alert audit. Candidate sites, Approve site and courier corridors on the console: **in progress** (cut-off Sun 09:00) | [`ui/`](ui/) |
 
 **Run the demo:** see [`nodes/demo/RUNSHEET.md`](nodes/demo/RUNSHEET.md). **Sign-in / roles:** see [`ui/server/README.md`](ui/server/README.md) (`CASSINI_AUTH=1`). **Labels on screen:** `LIVE HW`, `REAL DATA`, `REPLAY`, `SCENARIO`, `SIMULATED`, `STUB`. Simulated and scenario data are always marked.
 
