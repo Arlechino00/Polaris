@@ -1,9 +1,11 @@
 {
-  "_comment": "Node registry for the gateway. No secrets here: keys live in data/build/keys/. Names and kinds are SCENARIO until real sites are agreed. Positions are recorded at installation and kept by routing, never sent over the air.",
+  "_comment": "Node registry for the gateway. No secrets here: keys live in $CASSINI_KEYS (default ~/.config/cassini/keys), outside the repo. Names and kinds are SCENARIO until real sites are agreed. Positions are recorded at installation and kept by routing, never sent over the air. List only nodes that are actually deployed: every registered node is expected to report, and one that never does is flagged node_silent.",
   "nodes": [
-    {"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30},
-    {"node_id": 2, "name": "S2", "kind": "shelter", "heartbeat_s": 30},
-    {"node_id": 3, "name": "S3", "kind": "shelter", "heartbeat_s": 30},
-    {"node_id": 7, "name": "R7", "kind": "route", "heartbeat_s": 60}
+    {
+      "node_id": 1,
+      "name": "S1",
+      "kind": "shelter",
+      "heartbeat_s": 30
+    }
   ]
 }

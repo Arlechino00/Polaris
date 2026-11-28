@@ -80,7 +80,10 @@ class Gateway:
         self.replay.rebuild_from_log(self.events)
         self.clock = clock
         self.wallclock = wallclock
-        self.last_rx: dict[int, tuple[float, str]] = {}
+        # Seeded for every registered node, so one that never speaks after startup is still
+        # flagged node_silent (last_rx_ts None = not heard since the gateway started).
+        start = self.clock()
+        self.last_rx: dict[int, tuple[float, str | None]] = {n: (start, None) for n in registry.nodes}
         self.silent: set[int] = set()
 
     def reject(self, reason: str, link: str, frame: bytes, node_id: int | None = None) -> None:

@@ -128,3 +128,24 @@ def test_silence_then_back(env):
     evs = lines(d / "node_events.jsonl")
     assert [e["type"] for e in evs] == ["heartbeat", "node_silent", "node_back", "heartbeat"]
     assert evs[2]["last_rx_ts"] == evs[0]["rx_ts"] and evs[2]["silent_s"] == 40
+
+
+def test_node_never_heard_is_flagged_silent(env):
+    _, make, t = env
+    gw = make()
+    t[0] = 31
+    (silent,) = gw.check_liveness()
+    assert silent["type"] == "node_silent" and silent["last_rx_ts"] is None
+
+
+def test_provision_refuses_repo_and_sets_0600(tmp_path, monkeypatch):
+    import provision
+    from gateway import REPO
+
+    with pytest.raises(SystemExit):
+        provision.write_secret(REPO / "oops.key", "x", force=False)
+    p = tmp_path / "k" / "a.key"
+    provision.write_secret(p, "secret", force=False)
+    assert p.read_text() == "secret" and (p.stat().st_mode & 0o777) == 0o600
+    with pytest.raises(SystemExit):
+        provision.write_secret(p, "again", force=False)
