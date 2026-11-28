@@ -65,15 +65,24 @@ const STYLE = {
   version: 8,
   sources: {
     base: { type: 'geojson', data: '/basemap/galati.geojson', attribution: '© OpenStreetMap contributors (ODbL)' },
+    // footways, lanes and steps (ui/tools/build_road_attrs.py): walking paths can use them, so the chart draws them too
+    ways: { type: 'geojson', data: '/basemap/road_attrs.geojson' },
   },
   layers: [
     { id: 'land', type: 'background', paint: { 'background-color': '#ECE8DE' } },
     { id: 'water', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'water'], paint: { 'fill-color': '#CFE5EE' } },
     { id: 'water-edge', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'water'], paint: { 'line-color': 'rgba(18,50,74,.4)', 'line-width': 1 } },
+    { id: 'lanes', type: 'line', source: 'ways', minzoom: 13, filter: ['in', ['get', 'highway'], ['literal', ['service', 'living_street', 'pedestrian']]],
+      paint: { 'line-color': 'rgba(18,50,74,.13)', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 0.3, 16, 1.4] } },
+    { id: 'footways', type: 'line', source: 'ways', minzoom: 14, filter: ['in', ['get', 'highway'], ['literal', ['footway', 'path', 'track', 'cycleway', 'bridleway']]],
+      paint: { 'line-color': 'rgba(18,50,74,.28)', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.6, 17, 1.2], 'line-dasharray': [2, 1.5] } },
     { id: 'minor', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'minor'],
       paint: { 'line-color': 'rgba(18,50,74,.16)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 16, 2] } },
     { id: 'major', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'major'],
       paint: { 'line-color': 'rgba(18,50,74,.34)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 3.5] } },
+    // steps as a ladder of short ticks, the map convention, so a route over steps is visible before its flag is read
+    { id: 'steps', type: 'line', source: 'ways', minzoom: 14, filter: ['==', ['get', 'highway'], 'steps'],
+      paint: { 'line-color': 'rgba(18,50,74,.6)', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 17, 5], 'line-dasharray': [0.25, 0.35] } },
     { id: 'rail', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'rail'],
       paint: { 'line-color': 'rgba(18,50,74,.2)', 'line-width': 0.8, 'line-dasharray': [3, 3] } },
     // the Danube fairway with a hairline tick every kilometre (unlabelled: OSM has no official river-km here)
