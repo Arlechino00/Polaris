@@ -1,0 +1,87 @@
+# NODES-1 shelter node firmware (ESP32-S3 kit)
+
+Monitors the inside of a shelter, warns staff on the spot, and reports encrypted frames to the gateway (`nodes/gateway/`).
+
+| Sensor | Field(s) sent | Notes |
+|---|---|---|
+| Winsen ZE03-CO (UART0, GPIO17/18, 9600) | `co_ppm` | Electrochemical, real ppm |
+| HLK-LD2410 radar (UART1, GPIO15/16, 256000) | `presence` | No camera, no microphone |
+| Plantower PMS5003T (UART2, GPIO13/14, 9600) | `pm25`, `temp_c`, `rh` | PM2.5 doubles as a smoke proxy |
+| MQ-5 (GPIO10, ADC1_CH9) | `gas`, `gas_rel` | Rise over a rolling baseline. **Never ppm.** Warm-up is 3 min |
+| Household gas detector, NC contact (GPIO11) | `gas_alarm` | Certified, independent second signal. An open contact or a cut wire both mean alarm |
+| Button (GPIO0) | `space_left` | Staff tally |
+
+Outputs: RGB LED (GPIO21/47/48), buzzer (GPIO39). The optional OLED isn't used yet.
+
+## Behaviour
+
+**Local warning** (works without any network):
+
+| State | Shown as | Triggered by |
+|---|---|---|
+| Warming up | purple pulse | the first 3 min after boot |
+| OK | green | nothing below |
+| Warning | amber | MQ-5 alone, CO ≥ 30 ppm, PM2.5 ≥ 150, or the CO or PMS sensor gone silent |
+| Danger | red flash + beep | the certified detector, CO ≥ 100 ppm, or MQ-5 **and** CO ≥ 30 ppm |
+
+- One cheap signal only warns. Danger needs the certified detector or two signals that agree.
+- **Thresholds are placeholders, not medical guidance.** The official `ok`/`degraded`/`unusable` status is decided at the gateway or engine, and a human approves any evacuation.
+
+**Staff tally:**
+- short press: one person in (space −1)
+- hold 1–3 s: one out (+1)
+- hold ≥ 5 s: toggle FULL
+
+`space_left` is always sent as an absolute number.
+
+**Reporting is quiet by default:**
+- `shelter_env` on change (CO ±5 ppm, gas, alarm, presence, local state), at most every 2 s, and otherwise every 60 s.
+- `shelter_status` 1.5 s after a tally change, and every 5 min.
+- `heartbeat` every 30 s ± 20% (randomised), carrying `uptime_s`, `reset_reason` and `sensor_ok`.
+
+`sensor_ok` bitmask:
+
+| Bit | Value | Meaning |
+|---|---|---|
+| CO | 0x01 | ZE03 frame in the last 10 s |
+| RADAR | 0x02 | LD2410 frame in the last 10 s |
+| PMS | 0x04 | PMS5003T frame in the last 10 s |
+| MQ5 | 0x08 | MQ-5 warmed up |
+| EXT | 0x10 | external detector contact closed (normal) |
+
+**Every frame goes out on two links:**
+- as a BLE notification (service `6e0d0001-…`, MTU 185);
+- as a `F1:<hex>` line on USB serial.
+
+Run the gateway on one link at a time. If both feed it, the second copy is rejected as a replay.
+
+**Crypto:**
+- ChaCha20-Poly1305 (Monocypher 4.0.2, unmodified, BSD-2/CC0), with the nonce derived from the header.
+- The frame counter is reserved 256 ahead in NVS under a namespace per key ID, so a reboot never reuses a nonce.
+
+## Build and flash
+
+```sh
+# 1. a key for this node, kept outside the repo (same file the gateway reads)
+nodes/gateway/.venv/bin/python nodes/gateway/provision.py --node-id 1 --key-id 1 \
+    --header ~/.config/cassini/node_secrets.h
+
+# 2. compile, or compile and upload
+nodes/firmware/build.sh
+nodes/firmware/build.sh /dev/ttyACM0
+
+# 3. gateway on the same machine
+nodes/gateway/.venv/bin/python nodes/gateway/gateway.py --link serial --port /dev/ttyACM0   # or --link ble
+```
+
+- `build.sh` uses the Arduino IDE's bundled `arduino-cli` with ESP32 core 3.3.11. The FQBN is `esp32:esp32:esp32s3:CDCOnBoot=cdc,USBMode=hwcdc`.
+- Set `EXT_GAS_PRESENT 0` in `config.h` for bench work without the household detector. Otherwise its open contact is a permanent alarm.
+- Re-provisioning: always use a **new `--key-id`**, then rebuild and reflash.
+
+## Verified so far, and what isn't
+
+- ✅ Compiles with zero sketch warnings (`--warnings all`): 619 KB flash (47%), 28 KB RAM.
+- ✅ `hosttest/`: the same `frame.c` + Monocypher passes the RFC 8439 §2.8.2 vector on the host. `nodes/gateway/tests/test_firmware_interop.py` opens C-built frames in the Python gateway.
+- ❌ **Not yet run on the kit.** The sensor parsers (ZE03 decimals, LD2410 frame layout, PMS5003T word order) follow the public protocol descriptions and need checking against the real modules.
+- ❌ BLE has not been tested against `gateway.py --link ble`.
+- ⚠️ Check that the MQ-5 module's analog output stays ≤ 3.3 V at GPIO10. Divide it if the module runs at 5 V.

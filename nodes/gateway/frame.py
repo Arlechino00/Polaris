@@ -77,6 +77,9 @@ FIELDS = {
     0x31: ("agc_drop", ">B", "int"),
     0x40: ("uptime_s", ">I", "int"),
     0x41: ("batt_pct", ">B", "int"),
+    0x42: ("reset_reason", ">B", "int"),  # esp_reset_reason_t
+    0x43: ("sensor_ok", ">B", "int"),     # bitmask, see nodes/firmware/shelter_node/config.h
+    0x44: ("batt_mv", ">H", "int"),
 }
 FIELD_TAGS = {name: tag for tag, (name, _, _) in FIELDS.items()}
 
