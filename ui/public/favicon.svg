@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><!-- Polaris favicon, simplified from the logo for 16-32 px -->
+  <rect width="32" height="32" rx="6" fill="#F3F6F5"/>
+  <path d="M15 3.5L17.4 13.6L28 16L17.4 18.4L15 29L12.6 18.4L2 16L12.6 13.6Z" fill="#12324A"/>
+  <path d="M25.5 2.5a4 4 0 0 1 4 4c0 2.8-4 6.7-4 6.7s-4-3.9-4-6.7a4 4 0 0 1 4-4z" fill="#B0257D"/>
+  <circle cx="25.5" cy="6.5" r="1.4" fill="#F3F6F5"/>
+</svg>

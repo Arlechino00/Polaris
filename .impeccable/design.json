@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T14:05:26+00:00",
+  "title": "Design System: Galați officer console",
+  "extensions": {
+    "colorMeta": {
+      "chart-paper": {
+        "role": "neutral",
+        "displayName": "Chart Paper",
+        "canonical": "#F3F6F5",
+        "tonalRamp": [
+          "oklch(15% 0.003 174)",
+          "oklch(26% 0.003 174)",
+          "oklch(38% 0.003 174)",
+          "oklch(49% 0.003 174)",
+          "oklch(61% 0.003 174)",
+          "oklch(72% 0.003 174)",
+          "oklch(84% 0.003 174)",
+          "oklch(95% 0.003 174)"
+        ]
+      },
+      "land": {
+        "role": "neutral",
+        "displayName": "Land",
+        "canonical": "#ECE8DE",
+        "tonalRamp": [
+          "oklch(15% 0.005 89)",
+          "oklch(26% 0.008 89)",
+          "oklch(38% 0.010 89)",
+          "oklch(49% 0.013 89)",
+          "oklch(61% 0.013 89)",
+          "oklch(72% 0.010 89)",
+          "oklch(84% 0.008 89)",
+          "oklch(95% 0.005 89)"
+        ]
+      },
+      "danube-water": {
+        "role": "neutral",
+        "displayName": "Danube Water",
+        "canonical": "#CFE5EE",
+        "tonalRamp": [
+          "oklch(15% 0.009 224)",
+          "oklch(26% 0.015 224)",
+          "oklch(38% 0.020 224)",
+          "oklch(49% 0.024 224)",
+          "oklch(61% 0.024 224)",
+          "oklch(72% 0.020 224)",
+          "oklch(84% 0.015 224)",
+          "oklch(95% 0.009 224)"
+        ]
+      },
+      "water-deep": {
+        "role": "neutral",
+        "displayName": "Deep Water",
+        "canonical": "#A9D3E3",
+        "tonalRamp": [
+          "oklch(15% 0.017 223)",
+          "oklch(26% 0.027 223)",
+          "oklch(38% 0.037 223)",
+          "oklch(49% 0.045 223)",
+          "oklch(61% 0.045 223)",
+          "oklch(72% 0.037 223)",
+          "oklch(84% 0.027 223)",
+          "oklch(95% 0.017 223)"
+        ]
+      },
+      "navy-ink": {
+        "role": "primary",
+        "displayName": "Navy Chart Ink",
+        "canonical": "#12324A",
+        "tonalRamp": [
+          "oklch(15% 0.020 244)",
+          "oklch(26% 0.032 244)",
+          "oklch(38% 0.043 244)",
+          "oklch(49% 0.053 244)",
+          "oklch(61% 0.053 244)",
+          "oklch(72% 0.043 244)",
+          "oklch(84% 0.032 244)",
+          "oklch(95% 0.020 244)"
+        ]
+      },
+      "ink-secondary": {
+        "role": "primary",
+        "displayName": "Secondary Ink",
+        "canonical": "rgb(18 50 74 / .72)"
+      },
+      "ink-faint": {
+        "role": "primary",
+        "displayName": "Faint Ink",
+        "canonical": "rgb(18 50 74 / .35)"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgb(18 50 74 / .14)"
+      },
+      "magenta-overprint": {
+        "role": "secondary",
+        "displayName": "Magenta Overprint",
+        "canonical": "#B0257D",
+        "tonalRamp": [
+          "oklch(15% 0.068 347)",
+          "oklch(26% 0.107 347)",
+          "oklch(38% 0.142 347)",
+          "oklch(49% 0.176 347)",
+          "oklch(61% 0.176 347)",
+          "oklch(72% 0.142 347)",
+          "oklch(84% 0.107 347)",
+          "oklch(95% 0.068 347)"
+        ]
+      },
+      "amber-degraded": {
+        "role": "tertiary",
+        "displayName": "Amber Degraded",
+        "canonical": "#D9A400",
+        "tonalRamp": [
+          "oklch(15% 0.054 85)",
+          "oklch(26% 0.085 85)",
+          "oklch(38% 0.114 85)",
+          "oklch(49% 0.140 85)",
+          "oklch(61% 0.140 85)",
+          "oklch(72% 0.114 85)",
+          "oklch(84% 0.085 85)",
+          "oklch(95% 0.054 85)"
+        ]
+      },
+      "red-unusable": {
+        "role": "tertiary",
+        "displayName": "Red Unusable",
+        "canonical": "#C8102E",
+        "tonalRamp": [
+          "oklch(15% 0.073 22)",
+          "oklch(26% 0.115 22)",
+          "oklch(38% 0.154 22)",
+          "oklch(49% 0.190 22)",
+          "oklch(61% 0.190 22)",
+          "oklch(72% 0.154 22)",
+          "oklch(84% 0.115 22)",
+          "oklch(95% 0.073 22)"
+        ]
+      },
+      "green-ok": {
+        "role": "tertiary",
+        "displayName": "Green OK",
+        "canonical": "#1E7B48",
+        "tonalRamp": [
+          "oklch(15% 0.041 154)",
+          "oklch(26% 0.065 154)",
+          "oklch(38% 0.087 154)",
+          "oklch(49% 0.107 154)",
+          "oklch(61% 0.107 154)",
+          "oklch(72% 0.087 154)",
+          "oklch(84% 0.065 154)",
+          "oklch(95% 0.041 154)"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Incident title in the header."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Decision card title."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Shelter IDs and chart figures."
+      },
+      "clock": {
+        "displayName": "Clock",
+        "purpose": "Header clock."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Rail section headings, uppercase."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, tabular numerals."
+      },
+      "secondary": {
+        "displayName": "Secondary",
+        "purpose": "Reasons, proof text, maintenance detail."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Button text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Inline field label beside its content, uppercase."
+      },
+      "tag": {
+        "displayName": "Tag",
+        "purpose": "Truth labels and status words, uppercase."
+      },
+      "map-label": {
+        "displayName": "Map Label",
+        "purpose": "Chart labels placed by the declutter."
+      },
+      "water-name": {
+        "displayName": "Water Name",
+        "purpose": "Lettered river name along the fairway, italic."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ambient",
+        "value": "0 1px 2px rgb(18 50 74 / .06), 0 4px 12px rgb(18 50 74 / .08)",
+        "purpose": "Chart overlays and decision cards."
+      },
+      {
+        "name": "lift",
+        "value": "0 2px 4px rgb(18 50 74 / .10), 0 10px 24px rgb(18 50 74 / .20)",
+        "purpose": "The selected shelter row and the selected map marker."
+      },
+      {
+        "name": "selection-ring",
+        "value": "0 0 0 1px rgb(18 50 74 / .2)",
+        "purpose": "Outline paired with lift on the selected shelter row."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "Shared curve for press, lift and step-back."
+      },
+      {
+        "name": "press",
+        "value": "scale .96 over .12s",
+        "purpose": "Button press feedback."
+      },
+      {
+        "name": "step-back",
+        "value": ".18s",
+        "purpose": "Selection lift and step-back on rows, markers and labels."
+      },
+      {
+        "name": "chart-pan",
+        "value": "250ms easeTo",
+        "purpose": "Brings a selected shelter into view when it is off the chart."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "opacity and background-color transitions only, no marker scale",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-column",
+        "value": "900px"
+      }
+    ],
+    "patterns": [
+      {
+        "name": "hatch",
+        "value": "repeating-linear-gradient(45deg, var(--ink) 0 1.5px, var(--white) 1.5px 4.5px)",
+        "purpose": "Stale or unknown, on chips, markers, budget bars and the key."
+      },
+      {
+        "name": "gauge-staff",
+        "value": "repeating-linear-gradient(to top, var(--ink) 0 5px, var(--white) 5px 10px)",
+        "purpose": "Hour graduations, 0 to 12 h at 5px per hour."
+      }
+    ],
+    "cssVariables": "--paper --land --water --water-deep --ink --ink-2 --ink-3 --line --mag --amb --red --ok --white --sans --cond --hatch --shadow --lift --ease-out --rail, defined on :root in ui/src/style.css"
+  },
+  "components": [
+    {
+      "name": "Approve Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The primary decision in the rail. It is the largest target.",
+      "html": "<button class=\"ds-btn-pri\">Approve evacuation</button>",
+      "css": ".ds-btn-pri{min-height:44px;padding:0 22px;font:600 16px/1 var(--sans);color:var(--white);background:var(--ink);border:1.5px solid var(--ink);border-radius:6px;cursor:pointer;transition:scale .12s var(--ease-out),background-color .12s}.ds-btn-pri:hover{background:#1c4766}.ds-btn-pri:active{scale:.96}.ds-btn-pri:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Hold Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The secondary decision, shown beside Approve.",
+      "html": "<button class=\"ds-btn\">Hold</button>",
+      "css": ".ds-btn{min-height:44px;padding:0 22px;font:600 16px/1 var(--sans);color:var(--ink);background:var(--white);border:1.5px solid var(--ink);border-radius:6px;cursor:pointer;transition:scale .12s var(--ease-out),background-color .12s}.ds-btn:hover{background:var(--paper)}.ds-btn:active{scale:.96}.ds-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}"
+    },
+    {
+      "name": "Truth Tags",
+      "kind": "chip",
+      "refersTo": "truth-tag",
+      "description": "Outlined on layers and rows. Filled in the header set.",
+      "html": "<span class=\"ds-tg ds-on\">SCENARIO</span> <span class=\"ds-tg\">REPLAY</span> <span class=\"ds-tg\">REAL DATA</span>",
+      "css": ".ds-tg{display:inline-block;padding:3px 7px;border:1.5px solid var(--ink);border-radius:4px;font:600 13px/14px var(--cond);letter-spacing:.06em;color:var(--ink);white-space:nowrap}.ds-on{background:var(--ink);color:var(--white)}"
+    },
+    {
+      "name": "Status Chips",
+      "kind": "chip",
+      "refersTo": null,
+      "description": "Each state has a word and a form as well as a colour.",
+      "html": "<span class=\"ds-st\" style=\"--c:var(--ok)\"><i></i>OK</span> <span class=\"ds-st\" style=\"--c:var(--amb)\"><i></i>DEGRADED</span> <span class=\"ds-st ds-stale\"><i></i>STALE 12 MIN</span> <span class=\"ds-st ds-x\"><i></i>UNUSABLE</span>",
+      "css": ".ds-st{display:inline-flex;align-items:center;gap:5px;margin-right:8px;font:600 13px/16px var(--cond);letter-spacing:.06em;color:var(--ink)}.ds-st i{width:12px;height:12px;background:var(--c)}.ds-stale i{height:6px;background:var(--hatch);box-shadow:0 0 0 1px var(--ink)}.ds-x i{background:linear-gradient(to top right,transparent 40%,var(--red) 40% 60%,transparent 60%);box-shadow:inset 0 0 0 2px var(--red)}"
+    },
+    {
+      "name": "Decision Card",
+      "kind": "card",
+      "refersTo": "decision-card",
+      "description": "An evacuation request with its proof row and both decisions.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-dt\"><b>Evacuation request · S3</b><span>41 inside</span></div><p class=\"ds-proof\"><em>PROOF</em><span>S3 → unusable · MQ gas reading high · SCENARIO</span></p></div>",
+      "css": ".ds-card{padding:12px;background:var(--white);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);color:var(--ink)}.ds-dt{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.ds-dt b{font:600 21px/26px var(--sans)}.ds-dt span{font:500 15px/26px var(--sans);color:var(--ink-2)}.ds-proof{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding:7px 10px;background:var(--paper);font:500 14px/18px var(--sans)}.ds-proof em{font:700 12px/18px var(--cond);font-style:normal;letter-spacing:.08em;color:var(--ink-2)}"
+    },
+    {
+      "name": "Gauge Staff and Budget Bar",
+      "kind": "custom",
+      "refersTo": "shelter-row",
+      "description": "The time margin on a 0 to 12 h staff and the hard capacity budget.",
+      "html": "<div class=\"ds-row\"><div class=\"ds-g\" style=\"--lo:6;--hi:10;--c:var(--ok)\"><i>6 h</i></div><div class=\"ds-bud\"><div class=\"ds-bar\"><span class=\"o\" style=\"width:53%\"></span><span class=\"a\" style=\"width:47%\"></span></div><span>64 + 56 / 120</span></div></div>",
+      "css": ".ds-row{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:start;color:var(--ink)}.ds-g{--hpx:5px;position:relative;width:12px;height:calc(12*var(--hpx));margin:3px 0 0 6px;background:repeating-linear-gradient(to top,var(--ink) 0 var(--hpx),var(--white) var(--hpx) calc(2*var(--hpx)));box-shadow:0 0 0 1.5px var(--ink)}.ds-g::before{content:\"\";position:absolute;left:17px;width:7px;bottom:calc(var(--lo)*var(--hpx));height:calc((var(--hi) - var(--lo))*var(--hpx));background:var(--c)}.ds-g::after{content:\"\";position:absolute;left:-5px;width:30px;height:3px;bottom:calc(var(--lo)*var(--hpx) - 1.5px);background:var(--c)}.ds-g i{position:absolute;left:28px;bottom:calc(var(--lo)*var(--hpx) - 8px);font:700 15px/16px var(--cond);font-style:normal;white-space:nowrap}.ds-bud{display:flex;align-items:center;gap:10px;margin-top:20px;font:500 14px/20px var(--sans)}.ds-bar{flex:1;height:12px;display:flex;overflow:hidden;border:1.5px solid var(--ink);background:var(--white)}.ds-bar .o{background:var(--ink)}.ds-bar .a{background:var(--ink-3)}"
+    },
+    {
+      "name": "Chart Markers",
+      "kind": "custom",
+      "refersTo": "map-marker",
+      "description": "Shelter markers: ok, stale, unusable and selected.",
+      "html": "<span class=\"ds-pm\" style=\"--c:var(--ok)\">S1</span> <span class=\"ds-pm ds-pm-stale\"><span>S4</span></span> <span class=\"ds-pm ds-pm-x\" style=\"--c:var(--red)\">S3</span> <span class=\"ds-pm ds-pm-sel\" style=\"--c:var(--amb)\">S2</span>",
+      "css": ".ds-pm{display:inline-grid;place-items:center;width:34px;height:34px;margin:8px;border-radius:50%;border:3.5px solid var(--c);background:var(--white);font:700 15px/1 var(--cond);color:var(--ink);transition:scale .18s var(--ease-out),box-shadow .18s var(--ease-out)}.ds-pm-stale{border:2px solid var(--ink);background:linear-gradient(to top,transparent 50%,var(--white) 50%),var(--hatch)}.ds-pm-stale span{background:var(--white);padding:0 2px}.ds-pm-x{background:linear-gradient(to top right,var(--white) 46%,var(--red) 46% 54%,var(--white) 54%)}.ds-pm-sel{scale:1.25;box-shadow:var(--lift)}"
+    },
+    {
+      "name": "Chart Labels",
+      "kind": "custom",
+      "refersTo": "map-label",
+      "description": "DOM labels: status word, blocked route, notice.",
+      "html": "<span class=\"ds-lb\">DEGRADED · STALE</span> <span class=\"ds-lb ds-red\">R2 BLOCKED 0.86<small>REPLAY</small></span> <span class=\"ds-lb ds-n\">CORDON · SCENARIO</span>",
+      "css": ".ds-lb{display:inline-block;vertical-align:top;margin:4px;padding:2px 6px;border-radius:4px;background:rgb(255 255 255 / .86);font:600 14px/18px var(--cond);color:var(--ink);white-space:nowrap}.ds-lb small{display:block;font-weight:500;color:var(--ink-2)}.ds-red{color:var(--red)}.ds-n{color:var(--mag);letter-spacing:.04em;background:rgb(236 232 222 / .9)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Danube Pilot Chart",
+    "overview": "The console is read the way a pilot reads a lower-Danube navigation chart. The chart shows how much water is left under the keel and how sure the reading is. Here the chart shows how long each shelter stays usable and how sure that margin is. The ground is pale chart paper, land is a warm buff and the river is a pale blue tint. All type and linework are in one navy ink. Magenta is overprinted only for notices. The world rejects the category default of a dark HUD with KPI tiles, red alert chrome and a map squeezed between cards.\n\nDensity is high but calm. The chart takes the larger part of the width. A right rail is ordered by decision: the decision waiting, then shelters, then unassigned people, then maintenance. Every figure uses tabular numerals. Type stays large enough to read from the back of a projected room. State is drawn as line form (solid, dashed, hatched, struck), not as colour. The status colours repeat what the line form and the word already say.\n\nThe signature interaction is the selection. Selecting a shelter lifts it on both the chart and the list, and everything else steps back one tone.",
+    "keyCharacteristics": [
+      "Chart paper, buff land, pale Danube water and navy ink are the whole base palette.",
+      "Magenta overprint is reserved for notices: the debris cordon, the Galileo alert ellipse and their labels.",
+      "Line form carries state. Colour repeats it and never carries it alone.",
+      "Every layer, row and panel shows its truth label.",
+      "Barlow is used for reading. Barlow Condensed is used for chart labels, tags and figures.",
+      "Gauge staffs with ink and white hour graduations show time margins.",
+      "Selection lifts one shelter. The rest of the chart and list steps back one tone."
+    ],
+    "rules": [
+      {
+        "name": "The Overprint Rule",
+        "body": "Magenta marks notices only: the cordon, the Galileo alert ellipse, their labels and their key entries. Nothing else uses it, including buttons, links, selection and status.",
+        "section": "colors"
+      },
+      {
+        "name": "The Never-Colour-Alone Rule",
+        "body": "Every state has a form and a word as well as a colour. A green, amber or red swatch always sits next to OK, DEGRADED or UNUSABLE. Every non-ok marker on the chart carries its word in a label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Rule",
+        "body": "Type and linework are navy ink at full strength, at 72% for secondary text, or at 35% for a faint fill. No grey and no black is used.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "All numerals are tabular, so margins, counts and clock times line up from row to row.",
+        "section": "typography"
+      },
+      {
+        "name": "The Condensed-For-Chart Rule",
+        "body": "IDs, figures, tags, status words and chart labels use Barlow Condensed. Sentences use Barlow. A condensed face is never used for running text longer than a line.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lift-And-Step-Back Rule",
+        "body": "Selection lifts one shelter. The chart marker scales to 1.25 and lifts. The rail row turns white and lifts. Everything else steps back without losing legible text: other rows keep their text (secondary ink) and dim only their graphics (staff, bar, status chip, tag) to 0.45; other markers dim to 0.55 and their labels to 0.75; map layers dim to between 0.4 and 0.45. Never dim text below 4.5:1. The cordon fill drops from 0.07 to 0.03. The step-back runs in 0.18s on the shared ease-out curve.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do draw state in line form first: solid for live, dashed for estimated or unsure, hatched for stale or unknown, struck red for unusable or blocked.",
+      "Do put the word next to every status colour, and give every non-ok chart marker a word label.",
+      "Do show a truth label (LIVE HW, REAL DATA, REPLAY, SCENARIO, SIMULATED or STUB) on every layer, row and panel. When a layer is labelled SCENARIO, REPLAY, SIMULATED or STUB, show that label instead of the feature's own source.",
+      "Do keep magenta for the cordon, the Galileo alert ellipse and their labels.",
+      "Do use tabular numerals and Barlow Condensed for IDs, figures and chart labels.",
+      "Do show time margins as a range with confidence on a gauge staff, such as \"2–5 h low confidence\".",
+      "Do lift the selected shelter on the chart and in the list together, and step everything else back.",
+      "Do keep primary targets at least 44px tall."
+    ],
+    "donts": [
+      "Don't use the word \"safe\" anywhere. Show how long, how sure and where there is room.",
+      "Don't convey any state by colour alone.",
+      "Don't use magenta for anything except notices.",
+      "Don't build a dark HUD, KPI tiles or red alert chrome, and don't squeeze the chart between cards.",
+      "Don't hide stale or missing data. Show it hatched, with its age in minutes.",
+      "Don't use amber as a text colour. It appears only as a swatch or ring.",
+      "Don't stack an uppercase label above a heading. Uppercase condensed labels sit inline with the content they name."
+    ]
+  }
+}

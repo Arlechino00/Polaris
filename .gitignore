@@ -28,3 +28,14 @@ build/
 .DS_Store
 .vscode/
 .idea/
+
+# Officer console runtime output: the decision log and the computed alert ellipse.
+data/ui/decisions.jsonl
+data/ui/alert_ellipse.json
+
+# Satellite tiles are fetched locally by ui/tools/fetch_imagery.py (CC BY-NC-SA; never redistributed here).
+ui/public/sat/
+data/ui/overrides.jsonl
+data/ui/escalation_decisions.jsonl
+data/ui/registry.jsonl
+data/ui/registry_restricted.jsonl
