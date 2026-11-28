@@ -314,7 +314,9 @@ function dataApi(server) {
       const name = p.slice('/iface3/'.length)
       if (!IFACE3.has(name)) return send(res, 404, JSON.stringify({ error: 'unknown file' }))
       const hide = PUBLIC_VIEW || req.hideTents
-      const file = path.join(iface3Dir(), name)
+      let file = path.join(iface3Dir(), name)
+      // the committed DRONE-TRACK-1 sample is drone_track.sample.jsonl; use it when no producer has written the live file
+      if (name === 'drone_track.jsonl' && !fs.existsSync(file)) file = path.join(iface3Dir(), 'drone_track.sample.jsonl')
       const empty = name.endsWith('.jsonl') ? ['', 'application/x-ndjson'] : [NO_FEATURES]
       if (OPTIONAL.has(name) && !fs.existsSync(file)) return send(res, 200, ...empty)
       if (hide && name === 'drone_track.jsonl') return send(res, 200, ...empty) // the drone flies to medical-post candidates: officers only
