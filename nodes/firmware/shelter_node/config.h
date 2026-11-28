@@ -59,6 +59,7 @@
 #define STATUS_COALESCE_MS 1500
 #define STATUS_EVERY_MS 300000
 #define SEQ_RESERVE 256       // counters reserved in NVS ahead of use
+#define DIAG_EVERY_MS 5000    // '# diag' bring-up line on USB serial (0 = off); ignored by the gateway
 
 // ---- BLE (shared with nodes/gateway/gateway.py) ----------------------------
 #define BLE_SERVICE_UUID "6e0d0001-5a1b-4c3e-9f00-6361737331a1"
