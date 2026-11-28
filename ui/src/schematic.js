@@ -1,21 +1,21 @@
 // Shelter node wiring (nodes/firmware/shelter_node/config.h), drawn live: each sensor box takes its line form from
 // the node's last heartbeat sensor_ok mask. Solid = reporting, struck = stopped, dashed = not known yet.
-// Pins and thresholds are the firmware's; supply voltages are the modules' datasheet values (marked "verify").
+// Pins and thresholds are the firmware's; supplies and passives match canary-firmware's air node (same ESP32-S3 pin map).
 import { esc } from './fmt.js'
 
 export const NODE_SENSORS = [
-  { bit: 0x01, id: 'co', part: 'Winsen ZE03-CO', what: 'Carbon monoxide, ppm (electrochemical)', bus: 'UART0 · 9600', pins: 'RX 17 · TX 18', tag: 'RX17 TX18', v: '5 V supply, 3.3 V logic',
-    rule: 'Warn ≥ 30 ppm, local alarm ≥ 100 ppm. Trusted on its own when the rise is plausible.' },
+  { bit: 0x01, id: 'co', part: 'Winsen ZE03-CO', what: 'Carbon monoxide, ppm (electrochemical)', bus: 'UART0 · 9600', pins: 'RX 17 · TX 18', tag: 'RX17 TX18', v: '5 V supply, 3 V TTL, no level shifter',
+    rule: 'Warn ≥ 30 ppm, local alarm ≥ 100 ppm. Trusted on its own when the rise is plausible. Give it 5 min after power-on.' },
   { bit: 0x02, id: 'radar', part: 'HLK-LD2410', what: 'Presence, moving or still (24 GHz radar, no camera)', bus: 'UART1 · 256000', pins: 'RX 15 · TX 16', tag: 'RX15 TX16', v: '5 V supply, 3.3 V logic',
     rule: 'Occupancy hint next to the staff tally. Never an image.' },
   { bit: 0x04, id: 'pms', part: 'Plantower PMS5003T', what: 'PM2.5 µg/m³, temperature, humidity (laser)', bus: 'UART2 · 9600', pins: 'RX 13 · TX 14', tag: 'RX13 TX14', v: '5 V supply, 3.3 V logic',
     rule: 'PM2.5 ≥ 150 µg/m³ is a smoke warning.' },
-  { bit: 0x08, id: 'mq5', part: 'MQ-5 module', what: 'Combustible gas, rise over its own baseline (heated)', bus: 'ADC1 CH9', pins: 'AO → GPIO 10', tag: 'GPIO 10', v: '5 V heater · AO divided to ≤ 3.3 V',
+  { bit: 0x08, id: 'mq5', part: 'MQ-5 module', what: 'Combustible gas, rise over its own baseline (heated)', bus: 'ADC1 CH9', pins: 'AO → GPIO 10', tag: 'GPIO 10', v: '5 V heater (~150 mA) · AO through 15 kΩ / 10 kΩ, pin ≤ 2.5 V',
     rule: '3 min warm-up. +50 % over baseline for 5 s = gas. Alone it is a suspected fault until a second signal agrees.' },
-  { bit: 0x10, id: 'ext', part: 'Household gas detector', what: 'Certified alarm, normally-closed dry contact', bus: 'GPIO · pull-up', pins: 'contact → GPIO 11', tag: 'GPIO 11', v: 'contact to GND, no supply from the node',
-    rule: 'Open contact or cut wire = alarm. Trusted on its own.' },
+  { bit: 0x10, id: 'ext', part: 'Household gas detector', what: 'Certified alarm, normally-closed dry contact', bus: 'GPIO · pull-up', pins: 'contact → GPIO 11', tag: 'GPIO 11', v: 'COM → GND · NC → 1 kΩ → GPIO 11 · 33 nF to GND',
+    rule: 'Open contact or cut wire = alarm. Trusted on its own. Must be a dry contact: never a 9–12 V output on a 3.3 V pin.' },
 ]
-const LOCAL = 'RGB LED 21 · 47 · 48 · buzzer 39 · staff tally button 0'
+const LOCAL = 'RGB LED 21 · 47 · 48 through 220 Ω · buzzer 39 through an NPN (10 kΩ base pull-down) · staff tally button 0'
 
 const state = (mask, bit) => (mask == null ? 'unk' : mask & bit ? 'ok' : 'off')
 const WORD = { ok: 'REPORTING', off: 'NOT REPORTING', unk: 'NOT KNOWN' }
@@ -53,7 +53,7 @@ export function nodeSchematic(node) {
       <text x="400" y="240" class="sx-part">Local warning</text><text x="400" y="258" class="sx-sub">LED 21·47·48 · buzzer 39</text>
       <text x="400" y="276" class="sx-sub">tally button 0</text></g>
     ${wire(325, 253, 390, 'GPIO')}
-    <path d="M20 326 H540" class="sx-rail"/><text x="20" y="320" class="sx-pin">5 V rail · USB power bank (sensors draw about 0.4 A, estimate)</text>
+    <path d="M20 326 H540" class="sx-rail"/><text x="20" y="320" class="sx-pin">5 V sensor rail · its own supply, 2 A or more (node about 0.45–0.6 A, estimate)</text>
     <path d="M20 346 H540" class="sx-gnd"/><text x="20" y="342" class="sx-pin">GND (common)</text>
     ${[90, 280, 470].map((x) => `<path d="M${x} ${x === 280 ? 296 : 286} V326" class="sx-drop"/>`).join('')}
   </svg>`
@@ -62,5 +62,5 @@ export function nodeSchematic(node) {
     return `<tr class="s-${st}"><th scope="row">${esc(s.part)}<small>${WORD[st]}</small></th><td>${esc(s.what)}<small>${esc(s.pins)} · ${esc(s.v)}</small></td><td>${esc(s.rule)}</td></tr>`
   }).join('')
   return `${svg}<table class="sx-t"><thead><tr><th>Sensor</th><th>Measures · wiring</th><th>Rule</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="fine">${esc(LOCAL)}. Pins and thresholds from <code>nodes/firmware/shelter_node/config.h</code>; supply voltages from the module datasheets (verify on the kit). No Raspberry Pi: the gateway is the laptop.</p>`
+    <p class="fine">${esc(LOCAL)}. Pins and thresholds from <code>nodes/firmware/shelter_node/config.h</code>; supplies and passives as in canary-firmware's air node (same pin map). No Raspberry Pi: the gateway is the laptop.</p>`
 }
