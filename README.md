@@ -18,7 +18,7 @@
 | Route Verdict | Road segments and candidate-site recon from EMS, drone, Sentinel-1 and node evidence | [`verdict/`](verdict/) |
 | Officer console | The chart, candidate sites, decisions waiting, shelters/nodes, courier corridors, offline mode (`CASSINI_OFFLINE=1`), sign-in roles, and Galileo alert audit | [`ui/`](ui/) |
 
-**Run the demo:** see [`nodes/demo/RUNSHEET.md`](nodes/demo/RUNSHEET.md). **Labels on screen:** `LIVE HW`, `REAL DATA`, `REPLAY`, `SCENARIO`, `SIMULATED`, `STUB`. Simulated and scenario data are always marked.
+**Run the demo:** see [`nodes/demo/RUNSHEET.md`](nodes/demo/RUNSHEET.md). **Sign-in / roles:** see [`ui/server/README.md`](ui/server/README.md) (`CASSINI_AUTH=1`). **Labels on screen:** `LIVE HW`, `REAL DATA`, `REPLAY`, `SCENARIO`, `SIMULATED`, `STUB`. Simulated and scenario data are always marked.
 
 ## Team coordination
 
