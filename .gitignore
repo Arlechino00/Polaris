@@ -1,0 +1,30 @@
+# Build output, logs and gateway state (node events, rejects, replay windows). Never commit.
+data/build/
+
+# Secrets: keep real keys outside the repo (e.g. ~/.config/cassini/keys). These patterns are a safety net.
+*.key
+*.pem
+.env
+.env.*
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Node / Vite
+node_modules/
+dist/
+
+# PlatformIO / Arduino builds
+.pio/
+build/
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
