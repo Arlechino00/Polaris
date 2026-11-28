@@ -1,0 +1,26 @@
+[
+  {
+    "site": "C-004",
+    "frame_id": "RECON-E2E-004",
+    "verdict": "CLEAR",
+    "osnma": true,
+    "ts": "2026-11-29T10:08:00Z",
+    "label": "SIMULATED"
+  },
+  {
+    "site": "C-005",
+    "frame_id": "RECON-E2E-005",
+    "verdict": "CLEAR",
+    "osnma": true,
+    "ts": "2026-11-29T10:11:00Z",
+    "label": "SIMULATED"
+  },
+  {
+    "site": "C-008",
+    "frame_id": "RECON-E2E-008",
+    "verdict": "CLEAR",
+    "osnma": true,
+    "ts": "2026-11-29T10:16:00Z",
+    "label": "SIMULATED"
+  }
+]

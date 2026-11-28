@@ -1,0 +1,279 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0415,
+          45.4348
+        ]
+      },
+      "properties": {
+        "id": "C-001",
+        "kind": "shelter",
+        "suitability": "REJECTED",
+        "rank": null,
+        "vikor_q": null,
+        "reasons": [
+          "gas alarm at S1",
+          "CO 61 ppm at S1",
+          "hazard-excluded / terrain-screened"
+        ],
+        "evidence": [
+          "EMS",
+          "S1",
+          "DEM",
+          "NODE"
+        ],
+        "nodes": [
+          "S1"
+        ],
+        "drone_rank": null,
+        "capacity": 100,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "public"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.032,
+          45.4424
+        ]
+      },
+      "properties": {
+        "id": "C-002",
+        "kind": "shelter",
+        "suitability": "EXCLUDED",
+        "rank": null,
+        "vikor_q": null,
+        "reasons": [
+          "inside hazard polygon"
+        ],
+        "evidence": [
+          "EMS",
+          "DEM"
+        ],
+        "nodes": [],
+        "drone_rank": null,
+        "capacity": 70,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "public"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0378,
+          45.4388
+        ]
+      },
+      "properties": {
+        "id": "C-003",
+        "kind": "medpoint",
+        "suitability": "EXCLUDED",
+        "rank": null,
+        "vikor_q": null,
+        "reasons": [
+          "inside hazard polygon",
+          "inside EMS footprint",
+          "S1 water 0.8",
+          "low DEM terrain"
+        ],
+        "evidence": [
+          "EMS",
+          "S1",
+          "DEM"
+        ],
+        "nodes": [],
+        "drone_rank": null,
+        "capacity": 15,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "officer"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0532,
+          45.4285
+        ]
+      },
+      "properties": {
+        "id": "C-004",
+        "kind": "shelter",
+        "suitability": "VERIFIED",
+        "rank": 1,
+        "vikor_q": 0.760658,
+        "reasons": [
+          "not sensed",
+          "hazard-excluded / terrain-screened",
+          "drone recon clear and sensor settled"
+        ],
+        "evidence": [
+          "EMS",
+          "DEM",
+          "DRONE",
+          "NODE"
+        ],
+        "nodes": [
+          "D4"
+        ],
+        "drone_rank": null,
+        "capacity": 85,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "public"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0465,
+          45.4455
+        ]
+      },
+      "properties": {
+        "id": "C-005",
+        "kind": "medpoint",
+        "suitability": "REJECTED",
+        "rank": 3,
+        "vikor_q": 0.829167,
+        "reasons": [
+          "not sensed",
+          "hazard-excluded / terrain-screened",
+          "CO 45 ppm at D5"
+        ],
+        "evidence": [
+          "EMS",
+          "S1",
+          "DEM",
+          "DRONE",
+          "NODE"
+        ],
+        "nodes": [
+          "D5"
+        ],
+        "drone_rank": null,
+        "capacity": 20,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "officer"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0597,
+          45.4398
+        ]
+      },
+      "properties": {
+        "id": "C-006",
+        "kind": "shelter",
+        "suitability": "REJECTED",
+        "rank": 4,
+        "vikor_q": 0.844372,
+        "reasons": [
+          "not sensed",
+          "hazard-excluded / terrain-screened",
+          "drone inspection rejected site"
+        ],
+        "evidence": [
+          "EMS",
+          "DEM",
+          "DRONE"
+        ],
+        "nodes": [],
+        "drone_rank": null,
+        "capacity": 55,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "public"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0498,
+          45.4305
+        ]
+      },
+      "properties": {
+        "id": "C-007",
+        "kind": "medpoint",
+        "suitability": "EXCLUDED",
+        "rank": null,
+        "vikor_q": null,
+        "reasons": [
+          "slope 0.18 exceeds 0.15"
+        ],
+        "evidence": [
+          "EMS",
+          "S1",
+          "DEM"
+        ],
+        "nodes": [],
+        "drone_rank": null,
+        "capacity": 12,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "officer"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0581,
+          45.4368
+        ]
+      },
+      "properties": {
+        "id": "C-008",
+        "kind": "shelter",
+        "suitability": "RANKED",
+        "rank": 2,
+        "vikor_q": 0.79768,
+        "reasons": [
+          "not sensed",
+          "hazard-excluded / terrain-screened",
+          "awaiting drone sensor (6 min left)"
+        ],
+        "evidence": [
+          "EMS",
+          "S1",
+          "DEM",
+          "DRONE",
+          "NODE"
+        ],
+        "nodes": [
+          "D8"
+        ],
+        "drone_rank": null,
+        "capacity": 65,
+        "source": "SCENARIO",
+        "label": "SCENARIO",
+        "visibility": "public"
+      }
+    }
+  ]
+}
