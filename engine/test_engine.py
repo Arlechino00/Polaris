@@ -31,10 +31,14 @@ with tempfile.TemporaryDirectory() as d:
             ev("S2", "shelter_status", "2026-11-29T10:00:00Z", space_left=60, capacity=80),
             ev("S4", "shelter_status", "2026-11-29T10:00:00Z", space_left=50, capacity=60)]
 
-    # 1. A single gas alarm is only a suspect fault, not an evacuation.
-    _, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", gas_alarm=True)], d)
+    # 1a. A single cheap-sensor spike (CO) is only a suspect fault, not an evacuation.
+    _, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", co_ppm=61)], d)
     assert p["S3"]["status"] == "degraded" and p["S3"]["status_reason"].startswith("suspect_fault"), p["S3"]
     assert not a["evacuation_requests"]
+    # 1b. A single certified gas detector trip makes the shelter unusable; the officer still approves.
+    _, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", gas_alarm=True)], d)
+    assert p["S3"]["status"] == "unusable" and p["S3"]["status_reason"] == "gas_alarm", p["S3"]
+    assert a["evacuation_requests"][0]["status"] == "awaiting_officer_approval"
 
     # 2. Acceptance: a confirmed alarm makes S3 unusable within 1 s, evacuees and arrivals go elsewhere.
     ms, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", gas=True),

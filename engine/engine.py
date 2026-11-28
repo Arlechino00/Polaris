@@ -26,6 +26,7 @@ WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
 CO_WARN, CO_ALARM = 35, 50           # ppm, placeholders (verify)
 CO2_WARN = 1500                      # ppm, placeholder (verify)
 CONFIRM_S = 120                      # a second signal within this window confirms an alarm
+CERTIFIED = {"gas_alarm"}            # certified detector: one trip makes the shelter unusable (officer still approves evacuation)
 STALE_S = 90                         # no frame for this long -> STALE (matches gateway silence)
 UNASSIGNED_COST = 10_000
 
@@ -169,7 +170,8 @@ def node_states(events, now):
         elif t == "shelter_env" and n["status"] != "unusable":  # unusable latches until an officer clears it
             level, reason = env_level(e)
             recent_bad = n["last_bad"] and (ts - n["last_bad"]).total_seconds() <= CONFIRM_S
-            if level == "alarm" and recent_bad:
+            # a certified gas detector trip stands alone (team decision); cheap sensors need a second signal
+            if level == "alarm" and (recent_bad or reason in CERTIFIED):
                 n["status"], n["reason"] = "unusable", reason
             elif level == "alarm":
                 n["status"], n["reason"] = "degraded", f"suspect_fault:{reason}"  # single spike, unconfirmed
