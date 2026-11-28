@@ -74,6 +74,7 @@ def _elevation(terrain_dir):
 
 
 NOT_WALKABLE = {"motorway", "motorway_link", "trunk", "trunk_link"}
+STEPS_FACTOR = 3.0  # crowds with elderly, prams and stretchers: steps take ~3x the flat time, so only a long detour loses
 
 
 def build_from_basemap(geojson, terrain_dir, road_attrs=None):
@@ -95,7 +96,7 @@ def build_from_basemap(geojson, terrain_dir, road_attrs=None):
             G.add_node(ids[k], x=k[0], y=k[1])
         return ids[k]
 
-    def add_line(cs):
+    def add_line(cs, factor=1.0):
         for a, b in zip(cs, cs[1:]):
             u, v = node(a), node(b)
             length = _haversine_m(a, b)
@@ -103,7 +104,7 @@ def build_from_basemap(geojson, terrain_dir, road_attrs=None):
                 continue
             za, zb = z(*a), z(*b)
             grade = max(-0.5, min(0.5, (zb - za) / length)) if za is not None and zb is not None else 0.0
-            m = length / 1000 / max(tobler_kmh(grade), tobler_kmh(-grade)) * 60  # undirected: the easier direction
+            m = length / 1000 / max(tobler_kmh(grade), tobler_kmh(-grade)) * 60 * factor  # undirected: the easier direction
             if not G.has_edge(u, v) or m < G[u][v]["min"]:
                 G.add_edge(u, v, min=m)
 
@@ -123,7 +124,7 @@ def build_from_basemap(geojson, terrain_dir, road_attrs=None):
             hw = (f.get("properties") or {}).get("highway")
             if not hw or hw in NOT_WALKABLE or f["geometry"]["type"] != "LineString":
                 continue
-            add_line(f["geometry"]["coordinates"])
+            add_line(f["geometry"]["coordinates"], STEPS_FACTOR if hw == "steps" else 1.0)
 
     return G.subgraph(max(nx.connected_components(G), key=len)).copy()
 
