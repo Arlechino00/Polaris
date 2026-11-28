@@ -9,13 +9,15 @@ contract while replacing fixed-multiplier shortcuts with a principled time-margi
      where mu_p is calibrated to the place's baseline mean margin T_0 = (lo_0 + hi_0) / 2.
      Expected time-to-hazard scales as T_hazard(t) = T_0 * (mu_p / lambda(t)).
 
-  2. 1D Kalman random-walk holdover during sensor silence / GNSS jamming:
-         P(dt) = sigma_0^2 + q * dt_h
-         sigma(dt) = sqrt(P(dt))
-     When a node is LIVE (age <= STALE_S), measurement updates keep variance at sigma_0^2.
+  2. 1D Kalman random-walk holdover during sensor silence / GNSS jamming, on the relative error
+     r = sigma / T_hazard, so the band scales with the horizon Hawkes predicts:
+         P(dt) = r_0^2 + q * dt_h,  r_0 = sigma_0 / T_0
+         sigma(dt) = T_hazard * min(r_max, sqrt(P(dt)))
+     When a node is LIVE (age <= STALE_S), measurement updates keep the variance at r_0^2.
      When a node is STALE or ESTIMATED, variance grows linearly with silence dt_h,
      shrinking margin_h_low = max(0, T_hazard - 2*sigma) and widening
-     margin_h_high = T_hazard + 2*sigma.
+     margin_h_high = T_hazard + 2*sigma. A healthy shelter keeps low > 0; only long silence
+     (r reaching r_max = 0.5) takes it to 0.
 """
 
 import math
@@ -26,7 +28,8 @@ from datetime import datetime, timezone
 SCENARIO_PARAMS = {
     "beta_per_h": 0.693,        # exponential decay rate (~1.0 h half-life)
     "spatial_scale_km": 1.5,    # spatial attenuation scale for nearby events
-    "kalman_q_h2_per_h": 14.0,  # holdover process noise variance growth (h^2 per hour of silence)
+    "kalman_q_rel2_per_h": 0.08,  # holdover growth of the relative variance (r^2) per hour of silence
+    "max_rel_sigma": 0.5,         # r cap: low reaches 0 only after long silence (~2.8 h for a 4-8 h place)
     "estimated_silence_h": 0.5, # assumed silence for unsensed (ESTIMATED) places
     "degraded_factor": 0.5,     # margin multiplier when internal shelter env is degraded
     "alpha_by_type": {
@@ -132,6 +135,7 @@ def compute_margin(place, node_state, events=(), now=None, place_coords=None, bi
     lo0, hi0 = float(place["margin_h"][0]), float(place["margin_h"][1])
     t0_h = 0.5 * (lo0 + hi0)
     sigma0 = max(0.0, 0.25 * (hi0 - lo0))  # so t0 +/- 2*sigma0 == [lo0, hi0]
+    r0 = sigma0 / t0_h if t0_h > 0 else 0.0
 
     status = node_state["status"] if node_state else "ok"
     fresh = node_state["fresh"] if node_state else "ESTIMATED"
@@ -144,20 +148,17 @@ def compute_margin(place, node_state, events=(), now=None, place_coords=None, bi
     # Hawkes scaling: higher intensity shrinks expected usable horizon
     t_hazard = t0_h * (mu / lam) if lam > 0 else t0_h
     if status == "degraded":
-        t_hazard *= params["degraded_factor"]
-        sigma_base = sigma0 * params["degraded_factor"]
-    else:
-        sigma_base = sigma0
+        t_hazard *= params["degraded_factor"]  # sigma scales with it through r
 
-    # 1D Kalman prediction step: variance grows linearly during sensor silence
+    # 1D Kalman prediction step: relative variance grows linearly during sensor silence
     if fresh == "STALE":
         dt_h = max(0.0, (age_s if age_s is not None else 90.0) / 3600.0)
-        sigma = math.sqrt(sigma_base * sigma_base + params["kalman_q_h2_per_h"] * dt_h)
     elif fresh == "ESTIMATED":
-        # No live sensor attached: apply the scenario silence assumption
-        sigma = math.sqrt(sigma_base * sigma_base + params["kalman_q_h2_per_h"] * params["estimated_silence_h"])
+        dt_h = params["estimated_silence_h"]  # no live sensor attached: the scenario silence assumption
     else:
-        sigma = sigma_base
+        dt_h = 0.0
+    r = min(params["max_rel_sigma"], math.sqrt(r0 * r0 + params["kalman_q_rel2_per_h"] * dt_h))
+    sigma = t_hazard * r
 
     lo = max(0.0, t_hazard - 2.0 * sigma)
     hi = max(lo, t_hazard + 2.0 * sigma)

@@ -78,6 +78,14 @@ def test_estimated_widens_uncertainty():
     assert lo_est < lo_live and hi_est > hi_live, (lo_est, lo_live, hi_est, hi_live)
 
 
+def test_healthy_shelter_keeps_a_lower_margin():
+    # #51 review: an ok, non-STALE shelter must not read "may already be unusable", even right after nearby jamming
+    jam = {"node": "S1", "type": "gnss_interference", "auth": "ok", "rx_ts": "2026-11-29T10:25:00Z"}
+    for state in (LIVE, None):  # None = ESTIMATED (no sensor attached)
+        lo, hi, _, _ = compute_margin(PLACE, state, events=[jam, jam], now=NOW)
+        assert lo > 0.4 * (lo + hi) / 2, (state, lo, hi)
+
+
 if __name__ == "__main__":
     test_baseline_exact()
     test_hawkes_excitation_and_decay()
@@ -86,4 +94,5 @@ if __name__ == "__main__":
     test_unusable_clamps_to_zero()
     test_registry_bindings_route_hawkes_excitation()
     test_estimated_widens_uncertainty()
-    print("ALGO-1 Hawkes + Kalman holdover tests passed (7 cases)")
+    test_healthy_shelter_keeps_a_lower_margin()
+    print("ALGO-1 Hawkes + Kalman holdover tests passed (8 cases)")
