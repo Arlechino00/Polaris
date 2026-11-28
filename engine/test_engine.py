@@ -55,6 +55,14 @@ with tempfile.TemporaryDirectory() as d:
     for pid, pr in p.items():  # capacity respected
         got = sum(f["people"] for f in a["flows"] if f["place"] == pid)
         assert got <= pr["capacity"] - (pr["occupancy"] or 0), (pid, got)
+    for fl in a["flows"]:
+        assert {"path", "path_edges", "route_ids"} <= fl.keys(), fl
+        if fl["place"] is None:
+            assert fl["path"] is None and fl["path_edges"] is None and fl["route_ids"] == [], fl
+        else:
+            assert isinstance(fl["path"], list) and len(fl["path"]) >= 2, fl
+            assert isinstance(fl["path_edges"], list), fl
+            assert fl["route_ids"] == [], fl
 
     # 3. A stale feed widens margins and stops new arrivals there, but does not fail.
     _, fresh, _ = run(base, d)
@@ -110,13 +118,21 @@ with tempfile.TemporaryDirectory() as d:
                 json.dump(routes, fh)
             engine.run_once(os.path.join(d, "events.jsonl"), engine.DEFAULT_SCENARIO, d, routes_path=routes_path)
             flow = next(f for f in load_output("assignment.json")["flows"] if f["block"] == "B01")
+            edge_pair = {u, v}
             if verdict == "BLOCKED":
                 assert flow["place"] != original["place"] or flow["walk_min"] > original["walk_min"], flow
+                assert "test-edge" not in flow["route_ids"], flow
+                assert all(set(e) != edge_pair for e in flow["path_edges"]), flow
                 blocked = flow
             elif verdict == "CLEAR":
-                assert flow == original, flow
+                assert {k: v for k, v in flow.items() if k != "route_ids"} == {
+                    k: v for k, v in original.items() if k != "route_ids"
+                }, flow
+                assert flow["route_ids"] == ["test-edge"], flow
+                assert any(set(e) == edge_pair for e in flow["path_edges"]), flow
             else:
                 assert flow["place"] == original["place"] and flow["walk_min"] > original["walk_min"], flow
+                assert flow["route_ids"] == ["test-edge"], flow
                 if blocked["place"] == original["place"]:
                     assert flow["walk_min"] < blocked["walk_min"], (flow, blocked)
             assert load_output("routes.geojson") == routes
@@ -126,4 +142,4 @@ with tempfile.TemporaryDirectory() as d:
 
         _, _, assignment = run(base, d)
         assert next(f for f in assignment["flows"] if f["block"] == "B01") == original
-        print("all ROUTE-1 checks passed (BLOCKED, CLEAR, UNSURE, passthrough, and missing edges)")
+        print("all ROUTE-1 checks passed (BLOCKED, CLEAR, UNSURE, path/route_ids, passthrough, and missing edges)")

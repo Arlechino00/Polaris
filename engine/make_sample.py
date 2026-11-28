@@ -40,10 +40,14 @@ places = [
 assignment = {
     "generated_at": NOW, "label": LABEL, "solver": "sample (no solve)",
     "flows": [
-        {"block": "B01", "place": "S1", "people": 30, "walk_min": 7, "reason": "nearest with space"},
-        {"block": "B02", "place": "S1", "people": 26, "walk_min": 9, "reason": "S3 unusable (gas)"},
-        {"block": "B03", "place": "S4", "people": 22, "walk_min": 11, "reason": "S2 full; S4 stale, buffer applied"},
-        {"block": "B04", "place": None, "people": 12, "walk_min": None, "reason": "unassigned: no place within time limit"},
+        {"block": "B01", "place": "S1", "people": 30, "walk_min": 7, "reason": "nearest with space",
+         "path": [[28.036, 45.432], [28.040, 45.435]], "path_edges": [], "route_ids": ["R1"]},
+        {"block": "B02", "place": "S1", "people": 26, "walk_min": 9, "reason": "S3 unusable (gas)",
+         "path": [[28.030, 45.440], [28.035, 45.4375], [28.040, 45.435]], "path_edges": [], "route_ids": []},
+        {"block": "B03", "place": "S4", "people": 22, "walk_min": 11, "reason": "S2 full; S4 stale, buffer applied",
+         "path": [[28.056, 45.432], [28.060, 45.440]], "path_edges": [], "route_ids": ["R3"]},
+        {"block": "B04", "place": None, "people": 12, "walk_min": None, "reason": "unassigned: no place within time limit",
+         "path": None, "path_edges": None, "route_ids": []},
     ],
     "evacuation_requests": [
         {"place": "S3", "reason": "gas", "status": "awaiting_officer_approval"},
@@ -109,6 +113,15 @@ for r in routes["features"]:
     assert rp["evidence"] != "DRONE" or rp["osnma"] or rp["verdict"] == "UNSURE", rp  # Galileo cap
 unusable = {f["properties"]["id"] for f in places if f["properties"]["status"] == "unusable"}
 assert not any(fl["place"] in unusable for fl in assignment["flows"]), "flow into unusable place"
+route_id_set = {r["properties"]["id"] for r in routes["features"]}
+for fl in assignment["flows"]:
+    assert {"path", "path_edges", "route_ids"} <= fl.keys(), fl
+    if fl["place"] is None:
+        assert fl["path"] is None and fl["path_edges"] is None and fl["route_ids"] == [], fl
+    else:
+        assert isinstance(fl["path"], list) and len(fl["path"]) >= 2, fl
+        assert isinstance(fl["path_edges"], list), fl
+        assert set(fl["route_ids"]) <= route_id_set, fl
 assert all(isinstance(b["properties"]["pop"], int) for b in blocks["features"])
 assert {"source", "label", "issued_at"} <= hazard["features"][0]["properties"].keys()
 
