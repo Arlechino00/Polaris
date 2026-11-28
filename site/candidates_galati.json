@@ -1,0 +1,14 @@
+{
+  "label": "SCENARIO",
+  "note": "Fictional temporary shelter and medical tent candidates around Galati.",
+  "candidates": [
+    {"id": "C-001", "kind": "shelter", "lon": 28.0415, "lat": 45.4348, "capacity": 100, "ems_inside": false, "dem_low": false, "slope": 0.04, "s1_water": 0.1},
+    {"id": "C-002", "kind": "shelter", "lon": 28.032, "lat": 45.4424, "capacity": 70, "ems_inside": false, "dem_low": false, "slope": 0.05},
+    {"id": "C-003", "kind": "medpoint", "lon": 28.0378, "lat": 45.4388, "capacity": 15, "ems_inside": true, "dem_low": true, "slope": 0.03, "s1_water": 0.8},
+    {"id": "C-004", "kind": "shelter", "lon": 28.0532, "lat": 45.4285, "capacity": 85, "ems_inside": false, "dem_low": false, "slope": 0.03, "drone": {"verdict": "VERIFIED", "osnma": false}},
+    {"id": "C-005", "kind": "medpoint", "lon": 28.0465, "lat": 45.4455, "capacity": 20, "ems_inside": false, "dem_low": false, "slope": 0.02, "s1_water": 0.12, "drone": {"verdict": "VERIFIED", "osnma": true}},
+    {"id": "C-006", "kind": "shelter", "lon": 28.0597, "lat": 45.4398, "capacity": 55, "ems_inside": false, "dem_low": false, "slope": 0.07, "drone": {"verdict": "REJECTED", "osnma": true}},
+    {"id": "C-007", "kind": "medpoint", "lon": 28.0498, "lat": 45.4305, "capacity": 12, "ems_inside": false, "dem_low": false, "slope": 0.18, "s1_water": 0.2},
+    {"id": "C-008", "kind": "shelter", "lon": 28.0581, "lat": 45.4368, "capacity": 65, "ems_inside": false, "dem_low": false, "slope": 0.06, "s1_water": 0.23}
+  ]
+}

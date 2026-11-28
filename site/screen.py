@@ -1,0 +1,222 @@
+"""SITE-1: screen fictional shelter and medical tent sites in Galati."""
+
+import argparse
+import json
+import math
+import sys
+from collections import Counter
+from datetime import timedelta
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from engine.engine import WALK_KMH, line_min, parse_ts, point_in_polygon, walk_min, walk_model
+
+
+NODE_RADIUS_M = 300  # SCENARIO
+RECENT = timedelta(minutes=15)  # SCENARIO replay window
+CO_WARN = 30  # SITE-1 threshold, also used by the IFACE-2 gateway
+MAX_SLOPE = 0.15
+MAX_WALK_MIN = 20  # SCENARIO, the engine's sample walking limit
+UNKNOWN_SENSOR_COST = 0.5
+
+
+def vikor(costs):
+    """Score four [0, 1] cost criteria with equal weights and v=0.5."""
+    weighted = np.asarray(costs, dtype=float) * 0.25
+    utility = weighted.sum(axis=1)
+    regret = weighted.max(axis=1)
+    # The worst possible utility and regret are 1 and 0.25 for every candidate set.
+    return 0.5 * utility + 0.5 * regret / 0.25
+
+
+def exclusion(candidate, hazard, point):
+    reasons, evidence = [], []
+    if any(point_in_polygon(point[0], point[1], ring) for ring in hazard):
+        reasons.append("inside hazard polygon")
+    if candidate.get("ems_inside") is not None:
+        evidence.append("EMS")
+        if candidate["ems_inside"]:
+            reasons.append("inside EMS footprint")
+    water = candidate.get("s1_water")
+    if water is not None:
+        evidence.append("S1")
+        if water >= 0.5:
+            reasons.append(f"S1 water {water:g}")
+    slope = candidate.get("slope")
+    low = candidate.get("dem_low")
+    if slope is not None or low is not None:
+        evidence.append("DEM")
+    if low:
+        reasons.append("low DEM terrain")
+    if slope is not None and slope > MAX_SLOPE:
+        reasons.append(f"slope {slope:g} exceeds {MAX_SLOPE:g}")
+    return reasons, evidence
+
+
+def event_matches(candidate, event, places):
+    if event.get("site") == candidate["id"]:
+        return True
+    lon, lat = event.get("lon"), event.get("lat")
+    if lon is None or lat is None:
+        location = places.get(event["node"])
+        if location is None:
+            return False
+        lon, lat = location
+    meters = line_min(candidate, {"lon": lon, "lat": lat}) * WALK_KMH * 1000 / 60
+    return meters <= NODE_RADIUS_M
+
+
+def sensor_costs(candidate, events, places, now, props):
+    matched = [(ts, e) for ts, e in events if event_matches(candidate, e, places)]
+    props["nodes"] = sorted({e["node"] for _, e in matched})
+    if not matched:
+        props["reasons"].append("not sensed")
+        return UNKNOWN_SENSOR_COST, 1.0
+
+    last_observation = None
+    gas_alarms, interference, peak_co = set(), set(), {}
+    for ts, event in matched:
+        if now - ts > RECENT:
+            continue
+        node, co = event["node"], event.get("co_ppm")
+        gas_alarm = event.get("gas_alarm")
+        if event["type"] == "gas_alarm" or gas_alarm is True:
+            gas_alarms.add(node)
+            gas_alarm = True
+        gnss = event["type"] == "gnss_interference"
+        if gnss:
+            interference.add(node)
+        if co is not None and co >= CO_WARN:
+            peak_co[node] = max(co, peak_co.get(node, co))
+        if co is not None or gas_alarm is not None or gnss:
+            last_observation = ts
+
+    if last_observation is None:
+        props["reasons"].append("no recent sensor readings")
+        return UNKNOWN_SENSOR_COST, 1.0
+
+    props["evidence"].append("NODE")
+    reasons = props["reasons"]
+    reasons.extend(f"gas alarm at {node}" for node in sorted(gas_alarms))
+    reasons.extend(f"CO {co:g} ppm at {node}" for node, co in sorted(peak_co.items()))
+    reasons.extend(f"GNSS interference at {node}" for node in sorted(interference))
+    # Each distinct alert per node counts once. Three alerts reach the fixed penalty ceiling.
+    alerts = len(gas_alarms) + len(peak_co) + len(interference)
+    return min(alerts / 3, 1.0), (now - last_observation) / RECENT
+
+
+def apply_drone(drone, props):
+    if drone is None:
+        return
+    props["evidence"].append("DRONE")
+    verdict = drone.get("verdict")
+    if drone.get("osnma") is not True:
+        props["reasons"].append("drone fix not authenticated")
+    elif verdict == "VERIFIED":
+        props["suitability"] = verdict
+    elif verdict == "REJECTED":
+        props["suitability"] = verdict
+        props["reasons"].append("drone inspection rejected site")
+
+
+def _outer_rings(geometry):
+    if geometry["type"] == "Polygon":
+        return [geometry["coordinates"][0]]
+    if geometry["type"] == "MultiPolygon":
+        return [poly[0] for poly in geometry["coordinates"]]
+    return []
+
+
+def screen_sites(candidates, hazard, events, blocks, places=None):
+    # outer rings only; shortcut: holes ignored, fine for the convex scenario cordons
+    hazard = [ring for f in hazard for ring in _outer_rings(f["geometry"])]
+    block_centers = []
+    for block in blocks:
+        if (block["properties"].get("pop") or 0) > 0:
+            g = block["geometry"]
+            ring = [g["coordinates"]] if g["type"] == "Point" else _outer_rings(g)[0]
+            # shortcut: vertex mean, not area centroid; fine for the square scenario blocks
+            block_centers.append({"lon": sum(x for x, _ in ring) / len(ring), "lat": sum(y for _, y in ring) / len(ring)})
+    places = {} if places is None else places
+    events = sorted(
+        ((parse_ts(e["rx_ts"]), e) for e in events if e.get("auth") == "ok"),
+        key=lambda observation: observation[0],
+    )
+    now = events[-1][0] if events else None
+    features, remaining, costs = [], [], []
+    for candidate in candidates:
+        lon, lat = candidate["lon"], candidate["lat"]
+        reasons, evidence = exclusion(candidate, hazard, (lon, lat))
+        kind = candidate["kind"]
+        props = {
+            "id": candidate["id"], "kind": kind,
+            "suitability": "EXCLUDED" if reasons else "RANKED",
+            "rank": None, "vikor_q": None, "reasons": reasons, "evidence": evidence,
+            "nodes": [], "drone_rank": None, "capacity": candidate["capacity"],
+            "source": "SCENARIO", "label": "SCENARIO",
+            "visibility": {"shelter": "public", "medpoint": "officer"}[kind],
+        }
+        features.append({
+            "type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "properties": props,
+        })
+        if reasons:
+            continue
+
+        sensor, freshness = sensor_costs(candidate, events, places, now, props)
+        walk = min((walk_min(block, candidate) for block in block_centers), default=math.inf)
+        slope = candidate.get("slope")
+        if slope is None or candidate.get("dem_low") is None:
+            terrain = 1.0
+            reasons.append("DEM terrain data incomplete")
+        else:
+            terrain = max(0.0, slope / MAX_SLOPE)
+            reasons.append("hazard-excluded / terrain-screened")
+        remaining.append((props, candidate.get("drone")))
+        costs.append((min(walk / MAX_WALK_MIN, 1.0), terrain, sensor, freshness))
+
+    if remaining:
+        ranked = sorted(zip(vikor(costs), remaining, strict=True), key=lambda item: (item[0], item[1][0]["id"]))
+        for rank, (score, (props, drone)) in enumerate(ranked, start=1):
+            props.update(rank=rank, vikor_q=round(float(score), 6))
+            apply_drone(drone, props)
+        queue = [props for _, (props, _) in ranked if props["suitability"] == "RANKED"]
+        queue.sort(key=lambda props: bool(props["nodes"]))  # stable sort preserves VIKOR order within each group
+        for drone_rank, props in enumerate(queue, start=1):
+            props["drone_rank"] = drone_rank
+    return {"type": "FeatureCollection", "features": features}
+
+
+def load_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("candidates", "hazard", "events", "blocks", "out"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    args = parser.parse_args()
+
+    # Legacy IFACE-2 samples identify fixed nodes by their place ID.
+    places_path = args.blocks.with_name("places.geojson")
+    places = {}
+    if places_path.is_file():
+        places = {f["properties"]["id"]: f["geometry"]["coordinates"]
+                  for f in load_json(places_path)["features"] if f["geometry"]["type"] == "Point"}
+    with args.events.open(encoding="utf-8") as stream:
+        output = screen_sites(
+            load_json(args.candidates)["candidates"], load_json(args.hazard)["features"],
+            (json.loads(line) for line in stream if line.strip()),
+            load_json(args.blocks)["features"], places,
+        )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    counts = Counter(feature["properties"]["suitability"] for feature in output["features"])
+    summary = ", ".join(f"{counts[state]} {state}" for state in ("EXCLUDED", "RANKED", "VERIFIED", "REJECTED"))
+    print(f"Wrote {args.out.as_posix()} ({summary}) using {walk_model()}")
+
+
+if __name__ == "__main__":
+    main()
