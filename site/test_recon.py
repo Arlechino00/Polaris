@@ -116,10 +116,58 @@ def test_repeated_evaluation():
     assert out["evidence"] == ["EO", "DRONE", "NODE"] and out["nodes"] == ["N-12"], out
 
 
+def test_input_rejections_stay_out_of_queue():
+    gas_rejection = candidate("C-001", 0.01, "REJECTED")
+    gas_rejection["properties"]["reasons"] = ["gas alarm at S1", "CO 61 ppm at S1", "screened"]
+    drone_rejection = candidate("C-006", 0.02, "REJECTED")
+    drone_rejection["properties"]["reasons"] = ["screened", "drone inspection rejected site"]
+    result = solve(
+        [gas_rejection, drone_rejection, candidate("C-002")],
+        frames=[frame("C-001")], events=[reading("C-001")],
+        requests=[{"id": "R1", "ts": ts(1), "site_id": "C-001"}],
+    )
+    for feature in (gas_rejection, drone_rejection):
+        original = feature["properties"]
+        props = result[original["id"]]
+        assert props == {**original, "drone_rank": None}, props
+    assert result["C-002"]["drone_rank"] == 1, result
+
+
+def test_retains_input_reasons_in_order():
+    feature = candidate()
+    reasons = ["CO 35 ppm at S1", "screened", "smoke at S2", "GNSS interference at S3", "screened"]
+    feature["properties"]["reasons"] = reasons.copy()
+    props = solve([feature])["C-001"]
+    assert props["reasons"] == [*reasons, "awaiting drone sortie"], props
+    assert feature["properties"]["reasons"] == reasons, feature
+
+
+def test_replaces_drone_status_reasons_when_sensor_outcome_is_known():
+    feature = candidate("C-005")
+    pending = "drone frame clear; awaiting drone sensor"
+    feature["properties"]["reasons"] = ["not sensed", pending, "screened", "awaiting drone sensor (1 min left)"]
+    frames = [frame("C-005")]
+    clean = reading("C-005", node="D5")
+    waiting = solve([feature], frames, [clean], now=ts(9))["C-005"]
+    assert pending in waiting["reasons"], waiting
+    silent = {"node": "D5", "type": "node_silent", "auth": "gateway", "rx_ts": ts(5)}
+    for events, status, reason in (
+        ([reading("C-005", node="D5", co_ppm=45)], "REJECTED", "CO 45 ppm at D5"),
+        ([clean], "VERIFIED", "drone recon clear and sensor settled"),
+        ([clean, silent], "RANKED", "drone sensor silent"),
+    ):
+        props = solve([feature], frames, events)["C-005"]
+        assert props["suitability"] == status, props
+        assert props["reasons"] == ["not sensed", "screened", reason], props
+
+
 if __name__ == "__main__":
     test_statuses()
     test_hazards()
     test_liveness()
     test_queue()
     test_repeated_evaluation()
+    test_input_rejections_stay_out_of_queue()
+    test_retains_input_reasons_in_order()
+    test_replaces_drone_status_reasons_when_sensor_outcome_is_known()
     print("SITE-2 recon tests passed")

@@ -23,10 +23,10 @@ SCENARIO = {
     "settle": timedelta(minutes=10),
     "co_warn_ppm": min(30, CO_WARN),  # The original engine checkout uses 35 ppm.
 }
-RECON_REASON = re.compile(
+SITE1_AWAITING_SENSOR = "drone frame clear; awaiting drone sensor"
+DRONE_STATUS_REASON = re.compile(
     r"awaiting drone sortie|awaiting drone sensor \(\d+ min left\)|drone fix not authenticated"
     r"|drone sensor silent|drone frame blocked|drone recon clear and sensor settled"
-    r"|(?:CO .+ ppm|gas alarm|smoke|GNSS interference) at .+"
 )
 
 
@@ -127,7 +127,7 @@ def queue_sites(sites, requests, drops, now):
             continue
         seen.add(request["id"])
         site = request["site_id"]
-        if site in sites and sites[site]["suitability"] != "EXCLUDED":
+        if site in sites:
             queue[site] = None
 
     def vikor_key(site):
@@ -152,15 +152,15 @@ def evaluate(sites, frames, events, requests, now):
             latest[site] = (at, frame)
 
     drops = dropped_nodes(events, now)
-    props_by_site = {}
+    eligible_sites = {}
     features = []
     for feature in sites["features"]:
         props = {**feature["properties"], "drone_rank": None}
         site = props["id"]
-        props_by_site[site] = props
         features.append({**feature, "properties": props})
-        if props["suitability"] == "EXCLUDED":
+        if props["suitability"] in ("EXCLUDED", "REJECTED"):
             continue
+        eligible_sites[site] = props
         frame = latest[site][1] if site in latest else None
         nodes = drops.get(site, {})
         evidence = list(props["evidence"])
@@ -169,14 +169,20 @@ def evaluate(sites, frames, events, requests, now):
         if nodes and "NODE" not in evidence:
             evidence.append("NODE")
         suitability, reason = decision(frame, nodes, now)
+        sensor_outcome_known = suitability != "RANKED" or reason == "drone sensor silent"
+        reasons = [
+            existing for existing in props["reasons"]
+            if not DRONE_STATUS_REASON.fullmatch(existing)
+            and not (sensor_outcome_known and existing == SITE1_AWAITING_SENSOR)
+        ]
         props.update(
             suitability=suitability,
-            reasons=[existing for existing in props["reasons"] if not RECON_REASON.fullmatch(existing)] + [reason],
+            reasons=[*reasons, reason],
             evidence=evidence,
             nodes=list(dict.fromkeys([*props["nodes"], *nodes])),
         )
 
-    queue_sites(props_by_site, requests, drops, now)
+    queue_sites(eligible_sites, requests, drops, now)
     return {**sites, "features": features}
 
 
