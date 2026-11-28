@@ -1,0 +1,255 @@
+"""NODES-1 gateway: receive frames, verify them, write IFACE-2 events.
+
+    frames (BLE | USB serial | UDP sim)
+        -> header + key lookup -> ChaCha20-Poly1305 open -> replay check
+        -> verified event -> data/build/node_events.jsonl (append-only)
+        -> any failure    -> data/build/node_rejects.log (never the event file)
+    liveness: a node quiet for 3 heartbeat intervals -> node_silent; next frame -> node_back
+
+Run:  python gateway.py --link sim          (UDP 127.0.0.1:47110, see sim_node.py)
+      python gateway.py --link serial --port /dev/ttyACM0
+      python gateway.py --link ble
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from frame import FrameError, open_frame, parse_header
+from replay import ReplayGuard
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+BUILD = REPO / "data" / "build"
+# Real keys live outside the repo (DoubleNico, IFACE-2 decision); .gitignore is only a safety net.
+KEYS = Path(os.environ.get("CASSINI_KEYS", Path.home() / ".config" / "cassini" / "keys"))
+
+# BLE identifiers shared with the firmware (nodes/firmware/).
+BLE_SERVICE_UUID = "6e0d0001-5a1b-4c3e-9f00-6361737331a1"
+BLE_FRAME_CHAR_UUID = "6e0d0002-5a1b-4c3e-9f00-6361737331a1"
+
+SILENT_AFTER_HEARTBEATS = 3
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def append_line(path: Path, obj: dict) -> None:
+    """Single writer, one write per full line, fsync'd: readers never see half a line."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = (json.dumps(obj, separators=(",", ":")) + "\n").encode()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    try:
+        os.write(fd, data)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class Registry:
+    """nodes.json (committed, no secrets) + keys from $CASSINI_KEYS (outside the repo)."""
+
+    def __init__(self, nodes_path: Path, keys_dir: Path, edge_map_path: Path):
+        raw = json.loads(nodes_path.read_text())
+        self.nodes = {int(n["node_id"]): n for n in raw["nodes"]}
+        self.keys_dir = keys_dir
+        self.edge_map = json.loads(edge_map_path.read_text()) if edge_map_path.exists() else {}
+
+    def key(self, node_id: int, key_id: int) -> bytes | None:
+        p = self.keys_dir / f"node{node_id}_k{key_id}.key"
+        if not p.exists():
+            return None
+        key = bytes.fromhex(p.read_text().strip())
+        return key if len(key) == 32 else None
+
+
+class Gateway:
+    def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now):
+        self.reg = registry
+        self.events = build_dir / "node_events.jsonl"
+        self.rejects = build_dir / "node_rejects.log"
+        self.replay = ReplayGuard(build_dir / "gateway_state.json")
+        self.replay.rebuild_from_log(self.events)
+        self.clock = clock
+        self.wallclock = wallclock
+        self.last_rx: dict[int, tuple[float, str]] = {}
+        self.silent: set[int] = set()
+
+    def reject(self, reason: str, link: str, frame: bytes, node_id: int | None = None) -> None:
+        append_line(
+            self.rejects,
+            {"rx_ts": self.wallclock(), "reason": reason, "link": link, "node_id": node_id, "frame": frame.hex()},
+        )
+
+    def handle(self, frame: bytes, link: str) -> dict | None:
+        """Process one frame. Returns the event written, or None if rejected."""
+        try:
+            h = parse_header(frame)
+        except FrameError as e:
+            self.reject(e.reason, link, frame)
+            return None
+        node = self.reg.nodes.get(h.node_id)
+        if node is None:
+            self.reject("unknown_node", link, frame, h.node_id)
+            return None
+        key = self.reg.key(h.node_id, h.key_id)
+        if key is None:
+            self.reject("unknown_key", link, frame, h.node_id)
+            return None
+        try:
+            h, msg_type, fields = open_frame(key, frame)
+        except FrameError as e:
+            self.reject(e.reason, link, frame, h.node_id)
+            return None
+        # Replay is checked only after authentication, so forged frames can't poison the window.
+        why = self.replay.check(h.node_id, h.key_id, h.seq)
+        if why:
+            self.reject(why, link, frame, h.node_id)
+            return None
+        self.replay.accept(h.node_id, h.key_id, h.seq)
+
+        rx_ts = self.wallclock()
+        if h.node_id in self.silent:
+            self.silent.discard(h.node_id)
+            last_t, last_ts = self.last_rx[h.node_id]
+            silent_s = round(self.clock() - last_t, 1)
+            append_line(self.events, self._liveness("node_back", node, h.node_id, last_ts, silent_s))
+        self.last_rx[h.node_id] = (self.clock(), rx_ts)
+
+        event = {"v": 1, "node": node["name"], "node_id": h.node_id, "key_id": h.key_id, "type": msg_type}
+        event.update(fields)
+        if "edge_ref" in fields:
+            event["edge"] = self.reg.edge_map.get(f"{node['name']}:{fields['edge_ref']}")
+        event.update({"rx_ts": rx_ts, "seq": h.seq, "auth": "ok", "link": link})
+        append_line(self.events, event)
+        return event
+
+    def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
+        return {
+            "v": 1, "node": node["name"], "node_id": node_id, "type": kind,
+            "last_rx_ts": last_rx_ts, "silent_s": silent_s, "rx_ts": self.wallclock(), "auth": "gateway",
+        }
+
+    def check_liveness(self) -> list[dict]:
+        """Call periodically. Emits node_silent once per silence."""
+        out = []
+        now = self.clock()
+        for node_id, (t, ts) in self.last_rx.items():
+            node = self.reg.nodes[node_id]
+            limit = SILENT_AFTER_HEARTBEATS * node.get("heartbeat_s", 60)
+            if node_id not in self.silent and now - t > limit:
+                self.silent.add(node_id)
+                ev = self._liveness("node_silent", node, node_id, ts, round(now - t, 1))
+                append_line(self.events, ev)
+                out.append(ev)
+        return out
+
+
+# --- transports --------------------------------------------------------------
+
+async def run_sim(gw: Gateway, host: str, port: int) -> None:
+    loop = asyncio.get_running_loop()
+
+    class Proto(asyncio.DatagramProtocol):
+        def datagram_received(self, data, addr):
+            report(gw.handle(data, "sim"))
+
+    await loop.create_datagram_endpoint(Proto, local_addr=(host, port))
+    print(f"gateway: listening for simulated nodes on udp://{host}:{port}", file=sys.stderr)
+    await asyncio.Event().wait()
+
+
+async def run_serial(gw: Gateway, port: str, baud: int) -> None:
+    import serial  # pyserial
+
+    ser = serial.Serial(port, baud, timeout=0.2)
+    print(f"gateway: reading F1:<hex> lines from {port}", file=sys.stderr)
+    while True:
+        line = await asyncio.to_thread(ser.readline)
+        line = line.strip()
+        if not line.startswith(b"F1:"):
+            continue  # firmware debug output shares the port
+        try:
+            frame = bytes.fromhex(line[3:].decode())
+        except ValueError:
+            gw.reject("bad_hex", "serial", line)
+            continue
+        report(gw.handle(frame, "serial"))
+
+
+async def run_ble(gw: Gateway) -> None:
+    from bleak import BleakClient, BleakScanner
+
+    while True:
+        print("gateway: scanning for nodes by service UUID", file=sys.stderr)
+        dev = await BleakScanner.find_device_by_filter(
+            lambda d, ad: BLE_SERVICE_UUID in [u.lower() for u in ad.service_uuids], timeout=10
+        )
+        if dev is None:
+            continue
+        try:
+            async with BleakClient(dev) as client:
+                # Frames are up to 51 B: the default ATT MTU (23) would truncate them to 20.
+                mtu = getattr(client, "mtu_size", 0)
+                print(f"gateway: connected {dev.address} mtu={mtu}", file=sys.stderr)
+                if mtu and mtu - 3 < 51:
+                    print("gateway: WARNING negotiated MTU too small for full frames", file=sys.stderr)
+                await client.start_notify(
+                    BLE_FRAME_CHAR_UUID, lambda _c, data: report(gw.handle(bytes(data), "ble"))
+                )
+                while client.is_connected:
+                    await asyncio.sleep(1)
+        except Exception as e:  # reconnect on any BLE error
+            print(f"gateway: BLE error {e!r}, rescanning", file=sys.stderr)
+
+
+def report(event: dict | None) -> None:
+    if event:
+        print(json.dumps(event), flush=True)
+
+
+async def liveness_loop(gw: Gateway) -> None:
+    while True:
+        for ev in gw.check_liveness():
+            report(ev)
+        await asyncio.sleep(1)
+
+
+async def main_async(args) -> None:
+    reg = Registry(HERE / "nodes.json", Path(args.keys), HERE / "edge_map.json")
+    gw = Gateway(reg, Path(args.build))
+    tasks = [asyncio.create_task(liveness_loop(gw))]
+    if args.link == "sim":
+        tasks.append(asyncio.create_task(run_sim(gw, args.host, args.udp_port)))
+    elif args.link == "serial":
+        tasks.append(asyncio.create_task(run_serial(gw, args.port, args.baud)))
+    else:
+        tasks.append(asyncio.create_task(run_ble(gw)))
+    await asyncio.gather(*tasks)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--link", choices=["sim", "serial", "ble"], default="sim")
+    ap.add_argument("--build", default=str(BUILD), help="output dir (events, rejects, replay state)")
+    ap.add_argument("--keys", default=str(KEYS), help="key dir, default $CASSINI_KEYS or ~/.config/cassini/keys")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--udp-port", type=int, default=47110)
+    ap.add_argument("--port", default="/dev/ttyACM0", help="serial port")
+    ap.add_argument("--baud", type=int, default=115200)
+    try:
+        asyncio.run(main_async(ap.parse_args()))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

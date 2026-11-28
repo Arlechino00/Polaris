@@ -1,0 +1,4 @@
+{
+  "_comment": "Route node segment -> OSM edge (u, v, key) in data/build/graph_*.graphml. Placeholder until ROUTE-1's graph exists; routing treats an unknown edge as a rejected event.",
+  "R7:1": null
+}

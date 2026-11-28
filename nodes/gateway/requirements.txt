@@ -1,0 +1,4 @@
+cryptography>=43
+pyserial>=3.5
+bleak>=0.22
+pytest>=8
