@@ -2,7 +2,7 @@
 
 # Polaris
 
-**After a drone strike or debris alert, Polaris tells a county civil-protection officer how long each shelter stays usable, where people can still fit, which shelters are safe inside, and which routes are confirmed clear. A human approves every evacuation.** Built for the 12th CASSINI Hackathon (Bucharest, 27–29 Nov 2026), Challenge 2: space-enabled crisis response and civil resilience.
+**After a drone strike or debris alert, Polaris tells a county civil-protection officer how long each shelter stays usable, where people can still fit, which shelters still have breathable air inside, and which routes are confirmed clear. A human approves every evacuation.** Built for the 12th CASSINI Hackathon (Bucharest, 27–29 Nov 2026), Challenge 2: space-enabled crisis response and civil resilience.
 
 - **Copernicus:** flood and damage context, and Sentinel-1 change to rank which roads to check first.
 - **Galileo:** authenticated time and position (OSNMA), and the emergency-alert ellipse audit (EWSS/CAMF).
