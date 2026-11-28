@@ -64,7 +64,8 @@ def test_dead_node_detected_and_alive_nodes_rarely_flagged(results):
 def test_medpoint_emits_far_less_than_a_beacon(results):
     r = results["quiet"]
     assert r["medpoint"]["tx_per_hour"] < r["baseline_beacon"]["tx_per_hour"]
-    assert r["medpoint"]["relays"] == 0  # a medical point never repeats others' traffic
+    assert r["medpoint"]["relays"] == 0  # in quiet mode a medical point never repeats others' traffic
+    assert results["flood"]["medpoint"]["relays"] > 0  # in flood mode everyone repeats, exposing M1
 
 
 def test_ew_noise_hurts_delivery():

@@ -85,7 +85,7 @@ class Scenario:
     hours: float = 6.0
     seed: int = 1
     sf: int = 9
-    tx_dbm: float = 14.0  # 25 mW e.r.p., the h1.5 sub-band limit
+    tx_dbm: float = 14.0  # 25 mW e.r.p. h1.5 limit; used directly as EIRP in the link budget (~2.15 dB below 16.15 dBm EIRP)
     duty_limit: float = 0.01
     ew_noise_db: float = 0.0
     hop_limit: int = 3
@@ -145,10 +145,16 @@ def run(sc: Scenario, gateway_events: Path | None = None) -> dict:
         for b in names[i + 1:]:
             shadow[(a, b)] = shadow[(b, a)] = rnd.gauss(0, 6.0)
 
-    def rssi(a: str, b: str) -> float:
+    # One fading draw per (transmission, receiver) so collision checks don't depend on order.
+    fade: dict[tuple[int, str], float] = {}
+
+    def rssi(tx_id: int, a: str, b: str) -> float:
         na, nb = nodes[a], nodes[b]
         d = math.hypot(na.x - nb.x, na.y - nb.y)
-        return sc.tx_dbm - path_loss_db(d, na.rooftop or nb.rooftop) + shadow[(a, b)] + rnd.gauss(0, 3.0)
+        key = (tx_id, b)
+        if key not in fade:
+            fade[key] = rnd.gauss(0, 3.0)
+        return sc.tx_dbm - path_loss_db(d, na.rooftop or nb.rooftop) + shadow[(a, b)] + fade[key]
 
     sens = SENSITIVITY_DBM[sc.sf] + sc.ew_noise_db
     duty = {n: DutyCycle(sc.duty_limit) for n in names}
@@ -178,11 +184,13 @@ def run(sc: Scenario, gateway_events: Path | None = None) -> dict:
     msgs: dict[int, dict] = {}  # msg id -> origin info + delivery
     seen: dict[str, set] = {n: set() for n in names}
     pending_rebroadcast: dict[tuple[str, int], bool] = {}
-    on_air: list[tuple[float, float, str, int]] = []  # (start, end, sender, msg)
+    on_air: list[tuple[float, float, str, int, int]] = []  # (start, end, sender, msg, tx_id)
     stats = {n: {"tx": 0, "relay_tx": 0, "airtime_ms": 0.0, "dc_dropped": 0} for n in names}
     next_msg = 0
+    next_tx = 0
 
     def transmit(t: float, sender: str, mid: int, hops_left: int, relay: bool):
+        nonlocal next_tx
         size = FRAME_BYTES[msgs[mid]["msg"]] + sc.mesh_header[sc.mode]
         ms = airtime_ms(size, sc.sf)
         if not duty[sender].allow(t, ms):
@@ -192,8 +200,10 @@ def run(sc: Scenario, gateway_events: Path | None = None) -> dict:
         stats[sender]["tx"] += 1
         stats[sender]["relay_tx"] += int(relay)
         stats[sender]["airtime_ms"] += ms
-        on_air.append((t, t + ms / 1000, sender, mid))
-        push(t + ms / 1000, "rx_end", sender=sender, mid=mid, start=t, hops_left=hops_left)
+        next_tx += 1
+        tx_id = next_tx
+        on_air.append((t, t + ms / 1000, sender, mid, tx_id))
+        push(t + ms / 1000, "rx_end", sender=sender, mid=mid, start=t, hops_left=hops_left, tx_id=tx_id)
 
     while q:
         t, _, kind, d = heapq.heappop(q)
@@ -211,20 +221,26 @@ def run(sc: Scenario, gateway_events: Path | None = None) -> dict:
             seen[n.name].add(next_msg)
             transmit(t, n.name, next_msg, sc.hop_limit, relay=False)
         elif kind == "rx_end":
-            s, mid, start = d["sender"], d["mid"], d["start"]
+            s, mid, start, tx_id = d["sender"], d["mid"], d["start"], d["tx_id"]
             on_air[:] = [o for o in on_air if o[1] > t - 5]  # keep recent for collision checks
             for r in names:
                 if r == s or t >= nodes[r].alive_until:
                     continue
-                p = rssi(s, r)
+                p = rssi(tx_id, s, r)
                 if p < sens:
                     continue
-                # Collision: another transmission overlapping in time and audible at r.
+                # Collision or half-duplex: r cannot receive while transmitting, nor if an
+                # overlapping audible transmission prevents capture.
                 lost = False
-                for (os_, oe, osnd, omid) in on_air:
-                    if osnd in (s, r) or (os_ == start and osnd == s) or oe <= start or os_ >= t:
+                for (os_, oe, osnd, omid, otx) in on_air:
+                    if otx == tx_id or oe <= start or os_ >= t:
                         continue
-                    po = rssi(osnd, r)
+                    if osnd == r:
+                        lost = True
+                        break
+                    if osnd == s:
+                        continue
+                    po = rssi(otx, osnd, r)
                     if po >= sens and p - po < CAPTURE_DB:
                         lost = True
                         break
@@ -240,8 +256,7 @@ def run(sc: Scenario, gateway_events: Path | None = None) -> dict:
                         pending_rebroadcast[(r, mid)] = False
                     continue
                 seen[r].add(mid)
-                repeats = (sc.mode == "flood" and nodes[r].kind != "medpoint") or \
-                          (sc.mode == "quiet" and nodes[r].kind == "relay")
+                repeats = (sc.mode == "flood") or (sc.mode == "quiet" and nodes[r].kind == "relay")
                 if repeats and d["hops_left"] > 1:
                     pending_rebroadcast[(r, mid)] = True
                     push(t + rnd.uniform(0.1, 1.5), "rebroadcast", node=r, mid=mid, hops_left=d["hops_left"] - 1)
