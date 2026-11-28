@@ -25,8 +25,8 @@ SCENARIO = {
 }
 SITE1_AWAITING_SENSOR = "drone frame clear; awaiting drone sensor"
 DRONE_STATUS_REASON = re.compile(
-    r"awaiting drone sortie|awaiting drone sensor \(\d+ min left\)|drone fix not authenticated"
-    r"|drone sensor silent|drone frame blocked|drone recon clear and sensor settled"
+    r"awaiting drone sortie|awaiting drone sensor \(\d+ min left\)|awaiting drone sensor \(settle report\)"
+    r"|drone fix not authenticated|drone sensor silent|drone frame blocked|drone recon clear and sensor settled"
 )
 
 
@@ -35,6 +35,7 @@ class Deployment:
     site: str
     at: datetime
     reported: bool = False
+    last_report_at: datetime | None = None
     silent: bool = False
     hazard: str | None = None
 
@@ -84,6 +85,8 @@ def dropped_nodes(events, now):
             drop.silent = False
         else:
             drop.reported = True
+            if drop.last_report_at is None or received > drop.last_report_at:
+                drop.last_report_at = received
             drop.hazard = hazard_reason(event) or drop.hazard
 
     by_site = defaultdict(dict)
@@ -92,7 +95,7 @@ def dropped_nodes(events, now):
     return by_site
 
 
-def decision(frame, drops, now):
+def decision(frame, drops, now, require_settled_report=False):
     for drop in drops.values():
         if drop.hazard:
             return "REJECTED", drop.hazard
@@ -106,16 +109,23 @@ def decision(frame, drops, now):
         return "RANKED", "awaiting drone sortie"
 
     waiting = []
+    awaiting_settle_report = False
     for drop in drops.values():
         if drop.silent:
             continue
-        remaining = (drop.at + SCENARIO["settle"] - now).total_seconds()
+        settle_end = drop.at + SCENARIO["settle"]
+        remaining = (settle_end - now).total_seconds()
         if remaining > 0:
             waiting.append(math.ceil(remaining / 60))
         elif drop.reported:
-            return "VERIFIED", "drone recon clear and sensor settled"
+            if require_settled_report and (drop.last_report_at is None or drop.last_report_at < settle_end):
+                awaiting_settle_report = True
+            else:
+                return "VERIFIED", "drone recon clear and sensor settled"
     if waiting:
         return "RANKED", f"awaiting drone sensor ({min(waiting)} min left)"
+    if awaiting_settle_report:
+        return "RANKED", "awaiting drone sensor (settle report)"
     return "RANKED", "drone sensor silent"
 
 
@@ -141,7 +151,7 @@ def queue_sites(sites, requests, drops, now):
         sites[site]["drone_rank"] = rank
 
 
-def evaluate(sites, frames, events, requests, now):
+def evaluate(sites, frames, events, requests, now, require_settled_report=False):
     """Return a GeoJSON snapshot evaluated against information available at now."""
     now = timestamp(now)
     latest = {}
@@ -168,7 +178,7 @@ def evaluate(sites, frames, events, requests, now):
             evidence.append("DRONE")
         if nodes and "NODE" not in evidence:
             evidence.append("NODE")
-        suitability, reason = decision(frame, nodes, now)
+        suitability, reason = decision(frame, nodes, now, require_settled_report=require_settled_report)
         sensor_outcome_known = suitability != "RANKED" or reason == "drone sensor silent"
         reasons = [
             existing for existing in props["reasons"]
