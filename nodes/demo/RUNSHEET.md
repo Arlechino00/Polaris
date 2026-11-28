@@ -10,7 +10,7 @@
 - [ ] Kit flashed with the **stage-demo profile**, so the alarm is re-reported every 5 s: `QUIET=0 ALLOW_SAME_KEY=1 nodes/firmware/build.sh /dev/ttyACM0` (same board, NVS intact). The default quiet profile ([../QUIET.md](../QUIET.md)) sends one frame every 22–42 s, too slow for the second reading on stage. Say so if asked: deployed nodes run quiet.
 - [ ] Kit powered, with **the sensor power supply fixed**. In the `# diag` line, `ok=` should show the bits for the sensors you expect.
 - [ ] Two rehearsals logged (below), at least one `replay` and one `live` if the kit works.
-- [ ] A browser tab open on http://127.0.0.1:5173, at full screen on the projector.
+- [ ] A browser tab open on http://127.0.0.1:5173, at full screen on the projector. For an off-grid demo with zero external requests (disables RainViewer radar), start the console with `CASSINI_OFFLINE=1` (`/api/source` reports `offline: true`).
 
 ## On stage
 
