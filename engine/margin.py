@@ -72,7 +72,20 @@ def _event_excitation_key(event):
     return None
 
 
-def hawkes_intensity(place, events, now, place_coords=None, params=SCENARIO_PARAMS):
+def _resolved_node(event, binds):
+    """Apply registry node_id -> place bindings identically to engine.node_states."""
+    target = event.get("node")
+    if binds:
+        nid = event.get("node_id")
+        if nid is not None:
+            if nid in binds:
+                return binds[nid]
+            if str(nid) in binds:
+                return binds[str(nid)]
+    return target
+
+
+def hawkes_intensity(place, events, now, place_coords=None, binds=None, params=SCENARIO_PARAMS):
     """Compute exponential-kernel Hawkes intensity lambda(t) (events/hour) at a place."""
     lo0, hi0 = place["margin_h"]
     t0_h = max(0.25, 0.5 * (lo0 + hi0))
@@ -96,13 +109,14 @@ def hawkes_intensity(place, events, now, place_coords=None, params=SCENARIO_PARA
         dt_h = (now_dt - _parse_ts(ev["rx_ts"])).total_seconds() / 3600.0
         if dt_h < 0.0:
             continue
-        # Spatial weight: exact place match -> 1.0, otherwise exponential decay with distance
-        if ev.get("node") == place["id"]:
+        resolved = _resolved_node(ev, binds)
+        # Spatial weight: exact bound place match -> 1.0, otherwise exponential decay with distance
+        if resolved == place["id"]:
             w_space = 1.0
         elif ev.get("lon") is not None and ev.get("lat") is not None:
             w_space = math.exp(-_dist_km(place, {"lon": ev["lon"], "lat": ev["lat"]}) / r_km)
-        elif ev.get("node") in place_coords:
-            w_space = math.exp(-_dist_km(place, place_coords[ev["node"]]) / r_km)
+        elif resolved in place_coords:
+            w_space = math.exp(-_dist_km(place, place_coords[resolved]) / r_km)
         else:
             w_space = 0.25  # sector-wide / unlocated event fallback (SCENARIO)
         excitation += alphas[key] * math.exp(-beta * dt_h) * w_space
@@ -110,7 +124,7 @@ def hawkes_intensity(place, events, now, place_coords=None, params=SCENARIO_PARA
     return mu, mu + excitation
 
 
-def compute_margin(place, node_state, events=(), now=None, place_coords=None, params=SCENARIO_PARAMS):
+def compute_margin(place, node_state, events=(), now=None, place_coords=None, binds=None, params=SCENARIO_PARAMS):
     """Compute (margin_h_low, margin_h_high, hazard_rate_h, sigma_h) using Hawkes + Kalman holdover.
 
     Preserves exact baseline (lo0, hi0) when status='ok', fresh='LIVE', and no exciting events exist.
@@ -123,7 +137,7 @@ def compute_margin(place, node_state, events=(), now=None, place_coords=None, pa
     fresh = node_state["fresh"] if node_state else "ESTIMATED"
     age_s = node_state.get("age_s") if node_state else None
 
-    mu, lam = hawkes_intensity(place, events, now, place_coords=place_coords, params=params)
+    mu, lam = hawkes_intensity(place, events, now, place_coords=place_coords, binds=binds, params=params)
     if status == "unusable":
         return 0.0, 0.0, round(lam, 4), 0.0
 
@@ -140,8 +154,8 @@ def compute_margin(place, node_state, events=(), now=None, place_coords=None, pa
         dt_h = max(0.0, (age_s if age_s is not None else 90.0) / 3600.0)
         sigma = math.sqrt(sigma_base * sigma_base + params["kalman_q_h2_per_h"] * dt_h)
     elif fresh == "ESTIMATED":
-        # No live sensor attached: keep baseline band if no events, widen gently if excited
-        sigma = sigma_base
+        # No live sensor attached: apply the scenario silence assumption
+        sigma = math.sqrt(sigma_base * sigma_base + params["kalman_q_h2_per_h"] * params["estimated_silence_h"])
     else:
         sigma = sigma_base
 

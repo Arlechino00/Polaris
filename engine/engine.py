@@ -321,7 +321,7 @@ def node_states(events, now, binds=None):
     return st
 
 
-def build_places(scn, states, extra_places=(), events=(), now=None):
+def build_places(scn, states, extra_places=(), events=(), now=None, binds=None):
     all_places = list(scn["places"]) + list(extra_places)
     place_coords = {p["id"]: {"lon": p["lon"], "lat": p["lat"]} for p in all_places}
     feats = {}
@@ -333,7 +333,7 @@ def build_places(scn, states, extra_places=(), events=(), now=None):
         status, reason = (n["status"], n["reason"]) if n else ("ok", None)
         fresh = n["fresh"] if n else "ESTIMATED"
         lo, hi, hazard_rate_h, sigma_h = compute_margin(
-            p, n, events=events, now=now, place_coords=place_coords
+            p, n, events=events, now=now, place_coords=place_coords, binds=binds
         )
         if fresh == "STALE" and status == "ok":
             status, reason = "degraded", "stale_feed"
@@ -464,7 +464,7 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
         routes = {"type": "FeatureCollection", "features": features}
     extra_places, binds = fold_registry(registry_path, scn) if registry_path else ([], {})
     l3_overrides = live_l3_overrides(overrides_path, now) if overrides_path else set()
-    places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places, events=events, now=now)
+    places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places, events=events, now=now, binds=binds)
     flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]), l3_overrides=l3_overrides)
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}

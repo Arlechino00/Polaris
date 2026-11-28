@@ -61,10 +61,29 @@ def test_unusable_clamps_to_zero():
     assert "SCENARIO" in MODEL_LABEL
 
 
+def test_registry_bindings_route_hawkes_excitation():
+    p1 = {"id": "P-0001", "lon": 28.070, "lat": 45.450, "margin_h": [4.0, 8.0]}
+    coords = {"S1": {"lon": PLACE["lon"], "lat": PLACE["lat"]}, "P-0001": {"lon": p1["lon"], "lat": p1["lat"]}}
+    ev = {"node": "S1", "node_id": 7, "type": "gnss_interference", "auth": "ok", "rx_ts": "2026-11-29T10:29:00Z"}
+    binds = {7: "P-0001"}
+    _, lam_s1 = hawkes_intensity(PLACE, [ev], NOW, place_coords=coords, binds=binds)
+    _, lam_p1 = hawkes_intensity(p1, [ev], NOW, place_coords=coords, binds=binds)
+    assert lam_p1 > lam_s1, (lam_p1, lam_s1)
+
+
+def test_estimated_widens_uncertainty():
+    lo_live, hi_live, _, sig_live = compute_margin(PLACE, LIVE, events=[], now=NOW)
+    lo_est, hi_est, _, sig_est = compute_margin(PLACE, None, events=[], now=NOW)
+    assert sig_est > sig_live, (sig_est, sig_live)
+    assert lo_est < lo_live and hi_est > hi_live, (lo_est, lo_live, hi_est, hi_live)
+
+
 if __name__ == "__main__":
     test_baseline_exact()
     test_hawkes_excitation_and_decay()
     test_spatial_attenuation()
     test_kalman_holdover_grows_with_silence()
     test_unusable_clamps_to_zero()
-    print("ALGO-1 Hawkes + Kalman holdover tests passed (5 cases)")
+    test_registry_bindings_route_hawkes_excitation()
+    test_estimated_widens_uncertainty()
+    print("ALGO-1 Hawkes + Kalman holdover tests passed (7 cases)")
