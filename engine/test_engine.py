@@ -113,7 +113,8 @@ with tempfile.TemporaryDirectory() as d:
                     assert flow["walk_min"] < blocked["walk_min"], (flow, blocked)
             assert load_output("routes.geojson") == routes
             manifest = load_output("manifest.json")
-            assert (manifest["routes_applied"], manifest["routes_missing"]) == (1, 1), manifest
+            want = 0 if verdict == "CLEAR" else 1  # CLEAR changes no edge
+            assert (manifest["routes_applied"], manifest["routes_missing"]) == (want, 1), manifest
 
         _, _, assignment = run(base, d)
         assert next(f for f in assignment["flows"] if f["block"] == "B01") == original
