@@ -68,8 +68,9 @@ body {
 .brand-mark { width: 34px; height: 34px; flex: none; }
 .brand-word { font: 700 20px/1 var(--cond); letter-spacing: .12em; text-transform: uppercase; }
 .brand:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
-h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
-.incident { font: 500 15px/20px var(--sans); color: var(--ink-2); }
+.ttl { display: grid; }
+h1 { font: 600 22px/26px var(--sans); white-space: nowrap; }
+.incident { font: 500 14px/18px var(--sans); color: var(--ink-2); }
 .truth { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .tags { display: flex; gap: 6px; }
 .feed { font: 500 14px/20px var(--sans); color: var(--ink-2); white-space: nowrap; }
@@ -112,7 +113,8 @@ h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .key .row svg, .key .hk { flex: none; }
 .key .hk { width: 34px; height: 6px; background: var(--hatch); box-shadow: 0 0 0 1px var(--ink); }
 .key .layers { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.key .layers .row { justify-content: space-between; }
+.key .layers .row { justify-content: space-between; align-items: flex-start; }
+.key .layers .row .tgs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 
 .strip {
   display: flex;

@@ -108,7 +108,7 @@ function truthLabels() {
 
 function layerLabel(fc, keys = ['label']) {
   const vals = new Set((fc?.features || []).flatMap((x) => keys.map((k) => x.properties[k]).filter(Boolean)))
-  return [...vals].map((v) => `<span class="tg">${esc(v)}</span>`).join(' ') || '<span class="tg">–</span>'
+  return `<span class="tgs">${[...vals].map((v) => `<span class="tg">${esc(v)}</span>`).join('') || '<span class="tg">–</span>'}</span>`
 }
 
 function keyHtml() {
@@ -121,6 +121,7 @@ function keyHtml() {
   <div class="row"><i class="hk"></i>Stale</div>
   <div class="row"><svg width="34" height="12"><path d="M0 6H34" stroke="#12324A" stroke-width="3"/><path d="M13 0L21 12" stroke="#C8102E" stroke-width="4"/></svg>Unusable · blocked</div>
   <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#B0257D" stroke-width="3"/></svg>Cordon · alert</div>
+  <div class="row"><svg width="34" height="10"><path d="M2 5H33" stroke="#12324A" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6"/></svg>Walking path${walk.includes('STUB') ? ' · straight line' : ''}</div>
   <div class="layers">
     <div class="row">Shelters ${layerLabel(f.places)}</div>
     <div class="row">Routes ${layerLabel(f.routes, ['source', 'label'])}</div>

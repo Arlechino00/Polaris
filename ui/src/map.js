@@ -34,17 +34,25 @@ const DATA_LAYERS = [
   { id: 'hazard-fill', type: 'fill', source: 'hazard', paint: { 'fill-color': MAG, 'fill-opacity': 0.07 } },
   { id: 'hazard-line', type: 'line', source: 'hazard', paint: { 'line-color': MAG, 'line-width': 3 } },
   { id: 'ellipse', type: 'line', source: 'ellipse', paint: { 'line-color': MAG, 'line-width': 1.5 } },
+  // walking paths from the engine: a plan, so dotted (never a verdict line form)
+  { id: 'paths', type: 'line', source: 'paths', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': INK, 'line-width': 2.5, 'line-opacity': 0.55, 'line-dasharray': [0.1, 2] } },
+  { id: 'paths-sel', type: 'line', source: 'paths', filter: ['==', ['get', 'place'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': INK, 'line-width': 4, 'line-dasharray': [0.1, 1.6] } },
   { id: 'routes-case', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } },
   { id: 'routes-solid', type: 'line', source: 'routes', filter: ['!=', ['get', 'verdict'], 'UNSURE'], layout: { 'line-cap': 'round' },
     paint: { 'line-color': INK, 'line-width': 3.5 } },
   { id: 'routes-dashed', type: 'line', source: 'routes', filter: ['==', ['get', 'verdict'], 'UNSURE'],
     paint: { 'line-color': INK, 'line-width': 3.5, 'line-dasharray': [2.5, 2] } },
+  // the routes the selected shelter's people walk stay at full ink while the rest steps back
+  { id: 'routes-sel', type: 'line', source: 'routes', filter: ['in', ['get', 'id'], ['literal', []]], layout: { 'line-cap': 'round' },
+    paint: { 'line-color': INK, 'line-width': 3.5 } },
 ]
 // Opacity of each data layer at rest and when a shelter is selected (everything else steps back one tone).
 const STEP_BACK = [
   ['blocks', 'line-opacity', 1, 0.4], ['hazard-fill', 'fill-opacity', 0.07, 0.03], ['hazard-line', 'line-opacity', 1, 0.45],
   ['ellipse', 'line-opacity', 1, 0.45], ['routes-case', 'line-opacity', 1, 0.5], ['routes-solid', 'line-opacity', 1, 0.4],
-  ['routes-dashed', 'line-opacity', 1, 0.4],
+  ['routes-dashed', 'line-opacity', 1, 0.4], ['paths', 'line-opacity', 0.55, 0.2],
 ]
 
 const fc = (features) => ({ type: 'FeatureCollection', features })
@@ -100,7 +108,7 @@ export function createChart(el, { onSelect }) {
 
   const ready = new Promise((resolve) => map.on('load', resolve))
   ready.then(() => {
-    for (const s of ['blocks', 'hazard', 'ellipse', 'routes']) map.addSource(s, { type: 'geojson', data: EMPTY })
+    for (const s of ['blocks', 'hazard', 'ellipse', 'routes', 'paths']) map.addSource(s, { type: 'geojson', data: EMPTY })
     for (const l of DATA_LAYERS) map.addLayer(l)
   })
 
@@ -186,12 +194,16 @@ export function createChart(el, { onSelect }) {
 
   async function update(view) {
     await ready
-    const { places, routes, blocks, hazard, ellipse, assigned, sel, related } = view
+    const { places, routes, blocks, hazard, ellipse, assigned, sel, related, assignment } = view
+    const flows = (assignment?.flows || []).filter((f) => f.place && f.path?.length >= 2)
     map.getSource('blocks').setData(blocks || EMPTY)
     map.getSource('hazard').setData(hazard || EMPTY)
     map.getSource('routes').setData(routes || EMPTY)
     map.getSource('ellipse').setData(ellipse?.ring ? fc([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ellipse.ring] }, properties: {} }]) : EMPTY)
     for (const [id, prop, rest, back] of STEP_BACK) map.setPaintProperty(id, prop, sel ? back : rest)
+    map.getSource('paths').setData(fc(flows.map((f) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: f.path }, properties: { block: f.block, place: f.place } }))))
+    map.setFilter('paths-sel', ['==', ['get', 'place'], sel || ''])
+    map.setFilter('routes-sel', ['in', ['get', 'id'], ['literal', sel ? flows.filter((f) => f.place === sel).flatMap((f) => f.route_ids || []) : []]])
 
     for (const m of markers) m.remove()
     markers = []
@@ -228,6 +240,11 @@ export function createChart(el, { onSelect }) {
       add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}</small>`, {
         pri: r.verdict === 'BLOCKED' ? 1 : 2, place: AROUND(22), cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`,
       })
+    }
+
+    for (const f of flows.filter((x) => x.place === sel)) {
+      const who = f.block.startsWith('evac:') ? `${f.block.slice(5)} evacuees` : f.block
+      add(midpoint(f.path), `${esc(who)} · ${f.walk_min != null ? `${Math.round(f.walk_min)} min` : ''}`, { pri: 1, place: AROUND(10), cls: 'tag-map rel walk' })
     }
 
     for (const f of hazard?.features || []) {
