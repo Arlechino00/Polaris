@@ -329,8 +329,43 @@ Always shown explicitly. It has a white fill, a 1.5px ink border, 6px corners, a
 - Every time carries its date. The data clock shows a NATO UTC date-time group (`281500Z NOV 26`, condensed 600 24px) over the local Galați time (`Sat 28 Nov, 17:00 EET`, condensed 600 17px). **Both are full ink, because local time matters as much as Zulu.**
 - Logged decisions show both clocks. Rows show local time with the Zulu time: `17:00 (1500Z)`.
 
+### Rail tabs
+- The right rail has three underline tabs:
+  - **Decide:** evacuation requests and escalations
+  - **Shelters:** the list, then one shelter's analysis
+  - **Nodes:** what needs a technician, then every node's health
+- Tab labels are condensed 700 15px uppercase. A count badge sits beside each label. It is filled ink when something needs attention (for Shelters this is "troubled / total"), and outlined otherwise. Badges never use a status colour, because waiting is not an alarm.
+- On first load the rail opens on Decide if anything waits, else on Shelters. After that the officer's choice stands, and new data never switches the tab. Left and right arrow keys move between tabs.
+
+### Shelter analysis (drill-in)
+- Opened from a shelter row, its map marker, or a Nodes row. A back control returns to the list, and so does Esc.
+- From top to bottom:
+  - the ID (condensed 700 30px), with chips and truth tag
+  - the gauge staff, with the margin at 24px and the confidence
+  - the capacity budget
+  - a full-width link to its waiting decisions in Decide
+  - the blocks assigned here
+  - the latest readings in one line
+  - the sensor charts
+  - node events, each with the node's assessment and the officer's decision
+  - "All readings" as a collapsible table (the table view for every chart)
+  - node health
+- **Shelters list:** the worst comes first (unusable, then degraded or stale, then ok). Each row carries **one** line of detail: what is wrong, or else who is arriving.
+
+### Sensor chart
+- Small multiples, one measure per chart and one axis each (never dual-axis). A chart appears only when the node reported that field at least twice.
+- Each chart sits on a white card (8px radius, 1px hairline). The caption is the uppercase measure name, the latest value in condensed 700 20px, and its time on the right.
+- 2px ink line, 3.5px points, solid hairline grid (ink at 10%), condensed 13px ticks in ink-2.
+- Thresholds are dashed 1.5px lines in the status colour (amber for warn, red for alarm, ink-55 for capacity). Their labels sit at the left end in text ink.
+- On gas charts (CO, CO₂), a reading the node assessed as a real event at severity 4 or more is drawn red, and a sensor fault hollow.
+- The crosshair hairline and tooltip show the time with its Zulu equivalent, the value, and the node's reading with its reasons. There is no animation.
+
+### Nodes table
+- Columns: Node, Kind, Last packet, Battery, Sensors (the `sensor_ok` bits as names, or "all 5 OK"), Last reset (`reset_reason` in words).
+- "Needs attention" lists a silent node ("not heard since the gateway started" when there is no last packet), battery under 25 %, a shelter node with no sensor reporting, a sensor bit lost since an earlier heartbeat, and a brownout, panic or watchdog reset.
+
 ### Navigation
-There is no navigation. The console is a single screen. The map has zoom controls only. Rotation and pitch are disabled, so the chart stays north-up.
+The map has zoom controls only. Rotation and pitch are disabled, so the chart stays north-up. The rail tabs are the only other navigation.
 
 ## Do's and Don'ts
 

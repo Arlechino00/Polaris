@@ -9,7 +9,8 @@ import '@fontsource/barlow-condensed/700.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
-import { decisionCards, escalationCards, maintenance, minutesBetween, shelterRows, unassignedRows } from './rail.js'
+import { decisionCards, escalationCards, minutesBetween, nodesTab, shelterDetail, shelterList } from './rail.js'
+import { destroyCharts, drawCharts } from './charts.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
 
 const POLL_MS = 2000
@@ -17,7 +18,7 @@ const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
 const TRUTH_ORDER = ['LIVE HW', 'REAL DATA', 'REPLAY', 'SCENARIO', 'SIMULATED', 'STUB']
 const $ = (id) => document.getElementById(id)
 
-const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, pending: null, decisionError: null }
+const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null }
 
 async function getJson(url) {
   const r = await fetch(url, { cache: 'no-store' })
@@ -150,7 +151,7 @@ let lastKey = ''
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.ellipse?.generated_at, state.sel, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -170,23 +171,42 @@ function render() {
 
   const d = decisionCards(v)
   const e = escalationCards(v)
-  $('decide').innerHTML = d.html + e.html || '<p class="quiet">Nothing waits for your approval.</p>'
-  if (!d.waiting && !e.waiting && (d.html || e.html)) $('decide').insertAdjacentHTML('afterbegin', '<p class="quiet">Nothing waits for your approval.</p>')
   const waiting = d.waiting + e.waiting
-  $('decide-count').textContent = waiting ? `${waiting} waiting` : ''
-  $('shelter-key').innerHTML = '<span style="white-space:nowrap">Staff 0–12 h</span><i class="k o"></i>inside<i class="k a"></i>assigned<i class="k u"></i>unknown'
-  $('shelters').innerHTML = shelterRows(v)
-  $('shelters').classList.toggle('has-sel', !!state.sel)
-  $('unassigned').innerHTML = unassignedRows(v)
-  const m = maintenance(v)
-  $('maint').innerHTML = m.html
-  $('maint-count').textContent = m.count ? `${m.count} ${m.count === 1 ? 'item' : 'items'}` : ''
+  const nodes = nodesTab(v)
+  const shelters = v.places.filter((p) => p.kind === 'shelter')
+  const troubled = shelters.filter((p) => p.status !== 'ok' || p.freshness === 'STALE').length
+  state.tab ||= waiting ? 'decide' : 'shelters' // first load only; afterwards the officer's choice stands
+  setBadge('n-decide', waiting, waiting > 0)
+  setBadge('n-shelters', troubled ? `${troubled}/${shelters.length}` : shelters.length, troubled > 0)
+  setBadge('n-nodes', nodes.count, nodes.count > 0)
+  for (const t of ['decide', 'shelters', 'nodes']) {
+    const on = state.tab === t
+    $(`tab-${t}`).setAttribute('aria-selected', on)
+    $(`tab-${t}`).tabIndex = on ? 0 : -1
+    $(`p-${t}`).hidden = !on
+  }
+  destroyCharts()
+  if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html
+  if (state.tab === 'nodes') $('p-nodes').innerHTML = nodes.html
+  if (state.tab === 'shelters') {
+    if (state.sel && v.byId[state.sel]) {
+      const det = shelterDetail(v, state.sel)
+      $('p-shelters').innerHTML = det.html
+      drawCharts($('p-shelters'), det.series)
+    } else $('p-shelters').innerHTML = shelterList(v)
+  }
 
   const assigned = new Set(state.files.assignment.flows.filter((x) => x.place).map((x) => x.block))
   const related = new Set((v.flowsTo[state.sel] || []).map((x) => x.block))
   chart.update({ ...state.files, ellipse: state.ellipse, assigned, related, sel: state.sel }).then(() => {
     if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus()
   })
+}
+
+function setBadge(id, value, alert) {
+  const b = $(id)
+  b.textContent = value || value === 0 ? value : ''
+  b.classList.toggle('on', !!alert)
 }
 
 function renderFeed() {
@@ -205,10 +225,19 @@ function renderFeed() {
     : `<span class="fl">Offline · ${esc(src)}<br>data time</span>${clock}`
 }
 
+// Selecting a shelter (map marker, row or node) opens its analysis in the Shelters tab.
 function select(id) {
-  state.sel = state.sel === id ? null : id
+  state.sel = state.sel === id && state.tab === 'shelters' ? null : id
+  if (state.sel) state.tab = 'shelters'
   render()
   if (state.sel) chart.focus(state.sel, state.files.places)
+  document.querySelector('.rail').scrollTop = 0 // open the analysis at its top, back button visible
+}
+
+function setTab(t, focus) {
+  state.tab = t
+  render()
+  if (focus) $(`tab-${t}`).focus()
 }
 
 async function decideEscalation(btn) {
@@ -258,12 +287,27 @@ document.addEventListener('click', (e) => {
   if (act) return decide(act)
   const escBtn = e.target.closest('[data-esc]')
   if (escBtn) return decideEscalation(escBtn)
+  const tab = e.target.closest('[data-tab]')
+  if (tab) return setTab(tab.dataset.tab)
+  if (e.target.closest('[data-back]')) {
+    state.sel = null
+    render()
+    return document.querySelector('.rail').scrollTop = 0
+  }
   const s = e.target.closest('.rail [data-sel]')
   if (s) select(s.dataset.sel)
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.sel) return select(state.sel)
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row-s')) {
+  if (e.key === 'Escape' && state.sel) {
+    state.sel = null
+    return render()
+  }
+  if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.matches?.('[role="tab"]')) {
+    const order = ['decide', 'shelters', 'nodes']
+    const i = order.indexOf(e.target.dataset.tab) + (e.key === 'ArrowRight' ? 1 : -1)
+    return setTab(order[(i + order.length) % order.length], true)
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row-s, .nrow[data-sel]')) {
     e.preventDefault()
     select(e.target.dataset.sel)
   }

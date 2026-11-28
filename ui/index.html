@@ -23,10 +23,15 @@
     <details id="key" class="ov key" open></details>
     <p id="audit" class="strip" role="status"></p>
   </section>
-  <aside class="rail" aria-label="Decisions, shelters and maintenance">
-    <section aria-labelledby="h-decide"><h2 id="h-decide">Decision waiting<small id="decide-count"></small></h2><div id="decide"></div></section>
-    <section aria-labelledby="h-shelters"><h2 id="h-shelters">Shelters<small id="shelter-key"></small></h2><div id="shelters"></div><div id="unassigned"></div></section>
-    <section class="mtn" aria-labelledby="h-maint"><h2 id="h-maint">Maintenance<small id="maint-count"></small></h2><div id="maint"></div></section>
+  <aside class="rail" aria-label="Decisions, shelters and nodes">
+    <div class="tabs" role="tablist" aria-label="Console sections">
+      <button type="button" role="tab" id="tab-decide" data-tab="decide" aria-controls="p-decide">Decide<b id="n-decide"></b></button>
+      <button type="button" role="tab" id="tab-shelters" data-tab="shelters" aria-controls="p-shelters">Shelters<b id="n-shelters"></b></button>
+      <button type="button" role="tab" id="tab-nodes" data-tab="nodes" aria-controls="p-nodes">Nodes<b id="n-nodes"></b></button>
+    </div>
+    <section id="p-decide" class="panel" role="tabpanel" aria-labelledby="tab-decide" hidden></section>
+    <section id="p-shelters" class="panel" role="tabpanel" aria-labelledby="tab-shelters" hidden></section>
+    <section id="p-nodes" class="panel" role="tabpanel" aria-labelledby="tab-nodes" hidden></section>
   </aside>
 </main>
 <script type="module" src="/src/main.js"></script>
