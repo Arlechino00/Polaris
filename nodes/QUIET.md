@@ -101,4 +101,4 @@ In the pitch, describe this as **reducing what the radio gives away**, not as ma
 ## Not done yet
 
 - **LoRa transmit power.** The kit has no LoRa radio. When a node gets one, set its power from the gateway's measured link margin: the lowest that still gets through.
-- **The console's own traffic.** The officer console fetches map tiles and rain radar from the internet, which shows that it is running. An offline mode is for the UI owner (UI-1).
+- **The console's own traffic.** Resolved in UI-1 (`CASSINI_OFFLINE=1`): the console loads basemap, terrain, and satellite layers from local files and disables the RainViewer rain toggle, making zero external HTTP requests (`/api/source` reports `offline: true`).

@@ -88,7 +88,7 @@ class Registry:
 
 class Gateway:
     def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now,
-                 assessor=None, escalations=None, second_opinion=None):
+                 assessor=None, escalations=None, second_opinion=None, recon=None):
         self.reg = registry
         self.events = build_dir / "node_events.jsonl"
         self.rejects = build_dir / "node_rejects.log"
@@ -99,6 +99,7 @@ class Gateway:
         self.assessor = assessor  # assess.Assessor: adds the IFACE-2 `assess` object (#13)
         self.escalations = escalations  # escalation.EscalationQueue: officer queue (#15)
         self.second_opinion = second_opinion  # second_opinion.SecondOpinion: VAKYN or SVM (#14)
+        self.recon = recon  # recon.SiteReconTrigger: SITE-2 candidate-site recon requests
         # Seeded for every registered node, so one that never speaks after startup is still
         # flagged node_silent (last_rx_ts None = not heard since the gateway started).
         start = self.clock()
@@ -181,6 +182,9 @@ class Gateway:
         event.update(fields)
         if "edge_ref" in fields:
             event["edge"] = self.reg.edge_map.get(f"{node['name']}:{fields['edge_ref']}")
+        for meta in ("deployed_by", "site", "lon", "lat"):
+            if meta in node:
+                event[meta] = node[meta]
         event.update({"rx_ts": rx_ts, "seq": h.seq, "auth": "ok", "link": link})
         self._write(event, node)
         return event
@@ -205,12 +209,21 @@ class Gateway:
             self.escalations.add(event, feats)
             if self.second_opinion is not None:
                 self.second_opinion.submit(event, feats)
+        if self.recon is not None:
+            try:
+                self.recon.maybe_emit(event, node)
+            except Exception:
+                pass  # recon trigger must never drop or crash event handling
 
     def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
-        return {
+        ev = {
             "v": 1, "node": node["name"], "node_id": node_id, "type": kind,
             "last_rx_ts": last_rx_ts, "silent_s": silent_s, "rx_ts": self.wallclock(), "auth": "gateway",
         }
+        for meta in ("deployed_by", "site", "lon", "lat"):
+            if meta in node:
+                ev[meta] = node[meta]
+        return ev
 
     def check_liveness(self) -> list[dict]:
         """Call periodically. Emits node_silent once per silence."""
@@ -317,7 +330,11 @@ async def main_async(args) -> None:
                   if vakyn else "local SVM stand-in (no VAKYN_API_KEY)"), file=sys.stderr)
         print(f"gateway: assessing events with {assessor.version} (synthetic SCENARIO data"
               " + officer decisions)", file=sys.stderr)
-    gw = Gateway(reg, Path(args.build), assessor=assessor, escalations=escalations, second_opinion=second)
+    from recon import SiteReconTrigger
+
+    recon = SiteReconTrigger(Path(args.build), sites_path=REPO / "data" / "out" / "sites.geojson")
+    gw = Gateway(reg, Path(args.build), assessor=assessor, escalations=escalations,
+                 second_opinion=second, recon=recon)
     tasks = [asyncio.create_task(liveness_loop(gw))]
     if args.link == "sim":
         tasks.append(asyncio.create_task(run_sim(gw, args.host, args.udp_port)))
