@@ -47,3 +47,5 @@ nodes/gateway/.venv/bin/python nodes/demo/scenario.py          # interactive: pr
 nodes/gateway/.venv/bin/python nodes/demo/scenario.py --auto   # unattended end-to-end check
 ```
 Plays all 7 acts (attack cordon → S1 gas alarm & detour → SITE-1 satellite screening → SITE-2 drone recon & `SIMULATED` sensor drop → `Approve site` → CORRIDOR-1 live re-plan → close), updating `data/out/` live for the console at http://127.0.0.1:5173. Each act falls back to `data/out/sample/` (`REPLAY`) if its stage fails.
+- **Needs a presenter click on stage:** Act 2 (**Approve evacuation** on S1) and Act 5 (**Approve site** for `C-004` on the Sites tab). The script never writes `layer: "human"` decisions.
+- **Runs automatically:** Acts 1, 3, 4, 6, and 7.

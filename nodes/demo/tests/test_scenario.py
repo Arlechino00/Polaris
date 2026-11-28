@@ -35,6 +35,12 @@ def test_scenario_auto_runs_all_seven_acts_live(tmp_path):
     assert sites["C-004"]["suitability"] == "VERIFIED"
     assert sites["C-005"]["suitability"] == "REJECTED"
 
+    # Act 2 must never forge a human decision in data/ui/decisions.jsonl.
+    assert not (ui / "decisions.jsonl").exists()
+    # Act 5 REG-1 create must actually land in places.geojson.
+    place_ids = {f["properties"]["id"] for f in json.loads((out / "places.geojson").read_text())["features"]}
+    assert "P-9001" in place_ids
+
     # Verify IFACE-2 events carry no leaked coordinates and carry drone-drop metadata.
     events = [json.loads(line) for line in (build / "node_events.jsonl").read_text().splitlines()]
     assert events and all("lon" not in e and "lat" not in e for e in events)

@@ -145,7 +145,6 @@ def run_scenario(
     corridors_path = out / "corridors.geojson"
     track_path = out / "drone_track.jsonl"
     registry_path = ui / "registry.jsonl"
-    decisions_path = ui / "decisions.jsonl"
 
     # Start clean for this scenario run (never touching committed data/out/sample/).
     for p in (events_path, build / "gateway_state.json", build / "site_recon_requests.jsonl", track_path):
@@ -204,13 +203,12 @@ def run_scenario(
         _run_py(REPO / "engine" / "engine.py", [
             "--events", str(events_path), "--routes", str(routes_path), "--out", str(out),
         ])
-        append_line(decisions_path, {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-            "action": "approve_evacuation", "place": "S1", "decided_by": "scenario.py (REPLAY)",
-            "layer": "human",
-        })
+        if not auto:
+            _say("ACT 2", ">>> Presenter: click Approve evacuation on the console (S1), then press Enter <<<")
+            _pause(False, "after Approve evacuation")
         record(2, "Shelters & detour", "live", time.monotonic() - t0,
-               "REPLAY 47 B v2 alarm -> S1 UNUSABLE, arrivals rerouted, 1 route segment BLOCKED")
+               "REPLAY 47 B v2 alarm -> S1 UNUSABLE, arrivals rerouted, 1 route segment BLOCKED"
+               + (" (human approval skipped in --auto; never scripted)" if auto else " (officer approved on console)"))
     except Exception as e:
         _fallback(sample, out, ["places.geojson", "assignment.json", "routes.geojson"])
         record(2, "Shelters & detour", "fallback (REPLAY)", time.monotonic() - t0, f"fallback: {e}")
@@ -305,23 +303,31 @@ def run_scenario(
             shutil.copy2(out / "sites_verified.geojson", sites_path)
         record(4, "Drone recon & drop", "fallback (REPLAY)", time.monotonic() - t0, f"fallback: {e}")
 
-    # ── ACT 5: Officer approves VERIFIED site C-004 -> medical tent ─────────
-    _pause(auto, "ACT 5: Approve site C-004 (or click Approve site in console)")
+    # ── ACT 5: Officer approves VERIFIED site C-004 ─────────────────────────
+    _pause(auto, "ACT 5: Approve site C-004")
     t0 = time.monotonic()
     try:
         c4_lon, c4_lat = _find_site_coords(sites_path, "C-004")
-        append_line(registry_path, {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-            "op": "create", "id": "P-C004", "kind": "medical_tent", "site": "C-004",
-            "name": "Medical Tent C-004", "lon": c4_lon, "lat": c4_lat, "capacity": 40,
-            "by": "scenario.py (--auto)" if auto else "officer (console)", "label": "SCENARIO",
-        })
+        if auto:
+            append_line(registry_path, {
+                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "op": "create", "id": "P-9001", "kind": "shelter", "site": "C-004",
+                "data": {"name": "Site C-004", "lon": c4_lon, "lat": c4_lat, "capacity": 40},
+                "by": "scenario.py (scripted)", "label": "SCENARIO",
+            })
+        else:
+            _say("ACT 5", ">>> Presenter: open the Sites tab and click Approve site for C-004, then press Enter <<<")
+            _pause(False, "after Approve site")
         _run_py(REPO / "engine" / "engine.py", [
             "--events", str(events_path), "--routes", str(routes_path),
             "--registry", str(registry_path), "--out", str(out),
         ])
+        p_ids = {f["properties"].get("id") for f in json.loads(places_path.read_text(encoding="utf-8")).get("features", [])}
+        if auto and "P-9001" not in p_ids:
+            raise RuntimeError("P-9001 not found in places.geojson after REG-1 create")
         record(5, "Approve site", "live", time.monotonic() - t0,
-               "C-004 promoted via REG-1 create -> places.geojson updated")
+               "C-004 promoted via REG-1 create (P-9001 in places.geojson)" if auto
+               else "officer approved C-004 on console -> places.geojson updated")
     except Exception as e:
         record(5, "Approve site", "fallback (REPLAY)", time.monotonic() - t0, f"fallback: {e}")
 
