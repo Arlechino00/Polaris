@@ -1,7 +1,6 @@
 // Right rail, in three tabs: Decide (what waits for the officer), Shelters (list, then one shelter's
 // analysis with its sensor charts) and Nodes (what needs a technician, then every node's health).
 import { droneSvg } from './drone.js'
-import { nodeSchematic } from './schematic.js'
 import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
 
 const STATUS = {
@@ -213,6 +212,36 @@ function nodeEventLine(e, v) {
   return `<li><span class="t">${hmz(e.rx_ts)}</span><span><b>${esc(what)}</b>${esc(read + officer)}${a.reasons?.length ? `<small>${esc(a.reasons.join(' · '))}</small>` : ''}</span></li>`
 }
 
+function chartFig(s) {
+  const last = s.points[s.points.length - 1]
+  return `<figure class="ch"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
+}
+
+// The shelter node's sensors, for the technician: each sensor reporting or not (sensor_ok bits) with its
+// latest reading, then the sensor charts. No wiring: what matters is what each sensor says right now.
+const NODE_SENSORS = [
+  [0x01, 'CO', 'ZE03', (e) => (e.co_ppm != null ? `${e.co_ppm} ppm` : null)],
+  [0x04, 'Air', 'PMS5003T', (e) => (e.pm25 != null ? `PM2.5 ${e.pm25}${e.temp_c != null ? ` · ${e.temp_c} °C` : ''}${e.rh != null ? ` · ${e.rh} %` : ''}` : null)],
+  [0x08, 'Gas', 'MQ-5', (e) => (e.gas != null ? (e.gas ? 'high' : 'normal') : null)],
+  [0x10, 'Gas detector', 'certified', (e) => (e.gas_alarm != null ? (e.gas_alarm ? 'ALARM' : 'normal') : null)],
+  [0x02, 'Presence', 'LD2410', (e) => (e.presence != null ? String(e.presence) : null)],
+]
+export function nodeSensors(v) {
+  const n = nodeHealth(v).find((x) => x.kind === 'shelter')
+  const p = n && v.byId[n.id]
+  if (!p) return { html: '', series: [] }
+  const env = v.events.filter((e) => e.node === n.id && e.type === 'shelter_env').sort(byTime).pop() || {}
+  const chipsHtml = NODE_SENSORS.map(([bit, name, part, read]) => {
+    const st = n.sensors == null ? 'unk' : n.sensors & bit ? 'ok' : 'off'
+    const val = st === 'off' ? 'not reporting' : read(env) || (st === 'unk' ? 'not known yet' : '–')
+    const alarm = (bit === 0x10 && env.gas_alarm) || (bit === 0x08 && env.gas) || (bit === 0x01 && env.co_ppm >= 30)
+    return `<div class="schip s-${st}${alarm ? ' alarm' : ''}"><b>${esc(name)}</b><span>${esc(val)}</span><small>${esc(part)}</small></div>`
+  }).join('')
+  const series = sensorSeries(v.events, p).filter((x) => ['co', 'pm25', 'temp'].includes(x.id))
+  const html = `<h3>${esc(n.id)} sensors <small>${n.last ? `last packet ${hmz(n.last)}` : ''}</small></h3><div class="schips">${chipsHtml}</div>${series.map(chartFig).join('')}`
+  return { html, series }
+}
+
 export function shelterDetail(v, id) {
   const p = v.byId[id]
   if (!p) return { html: '<p class="quiet">This shelter is no longer in the engine output.</p>', series: [] }
@@ -225,10 +254,7 @@ export function shelterDetail(v, id) {
   const waits = (v.pendingPlaces.has(p.id) ? 1 : 0) + v.escalations.filter((e) => e.event?.node === p.id && !v.escDecided[e.id]).length
   const notable = ev.filter((e) => (e.assess && e.assess.label !== 'normal') || e.type === 'node_silent' || e.type === 'node_back').slice(-6).reverse()
   const node = nodeHealth(v).find((n) => n.id === p.id)
-  const charts = series.map((s) => {
-    const last = s.points[s.points.length - 1]
-    return `<figure class="ch"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
-  }).join('')
+  const charts = series.map(chartFig).join('')
   const table = ev.length
     ? `<details class="tbl"><summary>All readings <span>${ev.length}</span>${CHEV_DOWN}</summary><table><thead><tr><th>Time</th><th>Type</th><th>Values</th></tr></thead><tbody>${[...ev].reverse().map((e) => `<tr><td>${hmz(e.rx_ts)}</td><td>${esc(WHAT[e.type] || e.type)}</td><td>${esc(LATEST.map(([k, f]) => (e[k] != null ? f(e[k]) : null)).filter(Boolean).concat(e.space_left != null ? [`${e.space_left} places left`] : [], e.batt_pct != null ? [`battery ${e.batt_pct} %`] : []).join(' · ') || '–')}</td></tr>`).join('')}</tbody></table></details>`
     : ''
@@ -343,9 +369,8 @@ export function nodesTab(v) {
   const table = nodes.length
     ? `<h3>All nodes <small>${nodes.length}</small></h3><div class="nhead"><span>Node</span><span>Kind</span><span>Last packet</span><span>Battery</span><span>Sensors</span><span>Last reset</span></div>${nodes.map((n) => nodeRow(n)).join('')}`
     : '<p class="quiet">No node has reported in this event log.</p>'
-  const sn = nodes.find((n) => n.kind === 'shelter')
-  const wiring = `<h3>Shelter node wiring${sn ? ` <small>${esc(sn.id)} · live from its last heartbeat</small>` : ''}</h3>${nodeSchematic(sn)}`
-  return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${table}${wiring}`, count: items.length }
+  const sens = nodeSensors(v)
+  return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${sens.html}${table}`, count: items.length, series: sens.series }
 }
 
 // ---------------------------------------------------------------- officer register (create, bind, retire)

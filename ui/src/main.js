@@ -254,7 +254,10 @@ function render() {
   }
   destroyCharts()
   if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html
-  if (state.tab === 'nodes') $('p-nodes').innerHTML = nodes.html + bindForm(v)
+  if (state.tab === 'nodes') {
+    $('p-nodes').innerHTML = nodes.html + bindForm(v)
+    drawCharts($('p-nodes'), nodes.series)
+  }
   if (state.tab === 'sites') $('p-sites').innerHTML = sitesTab(v)
   if (state.tab === 'shelters') {
     const regDet = state.sel && !v.byId[state.sel] ? registryDetail(v, state.sel) : null
