@@ -61,33 +61,51 @@ def test_vikor():
     assert first["vikor_q"] == larger["vikor_q"] < farther["vikor_q"]
 
 
-def test_sensor_penalty():
-    candidates = [
+def test_gas_alarm():
+    sites = [
         candidate("C-001"),
-        candidate("C-002", lon=28.045, capacity=500),
-        candidate("C-003", lon=28.05, capacity=1000),
+        candidate("C-002", lon=28.045),
+        candidate("C-003", lon=28.05),
     ]
     events = [
         event("N-1", site="C-001", co_ppm=4, gas_alarm=False),
-        event("N-7", site="C-002", deployed_by="drone", co_ppm=42, gas_alarm=True),
+        event("N-7", co_ppm=42, gas_alarm=True),
         event("N-7", type="gnss_interference"),
-        event("N-8", lon=28.045, lat=45.436, co_ppm=30),
-        event("N-9", site="C-003", co_ppm=80, auth="bad"),
-        event("N-10", site="C-003", co_ppm=80, rx_ts="2026-11-29T09:52:00Z"),
-        event("N-11", site="C-001", co_ppm=90, rx_ts="2026-11-29T09:52:00Z"),
-        event("N-12", lon=28.045, lat=45.4371, co_ppm=90),
+        event("N-9", site="C-003", gas_alarm=True, auth="bad"),
+        event("N-10", site="C-003", gas_alarm=True, co_ppm=80, rx_ts="2026-11-29T09:52:00Z"),
+        event("N-11", site="C-001", type="gas_alarm", lon=28.04, lat=45.435 + 300.01 / 110_570),
+        event("N-12", type="gas_alarm", lon=28.045, lat=45.435 + 300 / 110_570),
     ]
-    result = properties(candidates, events, places={"N-7": (28.045, 45.435)})
-    clean, penalized, stale = (result[c["id"]] for c in candidates)
-    assert clean["vikor_q"] < penalized["vikor_q"]
-    assert penalized["nodes"] == ["N-12", "N-7", "N-8"]
-    assert "NODE" in penalized["evidence"]
-    assert {"CO 42 ppm at N-7", "gas alarm at N-7", "GNSS interference at N-7",
-            "CO 30 ppm at N-8"} <= set(penalized["reasons"])
-    assert "CO 90 ppm at N-11" not in clean["reasons"]
-    assert "not sensed" not in stale["reasons"]
-    assert "no recent sensor readings" in stale["reasons"]
-    assert "NODE" not in stale["evidence"]
+    result = properties(sites, events, places={"N-7": (28.045, 45.435)})
+    clean, rejected, stale = result.values()
+    assert clean["suitability"] == stale["suitability"] == "RANKED"
+    assert rejected["suitability"] == "REJECTED"
+    assert rejected["rank"] is rejected["vikor_q"] is rejected["drone_rank"] is None
+    assert "NODE" in rejected["evidence"]
+    assert {"CO 42 ppm at N-7", "gas alarm at N-7", "gas alarm at N-12",
+            "GNSS interference at N-7"} <= set(rejected["reasons"])
+    assert "gas alarm at N-11" not in clean["reasons"]
+    assert "no recent sensor readings" in stale["reasons"] and "NODE" not in stale["evidence"]
+    assert all(p["reasons"].count("hazard-excluded / terrain-screened") == 1
+               for p in result.values())
+
+
+def test_sensor_penalty():
+    sites = [candidate("C-001", slope=0.02), candidate("C-002", slope=0.03)]
+    warnings = [
+        ({"co_ppm": 30}, "CO 30 ppm at N-1"),
+        ({"smoke": True}, "smoke at N-1"),
+        ({"type": "gnss_interference"}, "GNSS interference at N-1"),
+    ]
+    for fields, reason in warnings:
+        warning = event("N-1", site="C-001", **fields)
+        clean_reading = event("N-2", site="C-002", co_ppm=29, smoke=False)
+        for events in ([warning], [warning, clean_reading]):
+            warned, unpenalized = properties(sites, events).values()
+            assert warned["suitability"] == unpenalized["suitability"] == "RANKED"
+            assert warned["vikor_q"] > unpenalized["vikor_q"], reason
+            assert (unpenalized["rank"], warned["rank"]) == (1, 2), reason
+            assert "NODE" in warned["evidence"] and reason in warned["reasons"]
 
 
 def test_drone_and_queue():
@@ -99,23 +117,27 @@ def test_drone_and_queue():
         candidate("C-005", slope=0.14),
     ]
     result = properties(candidates, [event("N-1", site="C-001", co_ppm=2)])
-    capped, verified, rejected, missing, lower = (result[c["id"]] for c in candidates)
+    capped, clear, rejected, missing, lower = (result[c["id"]] for c in candidates)
     assert capped["suitability"] == missing["suitability"] == "RANKED"
     assert "drone fix not authenticated" in capped["reasons"]
     assert "drone fix not authenticated" in missing["reasons"]
     assert "DRONE" in capped["evidence"]
-    assert verified["suitability"] == "VERIFIED" and verified["drone_rank"] is None
-    assert verified["visibility"] == "officer" and capped["visibility"] == "public"
+    assert clear["suitability"] == "RANKED" and "DRONE" in clear["evidence"]
+    assert "drone frame clear; awaiting drone sensor" in clear["reasons"]
+    assert clear["visibility"] == "officer" and capped["visibility"] == "public"
     assert rejected["suitability"] == "REJECTED" and rejected["drone_rank"] is None
     assert "drone inspection rejected site" in rejected["reasons"]
     assert missing["nodes"] == [] and "not sensed" in missing["reasons"]
     assert missing["vikor_q"] > capped["vikor_q"]
-    assert (missing["drone_rank"], lower["drone_rank"], capped["drone_rank"]) == (1, 2, 3)
+    assert [p["drone_rank"] for p in (clear, missing, lower, capped)] == [1, 2, 3, 4]
+    clear_frame = candidate("C-006", drone={"verdict": "CLEAR", "osnma": True})
+    assert "drone frame clear; awaiting drone sensor" in properties([clear_frame])["C-006"]["reasons"]
 
 
 if __name__ == "__main__":
     test_exclusion()
     test_vikor()
+    test_gas_alarm()
     test_sensor_penalty()
     test_drone_and_queue()
-    print("SITE-1 tests passed (4 cases)")
+    print("SITE-1 tests passed (5 cases)")

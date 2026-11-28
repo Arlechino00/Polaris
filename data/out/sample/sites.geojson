@@ -13,9 +13,9 @@
       "properties": {
         "id": "C-001",
         "kind": "shelter",
-        "suitability": "RANKED",
-        "rank": 1,
-        "vikor_q": 0.568572,
+        "suitability": "REJECTED",
+        "rank": null,
+        "vikor_q": null,
         "reasons": [
           "gas alarm at S1",
           "CO 61 ppm at S1",
@@ -30,7 +30,7 @@
         "nodes": [
           "S1"
         ],
-        "drone_rank": 3,
+        "drone_rank": null,
         "capacity": 100,
         "source": "SCENARIO",
         "label": "SCENARIO",
@@ -114,7 +114,7 @@
         "id": "C-004",
         "kind": "shelter",
         "suitability": "RANKED",
-        "rank": 2,
+        "rank": 1,
         "vikor_q": 0.749003,
         "reasons": [
           "not sensed",
@@ -146,12 +146,13 @@
       "properties": {
         "id": "C-005",
         "kind": "medpoint",
-        "suitability": "VERIFIED",
-        "rank": 4,
+        "suitability": "RANKED",
+        "rank": 3,
         "vikor_q": 0.829167,
         "reasons": [
           "not sensed",
-          "hazard-excluded / terrain-screened"
+          "hazard-excluded / terrain-screened",
+          "drone frame clear; awaiting drone sensor"
         ],
         "evidence": [
           "EMS",
@@ -160,7 +161,7 @@
           "DRONE"
         ],
         "nodes": [],
-        "drone_rank": null,
+        "drone_rank": 3,
         "capacity": 20,
         "source": "SCENARIO",
         "label": "SCENARIO",
@@ -180,7 +181,7 @@
         "id": "C-006",
         "kind": "shelter",
         "suitability": "REJECTED",
-        "rank": 5,
+        "rank": 4,
         "vikor_q": 0.855661,
         "reasons": [
           "not sensed",
@@ -244,7 +245,7 @@
         "id": "C-008",
         "kind": "shelter",
         "suitability": "RANKED",
-        "rank": 3,
+        "rank": 2,
         "vikor_q": 0.808928,
         "reasons": [
           "not sensed",

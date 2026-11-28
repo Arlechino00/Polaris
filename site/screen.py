@@ -56,16 +56,14 @@ def exclusion(candidate, hazard, point):
 
 
 def event_matches(candidate, event, places):
-    if event.get("site") == candidate["id"]:
-        return True
     lon, lat = event.get("lon"), event.get("lat")
     if lon is None or lat is None:
         location = places.get(event["node"])
         if location is None:
-            return False
+            return event.get("site") == candidate["id"]
         lon, lat = location
     meters = line_min(candidate, {"lon": lon, "lat": lat}) * WALK_KMH * 1000 / 60
-    return meters <= NODE_RADIUS_M
+    return meters <= NODE_RADIUS_M or math.isclose(meters, NODE_RADIUS_M)
 
 
 def sensor_costs(candidate, events, places, now, props):
@@ -73,10 +71,10 @@ def sensor_costs(candidate, events, places, now, props):
     props["nodes"] = sorted({e["node"] for _, e in matched})
     if not matched:
         props["reasons"].append("not sensed")
-        return UNKNOWN_SENSOR_COST, 1.0
+        return UNKNOWN_SENSOR_COST, 1.0, 0.0
 
     last_observation = None
-    gas_alarms, interference, peak_co = set(), set(), {}
+    gas_alarms, smoke, interference, peak_co = set(), set(), set(), {}
     for ts, event in matched:
         if now - ts > RECENT:
             continue
@@ -85,26 +83,32 @@ def sensor_costs(candidate, events, places, now, props):
         if event["type"] == "gas_alarm" or gas_alarm is True:
             gas_alarms.add(node)
             gas_alarm = True
+        smoke_detected = True if event["type"] == "smoke" else event.get("smoke")
+        if smoke_detected is True:
+            smoke.add(node)
         gnss = event["type"] == "gnss_interference"
         if gnss:
             interference.add(node)
         if co is not None and co >= CO_WARN:
             peak_co[node] = max(co, peak_co.get(node, co))
-        if co is not None or gas_alarm is not None or gnss:
+        if co is not None or gas_alarm is not None or smoke_detected is not None or gnss:
             last_observation = ts
 
     if last_observation is None:
         props["reasons"].append("no recent sensor readings")
-        return UNKNOWN_SENSOR_COST, 1.0
+        return UNKNOWN_SENSOR_COST, 1.0, 0.0
 
     props["evidence"].append("NODE")
     reasons = props["reasons"]
     reasons.extend(f"gas alarm at {node}" for node in sorted(gas_alarms))
     reasons.extend(f"CO {co:g} ppm at {node}" for node, co in sorted(peak_co.items()))
+    reasons.extend(f"smoke at {node}" for node in sorted(smoke))
     reasons.extend(f"GNSS interference at {node}" for node in sorted(interference))
-    # Each distinct alert per node counts once. Three alerts reach the fixed penalty ceiling.
-    alerts = len(gas_alarms) + len(peak_co) + len(interference)
-    return min(alerts / 3, 1.0), (now - last_observation) / RECENT
+    if gas_alarms:
+        props["suitability"] = "REJECTED"
+    alerts = len(peak_co) + len(smoke) + len(interference)
+    # Add the full base VIKOR range so a warning cannot be offset by better access or fresher data.
+    return min(alerts / 3, 1.0), (now - last_observation) / RECENT, float(bool(alerts))
 
 
 def apply_drone(drone, props):
@@ -114,8 +118,8 @@ def apply_drone(drone, props):
     verdict = drone.get("verdict")
     if drone.get("osnma") is not True:
         props["reasons"].append("drone fix not authenticated")
-    elif verdict == "VERIFIED":
-        props["suitability"] = verdict
+    elif verdict in ("CLEAR", "VERIFIED"):
+        props["reasons"].append("drone frame clear; awaiting drone sensor")
     elif verdict == "REJECTED":
         props["suitability"] = verdict
         props["reasons"].append("drone inspection rejected site")
@@ -145,7 +149,7 @@ def screen_sites(candidates, hazard, events, blocks, places=None):
         key=lambda observation: observation[0],
     )
     now = events[-1][0] if events else None
-    features, remaining, costs = [], [], []
+    features, remaining, costs, warning_penalties = [], [], [], []
     for candidate in candidates:
         lon, lat = candidate["lon"], candidate["lat"]
         reasons, evidence = exclusion(candidate, hazard, (lon, lat))
@@ -165,20 +169,25 @@ def screen_sites(candidates, hazard, events, blocks, places=None):
         if reasons:
             continue
 
-        sensor, freshness = sensor_costs(candidate, events, places, now, props)
-        walk = min((walk_min(block, candidate) for block in block_centers), default=math.inf)
+        sensor, freshness, warning_penalty = sensor_costs(candidate, events, places, now, props)
         slope = candidate.get("slope")
         if slope is None or candidate.get("dem_low") is None:
             terrain = 1.0
             reasons.append("DEM terrain data incomplete")
         else:
             terrain = max(0.0, slope / MAX_SLOPE)
-            reasons.append("hazard-excluded / terrain-screened")
+        reasons.append("hazard-excluded / terrain-screened")
+        if props["suitability"] == "REJECTED":
+            continue
+
+        walk = min((walk_min(block, candidate) for block in block_centers), default=math.inf)
         remaining.append((props, candidate.get("drone")))
         costs.append((min(walk / MAX_WALK_MIN, 1.0), terrain, sensor, freshness))
+        warning_penalties.append(warning_penalty)
 
     if remaining:
-        ranked = sorted(zip(vikor(costs), remaining, strict=True), key=lambda item: (item[0], item[1][0]["id"]))
+        scores = vikor(costs) + warning_penalties
+        ranked = sorted(zip(scores, remaining, strict=True), key=lambda item: (item[0], item[1][0]["id"]))
         for rank, (score, (props, drone)) in enumerate(ranked, start=1):
             props.update(rank=rank, vikor_q=round(float(score), 6))
             apply_drone(drone, props)
@@ -214,7 +223,7 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     counts = Counter(feature["properties"]["suitability"] for feature in output["features"])
-    summary = ", ".join(f"{counts[state]} {state}" for state in ("EXCLUDED", "RANKED", "VERIFIED", "REJECTED"))
+    summary = ", ".join(f"{counts[state]} {state}" for state in ("EXCLUDED", "RANKED", "REJECTED"))
     print(f"Wrote {args.out.as_posix()} ({summary}) using {walk_model()}")
 
 
