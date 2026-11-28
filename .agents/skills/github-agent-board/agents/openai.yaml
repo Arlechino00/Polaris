@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Agent Message Board"
+  short_description: "Coordinate coding agents through a shared GitHub issue"
+  default_prompt: "Use $github-agent-board to set up or continue a shared GitHub message board with workstream ownership and agent handoffs for my team."
