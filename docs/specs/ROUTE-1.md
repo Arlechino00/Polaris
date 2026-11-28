@@ -28,6 +28,23 @@ Chain for the pitch: Copernicus EMS + Sentinel-1 decide **where to look**, drone
 3. Otherwise, the Sentinel-1 change score decides: high change gives UNSURE with `evidence: S1`; no data gives UNSURE.
 4. The S1 score also **ranks** the segments without a drone verdict for the next flight. The rank is written out as a field, not shown as a verdict.
 
+## Ground sensor evidence (NODE), accepted from gabi200's proposal
+Source: https://github.com/Arlechino00/Cassini-var2/issues/1 (gabi200 IDEA, 2026-11-28 13:30 UTC), accepted as written. Input: verified IFACE-2 events (`data/node_events.sample.jsonl`, PR #22).
+- `road_blocked`, `debris` → BLOCKED; `passage_confirmed` → CLEAR; both `evidence: NODE`.
+- `gnss_interference` near a segment caps drone frames there at UNSURE (same as the OSNMA cap).
+- `node_silent` makes the node's segments UNSURE; `node_back` restores them.
+- `assess.escalate` or `sensor_fault` is not used until the officer confirms it.
+- A node event or silence puts the segment first in the drone queue, ahead of the S1 rank.
+- Shelter nodes change destinations, not routes (the engine owns this).
+
+Combining rules per segment (these replace the order under "Verdict per segment" where they differ):
+1. EMS wins where it exists.
+2. Otherwise the freshest authenticated observation (NODE or DRONE) wins.
+3. BLOCKED beats an older CLEAR; a newer CLEAR beats it.
+4. NODE and DRONE disagreeing within 15 min gives UNSURE.
+5. Every verdict decays to UNSURE after 60 min without a new observation (15 and 60 min are SCENARIO assumptions).
+6. S1 only ranks and fills in unchecked segments.
+
 ## Output: IFACE-3 `routes.geojson` (additive)
 LineString features with these properties:
 
@@ -38,7 +55,9 @@ LineString features with these properties:
 | `conf` | 0–1 | |
 | `source` | LIVE HW \| REPLAY \| SCENARIO | where the data comes from (unchanged) |
 | `label` | SCENARIO \| SIMULATED \| REAL DATA | truth label shown on the layer (unchanged) |
-| `evidence` | EMS \| DRONE \| S1 | what decided the verdict (**new**) |
+| `evidence` | EMS \| DRONE \| S1 \| NODE | what decided the verdict (**new**) |
+| `node` | string or null | node name when `evidence` = NODE (**new**) |
+| `obs_ts` | ISO time or null | when the deciding observation was made (**new**) |
 | `s1_change` | 0–1 or null | **new** |
 | `osnma` | true \| false \| null | **new**; for RescueNet the Galileo fix is simulated (`true` for the demo frames, some `false` to show the cap) and the layer is labelled SIMULATED |
 | `frame_id` | string or null | **new** |
