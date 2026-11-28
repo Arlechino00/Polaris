@@ -40,12 +40,13 @@ def to_db(dn):
         return np.where(dn > 0, 10 * np.log10(dn.astype(np.float64) ** 2), np.nan)
 
 
-def change_score(before, after):
+def change_score(before, after, drop=False):
     valid = (before > 0) & (after > 0)
     # speckle: mean intensity over WIN x WIN pixels (~180 m) before going to dB
     b = to_db(np.sqrt(uniform_filter(before.astype(np.float64) ** 2, WIN)))
     a = to_db(np.sqrt(uniform_filter(after.astype(np.float64) ** 2, WIN)))
-    score = np.clip(np.abs(a - b) / FULL_DB, 0, 1)
+    # drop=True scores only darkening (open water lowers VV); default scores any change
+    score = np.clip(((b - a) if drop else np.abs(a - b)) / FULL_DB, 0, 1)
     score[~valid] = np.nan
     return score.astype(np.float32)
 
@@ -55,6 +56,7 @@ if __name__ == "__main__":
     ap.add_argument("before")
     ap.add_argument("after")
     ap.add_argument("--bbox", nargs=4, type=float, default=[27.7, 45.38, 28.12, 45.70])
+    ap.add_argument("--drop", action="store_true", help="score only backscatter decrease (flood water)")
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "build", "s1_change.tif"))
     a = ap.parse_args()
 
@@ -64,7 +66,7 @@ if __name__ == "__main__":
 
     before, tr = geocode(a.before, a.bbox)
     after, _ = geocode(a.after, a.bbox)
-    score = change_score(before, after)
+    score = change_score(before, after, a.drop)
     assert np.isfinite(score).mean() > 0.5, "scenes barely overlap the bbox: check footprint"
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with rasterio.open(a.out, "w", driver="GTiff", height=score.shape[0], width=score.shape[1], count=1,
