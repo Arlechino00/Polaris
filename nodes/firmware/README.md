@@ -81,12 +81,28 @@ nodes/gateway/.venv/bin/python nodes/gateway/gateway.py --link serial --port /de
 - Set `EXT_GAS_PRESENT 0` in `config.h` for bench work without the household detector. Otherwise its open contact is a permanent alarm.
 - Re-provisioning: always use a **new `--key-id`**, then rebuild and reflash. `build.sh` enforces this for uploads.
 
+## Bring-up diagnostics
+
+Every 5 s the node prints a `# diag` line on USB serial; the gateway ignores it:
+```
+# diag up=10s rx co=1 radar=5 pms=1 | ok=0x00 co=0 pres=0 pm25=0 t=0.0 rh=0 | mq5=107mV base=113 rel=0 gas=0 | ext_pin=1 alarm=1 | fault=0
+```
+- **`rx`:** raw bytes received from each sensor UART.
+- **`ok`:** the `sensor_ok` mask.
+- **`mq5`:** the raw MQ-5 pin voltage.
+- **`ext_pin`:** the detector contact level, 1 = open = alarm.
+- **`fault`:** the counter fault.
+
+Read it with any serial monitor at 115200, or a one-line pyserial read.
+
 ## Verified so far, and what isn't
 
 - ✅ Compiles with zero sketch warnings (`--warnings all`): 621 KB flash (47%), 28 KB RAM.
 - ✅ `hosttest/`: the same `frame.c` + Monocypher passes the RFC 8439 §2.8.2 vector on the host. `nodes/gateway/tests/test_firmware_interop.py` opens C-built frames in the Python gateway.
 - ✅ `hosttest/countertest`: reboots never reuse a counter, and every storage-failure path stops sending, with the fault latched. Mutation-checked: removing the write check or the open check makes the test fail.
 - ✅ `nodes/gateway/tests/test_flash_guard.py`: a second upload of the same (node, key) is refused. Compile-only and failed uploads aren't recorded.
-- ❌ **Not yet run on the kit.** The sensor parsers (ZE03 decimals, LD2410 frame layout, PMS5003T word order) follow the public protocol descriptions and need checking against the real modules.
+- ✅ **Flashed and running on the kit** (ESP32-S3, 16 MB flash, 8 MB PSRAM, native USB-Serial/JTAG on `/dev/ttyACM0`). Encrypted frames reach `gateway.py --link serial`, verified and assessed. The counter skips a full reserved block on every reboot, so there's no reuse.
+- ⏸ **Sensors blocked on the kit's power supply (28 Nov).** With the sensors unpowered, the diag line shows 1–5 bytes per UART since boot, the MQ-5 at about 107 mV (so **no over-voltage at GPIO10**), and the detector contact open, which correctly fails safe as an alarm.
+- ❌ **Sensor parsers not yet checked against real frames.** The sensor parsers (ZE03 decimals, LD2410 frame layout, PMS5003T word order) follow the public protocol descriptions and need checking against the real modules.
 - ❌ BLE has not been tested against `gateway.py --link ble`.
 - ⚠️ Check that the MQ-5 module's analog output stays ≤ 3.3 V at GPIO10. Divide it if the module runs at 5 V.

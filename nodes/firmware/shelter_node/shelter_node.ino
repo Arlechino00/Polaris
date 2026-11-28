@@ -149,6 +149,9 @@ static void send(const payload_t &p) {
 }
 
 // ---------------------------------------------------------------- sensors
+// Raw byte counters per UART, printed in the "# diag" line (bring-up aid; '#' lines are
+// ignored by the gateway).
+static uint32_t rx_co = 0, rx_radar = 0, rx_pms = 0;
 // Winsen ZE03 active upload: FF gas unit decimals hi lo rangeHi rangeLo checksum,
 // checksum = (~sum(bytes 1..7)) + 1. Decimal handling: verify against the module.
 static void poll_co() {
@@ -156,6 +159,7 @@ static void poll_co() {
   static uint8_t n = 0;
   while (Serial0.available()) {
     uint8_t c = Serial0.read();
+    rx_co++;
     if (n == 0 && c != 0xFF) continue;
     b[n++] = c;
     if (n < 9) continue;
@@ -179,6 +183,7 @@ static void poll_radar() {
   static const uint8_t head[4] = {0xF4, 0xF3, 0xF2, 0xF1};
   while (Serial1.available()) {
     uint8_t c = Serial1.read();
+    rx_radar++;
     if (n < 4) {
       if (c == head[n]) b[n++] = c;
       else n = (c == head[0]) ? 1 : 0;
@@ -208,6 +213,7 @@ static void poll_pms() {
   static uint8_t n = 0;
   while (Serial2.available()) {
     uint8_t c = Serial2.read();
+    rx_pms++;
     if (n == 0 && c != 0x42) continue;
     if (n == 1 && c != 0x4D) {
       n = 0;
@@ -405,6 +411,18 @@ void setup() {
   send_heartbeat();
 }
 
+static void diag() {
+  static uint32_t last = 0;
+  if (millis() - last < DIAG_EVERY_MS) return;
+  last = millis();
+  Serial.printf("# diag up=%lus rx co=%lu radar=%lu pms=%lu | ok=0x%02x co=%u pres=%u pm25=%u t=%.1f rh=%u | "
+                "mq5=%lumV base=%.0f rel=%u gas=%d | ext_pin=%d alarm=%d | fault=%d\n",
+                (unsigned long)(millis() / 1000), (unsigned long)rx_co, (unsigned long)rx_radar, (unsigned long)rx_pms,
+                sensor_mask(), r.co_ppm, r.presence, r.pm25, r.temp_x10 / 10.0, r.rh,
+                (unsigned long)analogReadMilliVolts(PIN_MQ5), r.mq_base_mv, r.gas_rel, r.gas,
+                digitalRead(PIN_EXT_GAS), r.gas_alarm, ctr.fault);
+}
+
 void loop() {
   poll_co();
   poll_radar();
@@ -412,6 +430,7 @@ void loop() {
   sample_mq5();
   sample_ext_gas();
   poll_button();
+  diag();
 
   uint32_t now = millis();
   Local s = local_state();
