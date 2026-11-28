@@ -133,7 +133,7 @@ def test_gateway_asks_on_escalated_events_only(tmp_path, standin):
     nodes.write_text(json.dumps({"nodes": [{"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30}]}))
     so = SecondOpinion(tmp_path, vakyn=None, standin=standin, background=False)
     gw = Gateway(Registry(nodes, tmp_path / "keys", tmp_path / "none.json"), tmp_path,
-                 assessor=Assessor.trained(seed=7), escalations=EscalationQueue(tmp_path), second_opinion=so)
+                 assessor=Assessor.trained(seed=7), escalations=EscalationQueue(tmp_path, ui_decisions=None), second_opinion=so)
     gw.handle(seal(key, 1, 1, 1, "heartbeat", {"uptime_s": 5}), "sim")
     gw.handle(seal(key, 1, 1, 2, "shelter_env", {"co_ppm": 61, "gas": True, "gas_rel": 88, "gas_alarm": True}), "sim")
     recs = [json.loads(x) for x in (tmp_path / "second_opinions.jsonl").read_text().splitlines()]
