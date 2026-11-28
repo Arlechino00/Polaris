@@ -71,7 +71,8 @@ def test_proximity_trigger_matches_sites_geojson_within_300m(tmp_path):
 def test_drone_drop_simulation_uses_real_v2_gateway():
     calm = simulate_drone_drop(site_id="C-001", hazard=False)
     assert calm["label"] == "SIMULATED" and calm["frame_bytes"] == [47, 47]
-    assert all(e["deployed_by"] == "drone" and e["site"] == "C-001" and e["auth"] == "ok" for e in calm["events"])
+    assert all(e["deployed_by"] == "drone" and e["site"] == "C-001" and e["deployed_ts"] and e["auth"] == "ok"
+               for e in calm["events"])
     assert calm["recon_requests"] == []
 
     alarm = simulate_drone_drop(site_id="C-002", hazard=True)

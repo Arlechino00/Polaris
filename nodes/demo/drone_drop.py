@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO / "nodes" / "gateway"))
 
 from assess import Assessor  # noqa: E402
 from frame import seal_v2  # noqa: E402
-from gateway import Gateway, Registry  # noqa: E402
+from gateway import Gateway, Registry, utc_now  # noqa: E402
 from recon import SiteReconTrigger  # noqa: E402
 
 
@@ -46,6 +46,7 @@ def simulate_drone_drop(
         node_id, key_id = 91, 9
         (keys / f"node{node_id}_k{key_id}.key").write_text(key.hex())
 
+        deployed_ts = utc_now()
         nodes_path = root / "nodes.json"
         nodes_path.write_text(json.dumps({
             "nodes": [{
@@ -54,6 +55,7 @@ def simulate_drone_drop(
                 "kind": "medpoint",
                 "heartbeat_s": 30,
                 "deployed_by": "drone",
+                "deployed_ts": deployed_ts,
                 "site": site_id,
                 "lon": lon,
                 "lat": lat,

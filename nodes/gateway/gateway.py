@@ -182,7 +182,7 @@ class Gateway:
         event.update(fields)
         if "edge_ref" in fields:
             event["edge"] = self.reg.edge_map.get(f"{node['name']}:{fields['edge_ref']}")
-        for meta in ("deployed_by", "site", "lon", "lat"):
+        for meta in ("deployed_by", "deployed_ts", "site", "lon", "lat"):
             if meta in node:
                 event[meta] = node[meta]
         event.update({"rx_ts": rx_ts, "seq": h.seq, "auth": "ok", "link": link})
@@ -220,7 +220,7 @@ class Gateway:
             "v": 1, "node": node["name"], "node_id": node_id, "type": kind,
             "last_rx_ts": last_rx_ts, "silent_s": silent_s, "rx_ts": self.wallclock(), "auth": "gateway",
         }
-        for meta in ("deployed_by", "site", "lon", "lat"):
+        for meta in ("deployed_by", "deployed_ts", "site", "lon", "lat"):
             if meta in node:
                 ev[meta] = node[meta]
         return ev
