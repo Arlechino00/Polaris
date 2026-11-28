@@ -6,7 +6,7 @@ decision) attached. Two nodes:
   S1  shelter node: fills up, CO and gas rise, the certified detector trips, full.
   R7  route node on the mesh: a blocked segment, GNSS interference, a confirmed
       passage, then silence (lost, maybe destroyed) and back.
-Route segments map to placeholder OSM edges until ROUTE-1's graph exists (#18).
+Route segments use the real walk-graph stretches in nodes/gateway/edge_map.json (#18, map_edges.py).
 
     nodes/gateway/.venv/bin/python nodes/gateway/make_sample.py
 """
@@ -35,8 +35,8 @@ NODES = [
     {"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30},
     {"node_id": 7, "name": "R7", "kind": "route", "heartbeat_s": 60},
 ]
-# SCENARIO placeholders: R7 watches two segments of the approach to the shelter.
-EDGE_MAP = {"R7:1": {"u": 900001, "v": 900002, "key": 0}, "R7:2": {"u": 900002, "v": 900003, "key": 0}}
+# R7 watches two streets on the B03 approach (SCENARIO placement on the real walk graph, #18).
+EDGE_MAP = json.loads((Path(__file__).resolve().parent / "edge_map.json").read_text(encoding="utf-8"))
 
 # (seconds after T0, node_id, msg_type, fields)
 TIMELINE = [
@@ -45,14 +45,14 @@ TIMELINE = [
     (20, 1, "shelter_status", {"space_left": 40, "capacity": 120}),
     (40, 1, "shelter_env", {"co_ppm": 4, "gas": False, "gas_rel": 3, "gas_alarm": False, "pm25": 12,
                             "temp_c": 9.5, "rh": 71, "presence": "moving"}),
-    (60, 7, "road_blocked", {"edge_ref": 1}),          # debris on the main approach
+    (60, 7, "road_blocked", {"edge_ref": 1}),          # debris on the service lane (R7:1)
     (80, 1, "shelter_status", {"space_left": 12, "capacity": 120}),
     (90, 7, "gnss_interference", {"cn0_drop_db": 12, "agc_drop": 8}),
     (100, 1, "shelter_env", {"co_ppm": 38, "gas": True, "gas_rel": 64, "gas_alarm": False, "pm25": 18,
                              "temp_c": 11.0, "rh": 74, "presence": "still"}),
     (120, 1, "shelter_env", {"co_ppm": 61, "gas": True, "gas_rel": 88, "gas_alarm": True, "pm25": 22,
                              "temp_c": 11.4, "rh": 75, "presence": "still"}),
-    (140, 7, "passage_confirmed", {"edge_ref": 2}),    # the side street is walkable
+    (140, 7, "passage_confirmed", {"edge_ref": 2}),    # the parallel pedestrian street is walkable (R7:2)
     (180, 1, "shelter_status", {"space_left": 0, "capacity": 120}),
     (200, 7, "heartbeat", {"uptime_s": 1100, "reset_reason": 1, "sensor_ok": 0x00}),
     # R7 then goes quiet: node_silent after 3 x 60 s; it comes back later.

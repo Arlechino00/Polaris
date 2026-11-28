@@ -284,6 +284,51 @@ def _route_walk(features):
     return walk, len(blocked) + len(unsure), missing  # applied = edges changed; CLEAR changes nothing
 
 
+# #18: route-node road reports (IFACE-2) -> route segments. Debris matches verdict/precompute.py.
+NODE_ROAD_VERDICT = {"road_blocked": "BLOCKED", "debris": "BLOCKED", "passage_confirmed": "CLEAR"}
+
+
+def _on_graph(coords, graph):
+    """True only if every vertex is a graph node and consecutive vertices share an edge: no snapping."""
+    idx = _graph_coord_index(graph)
+    ids = [idx.get((round(c[0], 5), round(c[1], 5))) for c in coords]
+    return len(ids) >= 2 and None not in ids and all(graph.has_edge(a, b) for a, b in zip(ids, ids[1:]))
+
+
+def node_road_features(events, graph):
+    """Latest report per route-node segment -> (routes.geojson features, rejected reports with a reason)."""
+    latest = {}
+    for e in events:  # the event file is in arrival order, so the last report per segment wins
+        if e.get("type") in NODE_ROAD_VERDICT and e.get("auth") == "ok":
+            latest[f"{e.get('node')}:{e.get('edge_ref')}"] = e
+    feats, rejected = [], []
+    for seg, e in latest.items():
+        edge = e.get("edge") if isinstance(e.get("edge"), dict) else {}
+        coords = edge.get("coords")
+        if not coords:
+            reason = "segment not in the gateway edge map (nodes/gateway/edge_map.json)"
+        elif not graph:
+            reason = "no walk graph loaded"
+        elif not _on_graph(coords, graph):
+            reason = f"segment not on this walk graph (mapped on {edge.get('graph')}); re-run map_edges.py"
+        elif (e.get("assess") or {}).get("label") == "sensor_fault":
+            reason = "gateway assessed the report as a sensor fault"
+        else:
+            reason = None
+        if reason:
+            rejected.append({"segment": seg, "node": e.get("node"), "type": e["type"], "rx_ts": e.get("rx_ts"),
+                             "reason": reason})
+            continue
+        src = LINK_SOURCE.get(e.get("link"), "SCENARIO")
+        feats.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
+                      "properties": {"id": seg, "verdict": NODE_ROAD_VERDICT[e["type"]],
+                                     "conf": (e.get("assess") or {}).get("conf"), "source": src,
+                                     "label": edge.get("label", "SCENARIO"), "evidence": "NODE",
+                                     "node": e.get("node"), "name": edge.get("name"), "obs_ts": e.get("rx_ts"),
+                                     "edge": None}})
+    return feats, rejected
+
+
 def read_jsonl(path):
     out = []
     if not path or not os.path.exists(path):
@@ -569,13 +614,22 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
     if routes_path is not None:
         with open(routes_path, encoding="utf-8") as fh:
             routes = json.load(fh)
-        walk, routes_applied, routes_missing = _route_walk(routes["features"])
     else:
         features = [{"type": "Feature", "geometry": e["geometry"],
                      "properties": {"id": e.get("segment", e["node"]), "verdict": e["verdict"], "conf": e.get("conf"),
                                     "source": e.get("source", "REPLAY"), "label": e.get("label", "REPLAY")}}
                     for e in events if e.get("type") == "route_verdict" and "geometry" in e]
         routes = {"type": "FeatureCollection", "features": features}
+    node_feats, node_rejected = node_road_features(events, _load_graph())
+    if node_feats:  # replace by id: the demo feeds data/out/routes.geojson back in as --routes
+        ids = {f["properties"]["id"] for f in node_feats}
+        routes["features"] = [f for f in routes["features"] if (f.get("properties") or {}).get("id") not in ids]
+        routes["features"] += node_feats
+    for r in node_rejected:
+        print(f"engine: road report {r['segment']} ({r['type']}, {r['rx_ts']}) not applied: {r['reason']}",
+              file=sys.stderr)
+    if routes_path is not None or node_feats:
+        walk, routes_applied, routes_missing = _route_walk(routes["features"])
     extra_places, binds = fold_registry(registry_path, scn) if registry_path else ([], {})
     l3_overrides = live_l3_overrides(overrides_path, now) if overrides_path else set()
     weather = load_weather(weather_path)
@@ -605,8 +659,9 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
     ms = round((time.perf_counter() - t0) * 1000, 1)
     manifest = {"generated_at": gen, "iface": "IFACE-3", "version": 1, "label": lbl,
                 "files": sorted(files), "solve_ms": ms, "events_read": len(events), "walk_model": walk_model()}
-    if routes_path is not None:
+    if routes_path is not None or node_feats:
         manifest.update(routes_applied=routes_applied, routes_missing=routes_missing)
+    manifest["node_closures"] = {"accepted": [f["properties"]["id"] for f in node_feats], "rejected": node_rejected}
     write_atomic(os.path.join(out_dir, "manifest.json"), manifest)
     return ms
 

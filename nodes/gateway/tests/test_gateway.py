@@ -163,7 +163,7 @@ def test_committed_sample_is_current_and_well_formed(tmp_path):
     for e in events:
         assert e["auth"] in ("ok", "gateway") and e["rx_ts"].endswith("Z")
         if e["type"] in ("road_blocked", "passage_confirmed"):
-            assert set(e["edge"]) == {"u", "v", "key"}
+            assert {"u", "v", "key", "coords"} <= set(e["edge"]) and len(e["edge"]["coords"]) >= 2  # #18
     assert [e["node"] for e in events if e["type"] == "node_silent"] == ["R7"]
     assert [e["rx_ts"] for e in events] == sorted(e["rx_ts"] for e in events)
 

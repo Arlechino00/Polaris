@@ -6,6 +6,7 @@
 
 ## Before the pitch (once, about 10 min)
 - [ ] Presentation laptop: `nodes/gateway/.venv` installed (`uv pip install -r nodes/gateway/requirements.txt -r site/requirements.txt`, which includes the engine's `networkx` and site screening's `shapely`). Then `cd ui && npm install`.
+- [ ] Walk graph built after every pull (ROUTE-1): `python engine/walkgraph.py --basemap ui/public/basemap/galati.geojson` → 29,536 nodes, 33,389 edges. Then `python nodes/gateway/map_edges.py check` must print `2 segments on the graph, 0 not`, or R7's road reports can't close their streets (#18). `assignment.json` should say `"walk_model": "OSM walk graph + Tobler (DEM)"`, not `STUB`.
 - [ ] Keys in `~/.config/cassini/keys`: `node1_k1` (the kit) and `node1_k9` (the replay; `demo.py` creates it if missing).
 - [ ] Kit flashed with the **stage-demo profile**, so the alarm is re-reported every 5 s: `QUIET=0 ALLOW_SAME_KEY=1 nodes/firmware/build.sh /dev/ttyACM0` (same board, NVS intact). The default quiet profile ([../QUIET.md](../QUIET.md)) sends one frame every 22–42 s, too slow for the second reading on stage. Say so if asked: deployed nodes run quiet.
 - [ ] Kit powered, with **the sensor power supply fixed**. In the `# diag` line, `ok=` should show the bits for the sensors you expect.
