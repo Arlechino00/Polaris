@@ -115,7 +115,7 @@
         "kind": "shelter",
         "suitability": "RANKED",
         "rank": 1,
-        "vikor_q": 0.749003,
+        "vikor_q": 0.760658,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened",
@@ -182,7 +182,7 @@
         "kind": "shelter",
         "suitability": "REJECTED",
         "rank": 4,
-        "vikor_q": 0.855661,
+        "vikor_q": 0.844372,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened",
@@ -246,7 +246,7 @@
         "kind": "shelter",
         "suitability": "RANKED",
         "rank": 2,
-        "vikor_q": 0.808928,
+        "vikor_q": 0.79768,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened"

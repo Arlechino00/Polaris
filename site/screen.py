@@ -9,9 +9,10 @@ from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
+from shapely.geometry import Point, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from engine.engine import WALK_KMH, line_min, parse_ts, point_in_polygon, walk_min, walk_model
+from engine.engine import WALK_KMH, line_min, parse_ts, walk_min, walk_model
 
 
 NODE_RADIUS_M = 300  # SCENARIO
@@ -33,7 +34,7 @@ def vikor(costs):
 
 def exclusion(candidate, hazard, point):
     reasons, evidence = [], []
-    if any(point_in_polygon(point[0], point[1], ring) for ring in hazard):
+    if any(polygon.covers(Point(point)) for polygon in hazard):
         reasons.append("inside hazard polygon")
     if candidate.get("ems_inside") is not None:
         evidence.append("EMS")
@@ -125,24 +126,14 @@ def apply_drone(drone, props):
         props["reasons"].append("drone inspection rejected site")
 
 
-def _outer_rings(geometry):
-    if geometry["type"] == "Polygon":
-        return [geometry["coordinates"][0]]
-    if geometry["type"] == "MultiPolygon":
-        return [poly[0] for poly in geometry["coordinates"]]
-    return []
-
 
 def screen_sites(candidates, hazard, events, blocks, places=None):
-    # outer rings only; shortcut: holes ignored, fine for the convex scenario cordons
-    hazard = [ring for f in hazard for ring in _outer_rings(f["geometry"])]
+    hazard = [shape(f["geometry"]) for f in hazard]
     block_centers = []
     for block in blocks:
         if (block["properties"].get("pop") or 0) > 0:
-            g = block["geometry"]
-            ring = [g["coordinates"]] if g["type"] == "Point" else _outer_rings(g)[0]
-            # shortcut: vertex mean, not area centroid; fine for the square scenario blocks
-            block_centers.append({"lon": sum(x for x, _ in ring) / len(ring), "lat": sum(y for _, y in ring) / len(ring)})
+            center = shape(block["geometry"]).centroid
+            block_centers.append({"lon": center.x, "lat": center.y})
     places = {} if places is None else places
     events = sorted(
         ((parse_ts(e["rx_ts"]), e) for e in events if e.get("auth") == "ok"),
