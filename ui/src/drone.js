@@ -91,13 +91,15 @@ function simAt(plan, sec) {
   return null
 }
 
-// Producer fixes: live (newest fix under 15 s old, shown 2 s behind to interpolate) or a replay loop.
-function trackAt(fixes, now) {
+// Producer fixes: live (started, newest fix under 15 s old, shown 2 s behind to interpolate) or a replay loop.
+// A committed sample (replay) never reads live, even when its timestamps fall around now.
+function trackAt(fixes, now, replay) {
   const t0 = Date.parse(fixes[0].ts)
   const tn = Date.parse(fixes[fixes.length - 1].ts)
-  const live = now - tn < 15000
+  const live = !replay && now >= t0 - 5000 && now - tn < 15000
   const scale = fixes[fixes.length - 1].time_scale || 1
-  const t = live ? now - 2000 : t0 + ((now - t0) % Math.max(1000, tn - t0))
+  const loop = Math.max(1000, tn - t0)
+  const t = live ? now - 2000 : t0 + ((((now - t0) % loop) + loop) % loop) // positive modulo: a track stamped later still loops
   let i = fixes.findIndex((f) => Date.parse(f.ts) > t)
   if (i <= 0) i = i === 0 ? 1 : fixes.length - 1
   const a = fixes[i - 1]
@@ -138,13 +140,15 @@ export function createDrone(map, maplibregl) {
   let plan = null
   let planKey = ''
   let fixes = []
+  let replay = false
   let t0 = performance.now()
   let trail = []
   let lastCrumb = 0
   let shown = null // displayed heading, eased the short way round
   let names = {}
 
-  function set({ track, targets }) {
+  function set({ track, targets, replay: r = false }) {
+    replay = r
     fixes = (track || []).filter((f) => f && f.ts && Number.isFinite(f.lon) && Number.isFinite(f.lat)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
     names = Object.fromEntries((targets || []).map((t) => [t.id, t.name || t.id]))
     const key = (targets || []).map((t) => t.id).join(',')
@@ -208,7 +212,7 @@ export function createDrone(map, maplibregl) {
   function frame(now) {
     requestAnimationFrame(frame)
     if (!on) return
-    const st = fixes.length > 1 ? trackAt(fixes, Date.now()) : simAt(plan, (now - t0) / 1000)
+    const st = fixes.length > 1 ? trackAt(fixes, Date.now(), replay) : simAt(plan, (now - t0) / 1000)
     if (!st) return
     marker.setLngLat([st.pos.lon, st.pos.lat])
     if (st.heading != null) {

@@ -33,13 +33,15 @@ async function getJson(url) {
 async function getLines(url) {
   const r = await fetch(url, { cache: 'no-store' })
   if (!r.ok) return []
-  return (await r.text()).split('\n').flatMap((l) => {
+  const lines = (await r.text()).split('\n').flatMap((l) => {
     try {
       return l.trim() ? [JSON.parse(l)] : []
     } catch {
       return [] // half-written last line; it lands on the next poll
     }
   })
+  lines.sample = r.headers.get('X-Track') === 'sample'
+  return lines
 }
 
 async function poll() {
@@ -61,7 +63,7 @@ async function poll() {
     // SITE-1 candidates (with SITE-2 drone status) and CORRIDOR-1 lines; an empty layer when not produced yet
     ;[state.sites, state.corridors] = await Promise.all(['sites', 'corridors'].map((n) => getJson(`/iface3/${n}.geojson`).catch(() => null)))
     state.track = await getLines('/iface3/drone_track.jsonl').catch(() => [])
-    if (chart) chart.setDrone({ track: state.track, targets: droneTargets() })
+    if (chart) chart.setDrone({ track: state.track, replay: !!state.track.sample, targets: droneTargets() })
     state.regRows = [...(await getLines('/ui/registry.jsonl')), ...(await getLines('/ui/registry_restricted.jsonl'))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
     const reg = foldRegistry(state.regRows) // a node bound in the register reports for its shelter
     // only onto a place that exists: a bind to an unknown or retired place must never hide a node's alarm
