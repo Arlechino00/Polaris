@@ -43,6 +43,10 @@ def main():
         baseline = run(out)
         assert {p["verdict"] for p in baseline.values()} == {"CLEAR", "BLOCKED", "UNSURE"}
         assert baseline["R7"]["verdict"] == "UNSURE"
+        if precompute.TRIAGE_PATH.is_file():
+            assert isinstance(baseline["R5"]["triage_note"], str) and baseline["R5"]["triage_note"], baseline["R5"]
+            assert isinstance(baseline["R6"]["triage_note"], str) and baseline["R6"]["triage_note"], baseline["R6"]
+            assert baseline["R1"]["triage_note"] is None and baseline["R3"]["triage_note"] is None
         ranked = sorted((p for p in baseline.values() if p["s1_rank"]), key=lambda p: p["s1_rank"])
         assert ranked and all(x["s1_change"] >= y["s1_change"] for x, y in zip(ranked, ranked[1:]))  # S1 orders the queue
 
