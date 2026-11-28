@@ -69,5 +69,27 @@ int main(void) {
   payload_begin(&p, MSG_SHELTER_ENV);
   for (int i = 0; i < 10; i++) payload_u16(&p, F_CO_PPM, 1);
   printf("overflow=%zu\n", frame_seal(out, key, 1, 1, 44, &p));
+
+  // NODES-2 frames (frame_seal_v2): same payloads, opened by frame.py's open_v2.
+  payload_begin(&p, MSG_SHELTER_ENV);
+  payload_u16(&p, F_CO_PPM, 61);
+  payload_u8(&p, F_GAS, 1);
+  payload_u8(&p, F_GAS_REL, 88);
+  payload_u8(&p, F_GAS_ALARM, 1);
+  payload_u16(&p, F_PM25, 22);
+  payload_i16(&p, F_TEMP_C, -34);
+  payload_u8(&p, F_RH, 75);
+  payload_u8(&p, F_PRESENCE, 2);
+  hex(out, frame_seal_v2(out, key, 1, 1, 0x01020304, &p));
+
+  payload_begin(&p, MSG_SHELTER_STATUS);  // short payload, last value byte 0x00
+  payload_u16(&p, F_CAPACITY, 120);
+  payload_u8(&p, F_GAS, 0);
+  hex(out, frame_seal_v2(out, key, 1, 1, 45, &p));
+
+  // 25 B of payload: fits version 1, too long for the padded version-2 size.
+  payload_begin(&p, MSG_SHELTER_ENV);
+  for (int i = 0; i < 8; i++) payload_u16(&p, F_CO_PPM, 1);
+  printf("v2over=%zu\n", frame_seal_v2(out, key, 1, 1, 46, &p));
   return 0;
 }

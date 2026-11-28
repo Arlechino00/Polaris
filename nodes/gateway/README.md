@@ -29,7 +29,20 @@ uv venv --python 3.12 .venv && uv pip install --python .venv -r requirements.txt
 
 Keys never live in the repo. Set `CASSINI_KEYS` to move them. Bump `--key-id` on every re-provision. **The simulator uses its own key id (default 9), and `sim_node.py` refuses any key recorded in `flashed.txt`.** A board's key reused by the simulator would restart its counter and reuse nonces.
 
-## Frame (sized for one LoRa EU868 payload, <= 51 B)
+## Frame
+
+**Version 2 (NODES-2, the default)** keeps the node's identity and counter off the air, and every frame is the same length. Details, trade-offs and limits: [../QUIET.md](../QUIET.md).
+
+| Part | Bytes | Notes |
+|---|---|---|
+| `ver` | 1 | `2` |
+| `pid` | 6 | rolling pseudonym: BLAKE2b of the counter, keyed by the node key |
+| ciphertext | 24 | `msg_type` + TLV fields, zero-padded |
+| tag | 16 | ChaCha20-Poly1305 (RFC 8439), over `ver | pid` |
+
+Every frame is 47 B. `pseudonyms.py` finds the node and counter from the pseudonym.
+
+**Version 1 (legacy)** is still accepted, with a warning, so a board flashed before NODES-2 keeps working:
 
 | Part | Bytes | Notes |
 |---|---|---|
@@ -38,14 +51,13 @@ Keys never live in the repo. Set `CASSINI_KEYS` to move them. Bump `--key-id` on
 | `key_id` | 1 | which provisioned key sealed it |
 | `seq` | 4 | per-node counter, persisted on the node |
 | ciphertext | n | `msg_type` (1 B) + TLV fields, see `frame.py` |
-| tag | 16 | ChaCha20-Poly1305 (RFC 8439) |
+| tag | 16 | ChaCha20-Poly1305 (RFC 8439), over the 8-byte header |
 
-- The header (first 8 B) is the AAD.
+Both versions:
 - The nonce is derived and never sent: `node_id | key_id | 0x00 | 0x00000000 | seq`.
 - Replay protection is a 64-frame window per node and key. It's saved after every frame and rebuilt from the event log if the state file is lost.
 - Frames carry no coordinates. A route node sends a segment number (`edge_ref`), and `edge_map.json` maps it to an OSM edge.
-
-Measured sizes: `shelter_status` 31 B, full `shelter_env` 42 B, `heartbeat` 28–32 B.
+- The IFACE-2 event is the same whichever version carried it.
 
 ## Events (IFACE-2)
 

@@ -60,3 +60,30 @@ size_t frame_seal(uint8_t *out, const uint8_t key[32], uint16_t node_id, uint8_t
   crypto_wipe(&ctx, sizeof ctx);
   return FRAME_HEADER + p->n + FRAME_TAG;
 }
+
+size_t frame_seal_v2(uint8_t *out, const uint8_t key[32], uint16_t node_id, uint8_t key_id,
+                     uint32_t seq, const payload_t *p) {
+  if (p->overflow || p->n == 0 || p->n > PLAIN_V2) return 0;
+
+  // Pseudonym: a separate key Kp, then a keyed hash of the counter. Only a holder of the
+  // node key can link two frames to one node.
+  static const uint8_t label[] = "polaris/pid/v2";
+  uint8_t kp[32];
+  crypto_blake2b_keyed(kp, sizeof kp, key, 32, label, sizeof label - 1);
+  uint8_t s[4] = {(uint8_t)(seq >> 24), (uint8_t)(seq >> 16), (uint8_t)(seq >> 8), (uint8_t)seq};
+  out[0] = FRAME_VERSION2;
+  crypto_blake2b_keyed(out + 1, FRAME_PID, kp, sizeof kp, s, sizeof s);
+  crypto_wipe(kp, sizeof kp);
+
+  uint8_t plain[PLAIN_V2] = {0};  // zero padding: a 0x00 tag ends the fields
+  memcpy(plain, p->b, p->n);
+  uint8_t nonce[12] = {(uint8_t)(node_id >> 8), (uint8_t)node_id, key_id, 0, 0, 0, 0, 0, s[0], s[1], s[2], s[3]};
+
+  crypto_aead_ctx ctx;
+  crypto_aead_init_ietf(&ctx, key, nonce);
+  // crypto_aead_write(ctx, cipher_text, mac, ad, ad_size, plain_text, size): ciphertext first, then the tag.
+  crypto_aead_write(&ctx, out + 1 + FRAME_PID, out + 1 + FRAME_PID + PLAIN_V2, out, 1 + FRAME_PID, plain, PLAIN_V2);
+  crypto_wipe(&ctx, sizeof ctx);
+  crypto_wipe(plain, sizeof plain);
+  return FRAME_V2;
+}

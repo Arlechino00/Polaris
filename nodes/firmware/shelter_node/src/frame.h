@@ -1,5 +1,11 @@
-// NODES-1 frame format, C side. Mirrors nodes/gateway/frame.py byte for byte.
+// NODES frame format, C side. Mirrors nodes/gateway/frame.py byte for byte.
 //
+// Version 2 (NODES-2, frame_seal_v2): no node id or counter on air, one length for every frame.
+//   ver u8 = 2 | pid 6 B | ciphertext of the payload zero-padded to 24 B | tag 16 B  = 47 B
+//   pid = BLAKE2b-48(key = Kp, seq u32 BE), Kp = BLAKE2b-256(key = node key, "polaris/pid/v2")
+//   AAD = ver | pid; nonce as in version 1. See nodes/QUIET.md.
+//
+// Version 1 (legacy, frame_seal):
 //   header (8 B, AAD): ver u8 | node_id u16 | key_id u8 | seq u32   (big-endian)
 //   ciphertext       : msg_type u8 + TLV fields (tag u8 + fixed-size value)
 //   tag (16 B)       : ChaCha20-Poly1305, RFC 8439 (Monocypher IETF mode)
@@ -19,6 +25,10 @@ extern "C" {
 #define FRAME_TAG 16
 #define FRAME_MAX 51  // one LoRaWAN EU868 SF10-12 payload
 #define PLAIN_MAX (FRAME_MAX - FRAME_HEADER - FRAME_TAG)
+#define FRAME_VERSION2 2
+#define FRAME_PID 6
+#define PLAIN_V2 24
+#define FRAME_V2 (1 + FRAME_PID + PLAIN_V2 + FRAME_TAG)  // 47 B, every frame
 
 enum msg_type {
   MSG_HEARTBEAT = 0x01,
@@ -76,6 +86,10 @@ void payload_u32(payload_t *p, uint8_t tag, uint32_t v);
 // Seals one frame into out (>= FRAME_MAX bytes). Returns its length, or 0 on overflow.
 size_t frame_seal(uint8_t *out, const uint8_t key[32], uint16_t node_id, uint8_t key_id,
                   uint32_t seq, const payload_t *p);
+
+// Version 2. Returns FRAME_V2, or 0 if the payload is empty, overflowed or longer than PLAIN_V2.
+size_t frame_seal_v2(uint8_t *out, const uint8_t key[32], uint16_t node_id, uint8_t key_id,
+                     uint32_t seq, const payload_t *p);
 
 #ifdef __cplusplus
 }

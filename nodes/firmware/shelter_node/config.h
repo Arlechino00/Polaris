@@ -49,8 +49,29 @@
 #define MQ5_ON_SAMPLES 5      // consecutive 1 s samples above MQ5_ON_REL
 #define MQ5_BASELINE_TAU_S 600
 
-// ---- reporting -------------------------------------------------------------
-// Quiet by default: frames go out on change, plus a slow, jittered heartbeat.
+// ---- reporting: NODES-2 quiet profile (nodes/QUIET.md) ----------------------
+// QUIET 1 (default): one frame per jittered slot, and every slot is used, so the send rate does
+// not change with what happens in the shelter. Each slot carries the most useful message.
+// QUIET 0: the NODES-1 behaviour (send on change, re-report an alarm every 5 s), for the stage
+// demo where the alarm must reach the console within seconds:  QUIET=0 ./build.sh /dev/ttyACM0
+#ifndef QUIET
+#define QUIET 1
+#endif
+// Mean gap. A 47 B frame at LoRa SF9/125 kHz is on air 308 ms, so the EU868 1 % duty cycle
+// needs a mean gap >= 30.8 s: 32 s is 0.96 %. (SF7: 92 ms, >= 9.2 s. SF10: 576 ms, >= 57.5 s.)
+#define SLOT_MS 32000
+#define SLOT_JITTER 0.3       // +/- 30 %: gaps of 22-42 s, no fixed beacon period
+// QUIET: the first frame of a local danger goes out at once (life safety first). It is one extra
+// frame and the slot schedule does not move. 0 = strict: the alarm waits for the next slot (<= 42 s);
+// the local LED and buzzer react at once either way.
+#define ALARM_IMMEDIATE 1
+// 1: NODES-2 frames (no node id or counter on air, always 47 B). 0: version 1, readable by
+// a gateway older than NODES-2.
+#ifndef FRAME_V2
+#define FRAME_V2 1
+#endif
+
+// QUIET 0 only:
 #define HEARTBEAT_MS 30000    // must match heartbeat_s in nodes/gateway/nodes.json
 #define HEARTBEAT_JITTER 0.2  // +/- 20%, so timing is not a fixed beacon
 #define ENV_EVERY_MS 60000    // periodic environment report even without change
@@ -61,6 +82,12 @@
 #define STATUS_EVERY_MS 300000
 #define SEQ_RESERVE 256       // counters reserved in NVS ahead of use
 #define DIAG_EVERY_MS 5000    // '# diag' bring-up line on USB serial (0 = off); ignored by the gateway
+
+// ---- radio -------------------------------------------------------------------
+// Lowest power that still reaches the gateway: a smaller area where the node can be heard.
+// Raise it (ESP_PWR_LVL_N0, _P3, ... _P9) if the gateway misses frames; lower (_N12) if it sits close.
+#define BLE_TX_POWER ESP_PWR_LVL_N6
+#define BLE_RANDOM_ADDR 1     // a new random static address at every boot: no fixed hardware address on air
 
 // ---- BLE (shared with nodes/gateway/gateway.py) ----------------------------
 #define BLE_SERVICE_UUID "6e0d0001-5a1b-4c3e-9f00-6361737331a1"

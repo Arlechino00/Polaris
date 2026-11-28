@@ -108,9 +108,18 @@ class ServerCb : public BLEServerCallbacks {
 };
 
 static void ble_init() {
-  char name[16];
-  snprintf(name, sizeof name, "N-%u", (unsigned)NODE_ID);  // neutral name: no role or site
-  BLEDevice::init(name);
+  BLEDevice::init("");  // no device name: nothing on air names the node (it was "N-<id>")
+#if BLE_RANDOM_ADDR
+  // Random static address, new at each boot (two top bits 11; NimBLE takes it little-endian).
+  // The gateway finds nodes by service UUID and tells them apart by their frames, not by address.
+  uint8_t addr[6];
+  esp_fill_random(addr, sizeof addr);
+  addr[5] |= 0xC0;
+  if (!(BLEDevice::setOwnAddr(addr) && BLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM)))
+    Serial.println("# BLE random address refused; using the public address");
+#endif
+  BLEDevice::setPower(BLE_TX_POWER, ESP_BLE_PWR_TYPE_DEFAULT);
+  BLEDevice::setPower(BLE_TX_POWER, ESP_BLE_PWR_TYPE_ADV);
   BLEDevice::setMTU(BLE_MTU);  // frames are up to 51 B; the default MTU would cut them to 20
   BLEServer *server = BLEDevice::createServer();
   server->setCallbacks(new ServerCb());
@@ -133,7 +142,11 @@ static void send(const payload_t &p) {
   uint32_t s;
   if (!seq_next(&s)) return;  // counter fault: never transmit with an unreserved seq
   uint8_t out[FRAME_MAX];
+#if FRAME_V2
+  size_t n = frame_seal_v2(out, NODE_KEY, NODE_ID, NODE_KEY_ID, s, &p);  // NODES-2: no id on air, always 47 B
+#else
   size_t n = frame_seal(out, NODE_KEY, NODE_ID, NODE_KEY_ID, s, &p);
+#endif
   if (n == 0) {
     Serial.println("# frame overflow, not sent");
     return;
@@ -389,6 +402,31 @@ static void send_heartbeat() {
   next_heartbeat_ms = millis() + (uint32_t)(HEARTBEAT_MS * jitter);
 }
 
+#if QUIET
+// ---------------------------------------------------------------- NODES-2 slots
+// One frame per slot at a jittered, steady rate. What it carries depends on the moment; how
+// often frames go out does not. An observer sees the same 47 B random-looking frames whether
+// the shelter is calm, filling up or in alarm.
+static uint32_t next_slot_ms;
+static uint8_t slot_turn;
+
+static void schedule_slot() {
+  float j = 1.0f + SLOT_JITTER * ((float)(esp_random() % 2001) / 1000.0f - 1.0f);
+  next_slot_ms = millis() + (uint32_t)(SLOT_MS * j);
+}
+
+static void send_slot(Local s, bool env_changed) {
+  if (s == LOCAL_DANGER || env_changed) send_env(s);
+  else if (status_dirty) send_status();
+  else switch (slot_turn++ % 3) {  // nothing new: rotate, so the gateway still sees each kind regularly
+      case 0: send_env(s); break;
+      case 1: send_status(); break;
+      default: send_heartbeat(); break;
+    }
+  schedule_slot();
+}
+#endif
+
 // ---------------------------------------------------------------- main
 void setup() {
   boot_ms = millis();
@@ -406,9 +444,13 @@ void setup() {
   ledcAttach(PIN_LED_B, LED_PWM_HZ, LED_PWM_BITS);
   seq_init();
   ble_init();
-  Serial.printf("# shelter node %u key %u seq %lu ready\n", (unsigned)NODE_ID, (unsigned)NODE_KEY_ID,
-                (unsigned long)ctr.seq);
+  Serial.printf("# shelter node %u key %u seq %lu ready, %s\n", (unsigned)NODE_ID, (unsigned)NODE_KEY_ID,
+                (unsigned long)ctr.seq, QUIET ? "quiet slots" : "send on change");
+#if QUIET
+  next_slot_ms = millis() + esp_random() % SLOT_MS;  // no frame at power-on: the first slot is random
+#else
   send_heartbeat();
+#endif
 }
 
 #if DIAG_EVERY_MS > 0
@@ -443,11 +485,17 @@ void loop() {
   bool changed = s != last_sent_local || r.gas != last_sent_gas || r.gas_alarm != last_sent_alarm ||
                  r.presence != last_sent_presence ||
                  abs((int)r.co_ppm - (int)last_sent_co) >= CO_REPORT_DELTA;
+#if QUIET
+  // A new local danger goes out at once (once per episode: send_env records it as sent).
+  if (ALARM_IMMEDIATE && s == LOCAL_DANGER && last_sent_local != LOCAL_DANGER) send_env(s);
+  if ((int32_t)(now - next_slot_ms) >= 0) send_slot(s, changed);
+#else
   // In danger, report every ENV_ALARM_EVERY_MS so the alarm is confirmed (or cleared) within seconds.
   uint32_t env_every = s == LOCAL_DANGER ? ENV_ALARM_EVERY_MS : ENV_EVERY_MS;
   if ((changed && now - last_env_ms >= ENV_MIN_GAP_MS) || now - last_env_ms >= env_every) send_env(s);
   if ((status_dirty && now - status_changed_ms >= STATUS_COALESCE_MS) || now - last_status_ms >= STATUS_EVERY_MS)
     send_status();
   if ((int32_t)(now - next_heartbeat_ms) >= 0) send_heartbeat();
+#endif
   delay(5);
 }

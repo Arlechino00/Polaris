@@ -1,7 +1,8 @@
 """NODES-1 gateway: receive frames, verify them, write IFACE-2 events.
 
     frames (BLE | USB serial | UDP sim)
-        -> header + key lookup -> ChaCha20-Poly1305 open -> replay check
+        -> v2: pseudonym lookup (pseudonyms.py) | v1 (legacy): clear header
+        -> key -> ChaCha20-Poly1305 open -> replay check
         -> verified event -> data/build/node_events.jsonl (append-only)
         -> any failure    -> data/build/node_rejects.log (never the event file)
     liveness: a node quiet for 3 heartbeat intervals -> node_silent; next frame -> node_back
@@ -22,7 +23,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from frame import FrameError, open_frame, parse_header
+from frame import VERSION2, FrameError, open_frame, open_v2, parse_header
+from pseudonyms import Pseudonyms
 from replay import ReplayGuard
 
 HERE = Path(__file__).resolve().parent
@@ -70,6 +72,19 @@ class Registry:
         key = bytes.fromhex(p.read_text().strip())
         return key if len(key) == 32 else None
 
+    def all_keys(self) -> dict[tuple[int, int], bytes]:
+        """Every key on disk for a registered node: what version-2 pseudonyms are matched against."""
+        out = {}
+        for p in sorted(self.keys_dir.glob("node*_k*.key")) if self.keys_dir.exists() else []:
+            try:
+                node_id, key_id = (int(x) for x in p.stem[4:].split("_k"))
+            except ValueError:
+                continue
+            key = self.key(node_id, key_id) if node_id in self.nodes else None
+            if key:
+                out[(node_id, key_id)] = key
+        return out
+
 
 class Gateway:
     def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now,
@@ -89,6 +104,8 @@ class Gateway:
         start = self.clock()
         self.last_rx: dict[int, tuple[float, str | None]] = {n: (start, None) for n in registry.nodes}
         self.silent: set[int] = set()
+        self.pseudonyms = Pseudonyms(registry.all_keys(), self.replay, clock)
+        self.legacy_warned: set[int] = set()
 
     def reject(self, reason: str, link: str, frame: bytes, node_id: int | None = None) -> None:
         append_line(
@@ -96,15 +113,30 @@ class Gateway:
             {"rx_ts": self.wallclock(), "reason": reason, "link": link, "node_id": node_id, "frame": frame.hex()},
         )
 
-    def handle(self, frame: bytes, link: str) -> dict | None:
-        """Process one frame. Returns the event written, or None if rejected."""
+    def _open_v2(self, frame: bytes, link: str):
+        cands = self.pseudonyms.lookup(frame[1:7])
+        if not cands and self.reg.all_keys().keys() != self.pseudonyms.pkeys.keys():
+            self.pseudonyms = Pseudonyms(self.reg.all_keys(), self.replay, self.clock)  # a key was added
+            cands = self.pseudonyms.lookup(frame[1:7])
+        if not cands:
+            self.reject("unknown_pseudonym", link, frame)
+            return None
+        last = None
+        for node_id, key_id, seq in cands:
+            try:
+                return open_v2(self.reg.key(node_id, key_id), node_id, key_id, seq, frame)
+            except FrameError as e:
+                last = (e.reason, node_id)
+        self.reject(last[0], link, frame, last[1])
+        return None
+
+    def _open_v1(self, frame: bytes, link: str):
         try:
             h = parse_header(frame)
         except FrameError as e:
             self.reject(e.reason, link, frame)
             return None
-        node = self.reg.nodes.get(h.node_id)
-        if node is None:
+        if h.node_id not in self.reg.nodes:
             self.reject("unknown_node", link, frame, h.node_id)
             return None
         key = self.reg.key(h.node_id, h.key_id)
@@ -112,16 +144,30 @@ class Gateway:
             self.reject("unknown_key", link, frame, h.node_id)
             return None
         try:
-            h, msg_type, fields = open_frame(key, frame)
+            opened = open_frame(key, frame)
         except FrameError as e:
             self.reject(e.reason, link, frame, h.node_id)
             return None
+        if h.node_id not in self.legacy_warned:
+            self.legacy_warned.add(h.node_id)
+            print(f"gateway: node {h.node_id} sends version-1 frames: its id and counter are readable on air. "
+                  "Reflash it for NODES-2 (nodes/QUIET.md).", file=sys.stderr)
+        return opened
+
+    def handle(self, frame: bytes, link: str) -> dict | None:
+        """Process one frame. Returns the event written, or None if rejected."""
+        opened = self._open_v2(frame, link) if frame[:1] == bytes([VERSION2]) else self._open_v1(frame, link)
+        if opened is None:
+            return None
+        h, msg_type, fields = opened
+        node = self.reg.nodes[h.node_id]
         # Replay is checked only after authentication, so forged frames can't poison the window.
         why = self.replay.check(h.node_id, h.key_id, h.seq)
         if why:
             self.reject(why, link, frame, h.node_id)
             return None
         self.replay.accept(h.node_id, h.key_id, h.seq)
+        self.pseudonyms.accepted(h.node_id, h.key_id, h.seq)
 
         rx_ts = self.wallclock()
         if h.node_id in self.silent:

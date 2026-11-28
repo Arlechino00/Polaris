@@ -7,7 +7,7 @@
 ## Before the pitch (once, about 10 min)
 - [ ] Presentation laptop: `nodes/gateway/.venv` installed (`uv pip install -r nodes/gateway/requirements.txt`, which includes the engine's `networkx`). Then `cd ui && npm install`.
 - [ ] Keys in `~/.config/cassini/keys`: `node1_k1` (the kit) and `node1_k9` (the replay; `demo.py` creates it if missing).
-- [ ] Kit firmware includes the 5 s alarm re-report (`ENV_ALARM_EVERY_MS`). Reflash with `ALLOW_SAME_KEY=1 nodes/firmware/build.sh /dev/ttyACM0` (same board, NVS intact).
+- [ ] Kit flashed with the **stage-demo profile**, so the alarm is re-reported every 5 s: `QUIET=0 ALLOW_SAME_KEY=1 nodes/firmware/build.sh /dev/ttyACM0` (same board, NVS intact). The default quiet profile ([../QUIET.md](../QUIET.md)) sends one frame every 22–42 s, too slow for the second reading on stage. Say so if asked: deployed nodes run quiet.
 - [ ] Kit powered, with **the sensor power supply fixed**. In the `# diag` line, `ok=` should show the bits for the sensors you expect.
 - [ ] Two rehearsals logged (below), at least one `replay` and one `live` if the kit works.
 - [ ] A browser tab open on http://127.0.0.1:5173, at full screen on the projector.
