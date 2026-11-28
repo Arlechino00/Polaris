@@ -48,6 +48,42 @@ const crosshair = {
 }
 
 let live = []
+
+// HTML tooltip above the point, so it can leave the 128px canvas instead of covering the plot.
+// Text goes in with textContent: values and reasons come from node data.
+function external(s) {
+  return ({ chart, tooltip }) => {
+    const fig = chart.canvas.closest('.ch')
+    let tip = fig.querySelector('.ctip')
+    if (!tip) {
+      tip = document.createElement('div')
+      tip.className = 'ctip'
+      tip.setAttribute('role', 'status')
+      fig.append(tip)
+    }
+    if (!tooltip.opacity || !tooltip.dataPoints?.length) {
+      tip.hidden = true
+      return
+    }
+    const dp = tooltip.dataPoints[0]
+    const ev = s.points[dp.dataIndex]?.ev
+    const a = ev?.assess
+    tip.replaceChildren()
+    const line = (cls, text) => Object.assign(document.createElement('p'), { className: cls, textContent: text })
+    tip.append(line('tt', hmz(new Date(dp.parsed.x).toISOString())), line('tv', `${s.title} ${dp.parsed.y}${s.unit ? ` ${s.unit}` : ''}`))
+    if (a && a.label !== 'normal') {
+      tip.append(line('tr', `Node reads ${a.label.replace('_', ' ')}${a.severity ? `, ${a.severity}/5` : ''}`))
+      if (a.reasons?.[0]) tip.append(line('tr', a.reasons[0]))
+    }
+    tip.hidden = false
+    const box = fig.getBoundingClientRect()
+    const cv = chart.canvas.getBoundingClientRect()
+    const x = cv.left - box.left + tooltip.caretX
+    const w = tip.offsetWidth
+    tip.style.left = `${Math.max(4, Math.min(box.width - w - 4, x - w / 2))}px`
+    tip.style.top = `${cv.top - box.top + tooltip.caretY - tip.offsetHeight - 12}px`
+  }
+}
 const hot = (p) => p.ev?.assess?.label === 'real_event' && p.ev.assess.severity >= 4
 
 export function destroyCharts() {
@@ -119,27 +155,9 @@ export function drawCharts(root, seriesList) {
           legend: { display: false },
           thresholdLabels: { lines: s.lines },
           tooltip: {
+            enabled: false,
+            external: external(s),
             filter: (item) => !item.dataset.isThreshold,
-            backgroundColor: '#fff',
-            borderColor: 'rgba(18,50,74,.2)',
-            borderWidth: 1,
-            titleColor: INK2,
-            bodyColor: INK,
-            titleFont: { ...FONT, size: 13 },
-            bodyFont: { family: 'Barlow, Arial, sans-serif', size: 14, weight: 600 },
-            footerColor: INK2,
-            footerFont: { family: 'Barlow, Arial, sans-serif', size: 13, weight: 500 },
-            padding: 10,
-            displayColors: false,
-            callbacks: {
-              title: (items) => hmz(new Date(items[0].parsed.x).toISOString()),
-              label: (item) => `${s.title} ${item.parsed.y} ${s.unit}`.trim(),
-              footer: (items) => {
-                const ev = s.points[items[0]?.dataIndex]?.ev
-                const a = ev?.assess
-                return a ? [`Node reads ${a.label.replace('_', ' ')}${a.severity ? `, severity ${a.severity}/5` : ''}`, ...(a.reasons || []).slice(0, 2)] : []
-              },
-            },
           },
         },
       },

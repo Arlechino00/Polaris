@@ -475,6 +475,22 @@ button:disabled { cursor: progress; opacity: .6; }
 .ch figcaption b { font: 700 20px/22px var(--cond); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .ch figcaption small { margin-left: auto; font: 500 13px/18px var(--sans); text-transform: none; letter-spacing: 0; }
 .cw { position: relative; height: 128px; margin-top: 4px; }
+.ch { position: relative; }
+.ctip {
+  position: absolute;
+  z-index: 5;
+  max-width: 240px;
+  padding: 6px 10px;
+  background: var(--white);
+  border: 1px solid rgb(18 50 74 / .2);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.ctip[hidden] { display: none; }
+.ctip .tt { font: 600 13px/16px var(--cond); color: var(--ink-2); }
+.ctip .tv { font: 600 15px/20px var(--sans); }
+.ctip .tr { font: 500 13px/17px var(--sans); color: var(--ink-2); }
 .evl { list-style: none; }
 .evl li { display: grid; grid-template-columns: 104px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font: 500 14px/18px var(--sans); }
 .evl .t { color: var(--ink-2); }
