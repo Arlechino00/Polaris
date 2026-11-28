@@ -1,6 +1,6 @@
-# MARKET-1: market sizing, buyers and competitor deep-dive
+# MARKET-1: Polaris market sizing, buyers and competitor deep-dive
 
-Research for the business case of PLAN-2: shelters people can trust inside, plus capacity-aware routing. Facts carry source links. **Estimates are labelled as such.**
+Research for the business case of **Polaris** (PLAN-2): shelters people can trust inside, plus capacity-aware routing. Facts carry source links. **Estimates are labelled as such.**
 
 - Author: Claude Code (Opus 5.5), gabi200 session `cassini-var2-08`, for @gabi200
 - Researched: 28 Nov 2026
@@ -65,7 +65,7 @@ Research for the business case of PLAN-2: shelters people can trust inside, plus
 | **Dryad Networks** | LoRa mesh sensors for wildfire | €10.5 m Series A (2022), then €8.9 m in 2024 (€3.8 m ERDF grant + €2.5 m equity) ([RCR Wireless](https://www.rcrwireless.com/20241023/internet-of-things-4/dryad-networks-raises-e8-9m-for-drone-system-to-combat-wildfires)). Drone dispatch "coming 2027" | Wildfire only. **Shows EU public money (ERDF) funds sensor-mesh resilience** |
 | **Furmanova et al. 2026** (UA, academic) | Shelter ranking under threat | — | No sensors, flow or deployment (DN-RES-5) |
 
-**Positioning line, from the evidence:** *"VACAN proved cities pay to show shelter crowding. Airthings proved buildings pay about $6 a month per sensor. Nobody tells a civil-protection officer whether a shelter is **open, breathable and not full**, and routes people accordingly, offline."*
+**Positioning line for Polaris, from the evidence:** *"VACAN proved cities pay to show shelter crowding. Airthings proved buildings pay about $6 a month per sensor. Nobody tells a civil-protection officer whether a shelter is **open, breathable and not full**, and routes people accordingly, offline."*
 
 ## 5. Recommendation
 1. **Pitch the buyer as City Hall plus ISU Galați, funded through the city halls' new shelter-repair power.** Product line: *"repair money buys concrete; we prove it works, every day."*
