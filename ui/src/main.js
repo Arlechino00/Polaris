@@ -160,7 +160,7 @@ function render() {
   const hz = state.files.hazard.features?.[0]?.properties
   const what = hz?.source ? hz.source[0].toUpperCase() + hz.source.slice(1) : 'No active cordon'
   $('title').textContent = `Galați · ${what}`
-  $('incident').textContent = hz ? `Officer console · issued ${dtg(hz.issued_at)} (${hm(hz.issued_at)} local)` : 'Officer console'
+  $('incident').textContent = hz ? `issued ${dtg(hz.issued_at)} (${hm(hz.issued_at)} local)` : '' // the Polaris lockup already names the console
   const truths = truthLabels()
   const scn = $('scn')
   scn.hidden = !truths.includes('SCENARIO')
