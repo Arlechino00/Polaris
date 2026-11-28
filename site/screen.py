@@ -21,6 +21,8 @@ CO_WARN = 30  # SITE-1 threshold, also used by the IFACE-2 gateway
 MAX_SLOPE = 0.15
 MAX_WALK_MIN = 20  # SCENARIO, the engine's sample walking limit
 UNKNOWN_SENSOR_COST = 0.5
+STABILITY_DRAWS = 1000
+STABILITY_SEED = 42
 
 
 def vikor(costs):
@@ -30,6 +32,31 @@ def vikor(costs):
     regret = weighted.max(axis=1)
     # The worst possible utility and regret are 1 and 0.25 for every candidate set.
     return 0.5 * utility + 0.5 * regret / 0.25
+
+
+def vikor_stability(costs, warning_penalties=None, draws=STABILITY_DRAWS, seed=STABILITY_SEED):
+    """Return (rank_first_pct, top2_pct) arrays over Dirichlet(1,1,1,1) weight draws (DN-RES-4)."""
+    cost_arr = np.asarray(costs, dtype=float)
+    n_sites = cost_arr.shape[0]
+    if n_sites == 0:
+        return [], []
+    if n_sites == 1:
+        return [100], [100]
+    penalties = np.zeros(n_sites, dtype=float) if warning_penalties is None else np.asarray(warning_penalties, dtype=float)
+    rng = np.random.default_rng(seed)
+    weights = rng.dirichlet(np.ones(cost_arr.shape[1]), size=draws)  # (draws, 4)
+    # weighted shape: (draws, n_sites, 4)
+    weighted = weights[:, None, :] * cost_arr[None, :, :]
+    utility = weighted.sum(axis=2)
+    w_max = weights.max(axis=1)[:, None]
+    regret = weighted.max(axis=2) / np.where(w_max > 0, w_max, 1.0)
+    q = 0.5 * utility + 0.5 * regret + penalties[None, :]
+    order = np.argsort(q, axis=1, kind="stable")
+    first_counts = np.bincount(order[:, 0], minlength=n_sites)
+    top2_counts = np.bincount(order[:, :min(2, n_sites)].ravel(), minlength=n_sites)
+    first_pct = [int(round(100.0 * c / draws)) for c in first_counts]
+    top2_pct = [int(round(100.0 * c / draws)) for c in top2_counts]
+    return first_pct, top2_pct
 
 
 def exclusion(candidate, hazard, point):
@@ -145,14 +172,22 @@ def screen_sites(candidates, hazard, events, blocks, places=None):
         lon, lat = candidate["lon"], candidate["lat"]
         reasons, evidence = exclusion(candidate, hazard, (lon, lat))
         kind = candidate["kind"]
+        has_real_data = bool(
+            candidate.get("location_source") or candidate.get("dem_source") or candidate.get("s1_source")
+        )
         props = {
             "id": candidate["id"], "kind": kind,
             "suitability": "EXCLUDED" if reasons else "RANKED",
-            "rank": None, "vikor_q": None, "reasons": reasons, "evidence": evidence,
+            "rank": None, "vikor_q": None, "rank_first_pct": None, "top2_pct": None,
+            "reasons": reasons, "evidence": evidence,
             "nodes": [], "drone_rank": None, "capacity": candidate["capacity"],
-            "source": "SCENARIO", "label": "SCENARIO",
+            "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO" if has_real_data else "SCENARIO",
+            "label": "REAL DATA" if has_real_data else "SCENARIO",
             "visibility": {"shelter": "public", "medpoint": "officer"}[kind],
         }
+        for meta_key in ("name", "osm_id", "osm_type", "location_source", "dem_source", "s1_source", "ems_source"):
+            if candidate.get(meta_key) is not None:
+                props[meta_key] = candidate[meta_key]
         features.append({
             "type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
             "properties": props,
@@ -178,6 +213,10 @@ def screen_sites(candidates, hazard, events, blocks, places=None):
 
     if remaining:
         scores = vikor(costs) + warning_penalties
+        first_pct, top2_pct = vikor_stability(costs, warning_penalties)
+        for (props, _), f_pct, t2_pct in zip(remaining, first_pct, top2_pct, strict=True):
+            props["rank_first_pct"] = f_pct
+            props["top2_pct"] = t2_pct
         ranked = sorted(zip(scores, remaining, strict=True), key=lambda item: (item[0], item[1][0]["id"]))
         for rank, (score, (props, drone)) in enumerate(ranked, start=1):
             props.update(rank=rank, vikor_q=round(float(score), 6))

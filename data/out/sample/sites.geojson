@@ -6,8 +6,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0415,
-          45.4348
+          28.04154,
+          45.43734
         ]
       },
       "properties": {
@@ -16,6 +16,8 @@
         "suitability": "REJECTED",
         "rank": null,
         "vikor_q": null,
+        "rank_first_pct": null,
+        "top2_pct": null,
         "reasons": [
           "gas alarm at S1",
           "CO 61 ppm at S1",
@@ -32,9 +34,16 @@
         ],
         "drone_rank": null,
         "capacity": 100,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "public"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "public",
+        "name": "Școala Generală nr. 15 \"Elena Cuza\"",
+        "osm_id": "way/102603151",
+        "osm_type": "school",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -42,8 +51,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.032,
-          45.4424
+          28.03274,
+          45.43953
         ]
       },
       "properties": {
@@ -52,19 +61,29 @@
         "suitability": "EXCLUDED",
         "rank": null,
         "vikor_q": null,
+        "rank_first_pct": null,
+        "top2_pct": null,
         "reasons": [
           "inside hazard polygon"
         ],
         "evidence": [
           "EMS",
+          "S1",
           "DEM"
         ],
         "nodes": [],
         "drone_rank": null,
         "capacity": 70,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "public"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "public",
+        "name": "Parcul \"Unicom\"",
+        "osm_id": "way/16075449",
+        "osm_type": "park",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -72,8 +91,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0378,
-          45.4388
+          28.0385,
+          45.4413
         ]
       },
       "properties": {
@@ -82,11 +101,10 @@
         "suitability": "EXCLUDED",
         "rank": null,
         "vikor_q": null,
+        "rank_first_pct": null,
+        "top2_pct": null,
         "reasons": [
-          "inside hazard polygon",
-          "inside EMS footprint",
-          "S1 water 0.8",
-          "low DEM terrain"
+          "inside hazard polygon"
         ],
         "evidence": [
           "EMS",
@@ -96,9 +114,16 @@
         "nodes": [],
         "drone_rank": null,
         "capacity": 15,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "officer"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "officer",
+        "name": "Parcul Libertății",
+        "osm_id": "way/16075450",
+        "osm_type": "park",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -106,16 +131,18 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0532,
-          45.4285
+          28.05191,
+          45.44487
         ]
       },
       "properties": {
         "id": "C-004",
         "kind": "shelter",
         "suitability": "RANKED",
-        "rank": 1,
-        "vikor_q": 0.760658,
+        "rank": 3,
+        "vikor_q": 0.824167,
+        "rank_first_pct": 0,
+        "top2_pct": 30,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened",
@@ -123,15 +150,23 @@
         ],
         "evidence": [
           "EMS",
+          "S1",
           "DEM",
           "DRONE"
         ],
         "nodes": [],
-        "drone_rank": 1,
+        "drone_rank": 2,
         "capacity": 85,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "public"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "public",
+        "name": "Școala Generală nr. 25 \"Petru Rareș\"",
+        "osm_id": "way/104976128",
+        "osm_type": "school",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -139,16 +174,18 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0465,
-          45.4455
+          28.05276,
+          45.44038
         ]
       },
       "properties": {
         "id": "C-005",
         "kind": "medpoint",
         "suitability": "RANKED",
-        "rank": 3,
-        "vikor_q": 0.829167,
+        "rank": 2,
+        "vikor_q": 0.801556,
+        "rank_first_pct": 38,
+        "top2_pct": 74,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened",
@@ -161,11 +198,18 @@
           "DRONE"
         ],
         "nodes": [],
-        "drone_rank": 3,
+        "drone_rank": 1,
         "capacity": 20,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "officer"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "officer",
+        "name": "Corp MG - Facultatea de Medicină și Farmacie",
+        "osm_id": "way/1524725182",
+        "osm_type": "university",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -173,16 +217,18 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0597,
-          45.4398
+          28.05852,
+          45.43353
         ]
       },
       "properties": {
         "id": "C-006",
         "kind": "shelter",
         "suitability": "REJECTED",
-        "rank": 4,
-        "vikor_q": 0.844372,
+        "rank": 1,
+        "vikor_q": 0.772286,
+        "rank_first_pct": 62,
+        "top2_pct": 70,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened",
@@ -190,15 +236,23 @@
         ],
         "evidence": [
           "EMS",
+          "S1",
           "DEM",
           "DRONE"
         ],
         "nodes": [],
         "drone_rank": null,
         "capacity": 55,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "public"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "public",
+        "name": "Școala Generală nr. 24",
+        "osm_id": "node/298843856",
+        "osm_type": "school",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -206,8 +260,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0498,
-          45.4305
+          28.04031,
+          45.42182
         ]
       },
       "properties": {
@@ -216,8 +270,10 @@
         "suitability": "EXCLUDED",
         "rank": null,
         "vikor_q": null,
+        "rank_first_pct": null,
+        "top2_pct": null,
         "reasons": [
-          "slope 0.18 exceeds 0.15"
+          "slope 0.204 exceeds 0.15"
         ],
         "evidence": [
           "EMS",
@@ -227,9 +283,16 @@
         "nodes": [],
         "drone_rank": null,
         "capacity": 12,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "officer"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "officer",
+        "name": "Faleza Dunării",
+        "osm_id": "way/20482032",
+        "osm_type": "park",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     },
     {
@@ -237,16 +300,18 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          28.0581,
-          45.4368
+          28.05094,
+          45.43882
         ]
       },
       "properties": {
         "id": "C-008",
         "kind": "shelter",
         "suitability": "RANKED",
-        "rank": 2,
-        "vikor_q": 0.79768,
+        "rank": 4,
+        "vikor_q": 0.854735,
+        "rank_first_pct": 0,
+        "top2_pct": 26,
         "reasons": [
           "not sensed",
           "hazard-excluded / terrain-screened"
@@ -257,11 +322,18 @@
           "DEM"
         ],
         "nodes": [],
-        "drone_rank": 2,
+        "drone_rank": 3,
         "capacity": 65,
-        "source": "SCENARIO",
-        "label": "SCENARIO",
-        "visibility": "public"
+        "source": "OSM + Copernicus (REAL DATA); capacity SCENARIO",
+        "label": "REAL DATA",
+        "visibility": "public",
+        "name": "Școala Generală nr. 16 \"Nicolae Bălcescu\"",
+        "osm_id": "way/102608025",
+        "osm_type": "school",
+        "location_source": "OpenStreetMap (REAL DATA)",
+        "dem_source": "GLO-30 (REAL DATA)",
+        "s1_source": "Copernicus Sentinel-1A IW GRD VV 2024-09-21 (REAL DATA)",
+        "ems_source": "Copernicus EMS EMSR758 AOI03 2024-09-15 (REPLAY) (outside AOI)"
       }
     }
   ]
