@@ -1,0 +1,60 @@
+{
+  "label": "SCENARIO",
+  "segments": [
+    {
+      "id": "R1",
+      "edge": [115031294, 115031745],
+      "frame_id": "16231",
+      "galileo_fix": {"lon": 28.04050805, "lat": 45.4348028, "time": "2026-11-28T15:00:00Z", "osnma": true},
+      "s1_change": 0.12
+    },
+    {
+      "id": "R2",
+      "edge": [302216283, 302216285],
+      "frame_id": "15118",
+      "galileo_fix": {"lon": 28.05147805, "lat": 45.42822645, "time": "2026-11-28T15:00:05Z", "osnma": true},
+      "s1_change": 0.78
+    },
+    {
+      "id": "R3",
+      "edge": [415419951, 415419962],
+      "frame_id": "15386",
+      "galileo_fix": {"lon": 28.03154735, "lat": 45.4420264, "time": "2026-11-28T15:00:10Z", "osnma": true},
+      "ems": {"verdict": "BLOCKED", "conf": 0.95, "label": "SCENARIO"}
+    },
+    {
+      "id": "R4",
+      "edge": [298831161, 298831163],
+      "frame_id": null,
+      "galileo_fix": {"lon": 28.0603736, "lat": 45.4399405, "time": "2026-11-28T15:00:15Z", "osnma": null},
+      "s1_change": 0.91
+    },
+    {
+      "id": "R5",
+      "edge": [109946224, 109947484],
+      "frame_id": "11553",
+      "galileo_fix": {"lon": 28.0457975, "lat": 45.4456863, "time": "2026-11-28T15:00:20Z", "osnma": false},
+      "s1_change": 0.31
+    },
+    {
+      "id": "R6",
+      "edge": [113833745, 444722067],
+      "frame_id": "12327",
+      "galileo_fix": {"lon": 28.03645825, "lat": 45.4364593, "time": "2026-11-28T15:00:25Z", "osnma": false},
+      "s1_change": 0.64
+    },
+    {
+      "id": "R7",
+      "edge": [576406031, 576406032],
+      "frame_id": "11392",
+      "galileo_fix": {"lon": 28.055618, "lat": 45.44068355, "time": "2026-11-28T15:00:30Z", "osnma": true},
+      "s1_change": 0.52
+    },
+    {
+      "id": "R8",
+      "edge": [13886021630, 13886021632],
+      "frame_id": "13048",
+      "galileo_fix": {"lon": 28.0672221, "lat": 45.4348734, "time": "2026-11-28T15:00:35Z", "osnma": true}
+    }
+  ]
+}
