@@ -113,6 +113,18 @@ gateway ──escalate──▶ data/build/escalations.jsonl ──▶ officer (
 - **Safety note:** what the model learns only shifts the label. The guard rules (certified detector, trusted CO, lone MQ-5) still apply, and anything severe still escalates.
 - Samples: `data/escalations.sample.jsonl` and `data/officer_decisions.sample.jsonl` (one SCENARIO decision).
 
+## Second opinion (#14)
+
+For each **escalated** event, a second opinion goes to `data/build/second_opinions.jsonl`, next to the local one (`local`, `second`, `agree`, `sent_state`).
+- **Source:** VAKYN (`POST /v1/systemone`, the same typed questions) when `VAKYN_API_KEY` is set. Otherwise, or when VAKYN is unreachable or refuses, an **SVM stand-in**: RBF kernel with Platt-calibrated probabilities, under 1 ms. `fallback_reason` says which applied.
+- **Data boundary:** only allow-listed fields are sent (type, node, readings, data age). Capacity and medical-point events are **never** sent. VAKYN retains data unless an owner opts out in its console, since there's no per-request flag. `sent_state` logs exactly what left the laptop.
+- **How independent the answers are:**
+  - The SVM learns from the same synthetic data, so its errors are partly correlated with the local model's.
+  - SVM severity is the shared rule.
+  - The non-sensor fallback is marked `independent: false`, with `agree: null`.
+  - VAKYN is the genuinely independent opinion.
+- **Turn it off with `--no-second-opinion`.** Sample: `data/second_opinions.sample.jsonl`.
+
 ## Files
 
 | File | Purpose |
@@ -126,6 +138,7 @@ gateway ──escalate──▶ data/build/escalations.jsonl ──▶ officer (
 | `assess.py` | Local event assessment: model + guard rules (#13) |
 | `escalation.py` | Escalation queue and officer decisions (#15) |
 | `officer.py` | Officer CLI: pending, decide, learn (#15) |
+| `second_opinion.py` | VAKYN / SVM second opinion with allow-listed data (#14) |
 | `learn.py` | Before/after accuracy of retraining on officer decisions (#15) |
 | `nodes.json` | Node registry (no secrets) |
 | `edge_map.json` | Route segment → OSM edge, filled once ROUTE-1's graph exists |

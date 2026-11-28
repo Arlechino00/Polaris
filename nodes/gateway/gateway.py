@@ -73,7 +73,7 @@ class Registry:
 
 class Gateway:
     def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now,
-                 assessor=None, escalations=None):
+                 assessor=None, escalations=None, second_opinion=None):
         self.reg = registry
         self.events = build_dir / "node_events.jsonl"
         self.rejects = build_dir / "node_rejects.log"
@@ -83,6 +83,7 @@ class Gateway:
         self.wallclock = wallclock
         self.assessor = assessor  # assess.Assessor: adds the IFACE-2 `assess` object (#13)
         self.escalations = escalations  # escalation.EscalationQueue: officer queue (#15)
+        self.second_opinion = second_opinion  # second_opinion.SecondOpinion: VAKYN or SVM (#14)
         # Seeded for every registered node, so one that never speaks after startup is still
         # flagged node_silent (last_rx_ts None = not heard since the gateway started).
         start = self.clock()
@@ -155,6 +156,8 @@ class Gateway:
         append_line(self.events, event)
         if queue:
             self.escalations.add(event, feats)
+            if self.second_opinion is not None:
+                self.second_opinion.submit(event, feats)
 
     def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
         return {
@@ -249,17 +252,25 @@ async def liveness_loop(gw: Gateway) -> None:
 
 async def main_async(args) -> None:
     reg = Registry(HERE / "nodes.json", Path(args.keys), HERE / "edge_map.json")
-    assessor = escalations = None
+    assessor = escalations = second = None
     if not args.no_assess:
         from assess import Assessor  # needs scikit-learn
         from escalation import EscalationQueue
 
         escalations = EscalationQueue(Path(args.build))
         # Retrain at start on every recorded officer decision (#15 learning loop).
-        assessor = Assessor.trained(extra=escalations.training_data())
+        officer = escalations.training_data()
+        assessor = Assessor.trained(extra=officer)
+        if not args.no_second_opinion:
+            from second_opinion import SecondOpinion, SvmStandIn, VakynClient
+
+            vakyn = VakynClient.from_env()
+            second = SecondOpinion(Path(args.build), vakyn=vakyn, standin=SvmStandIn.trained(extra=officer))
+            print("gateway: second opinion from " + ("VAKYN (data boundary: allow-listed fields only)"
+                  if vakyn else "local SVM stand-in (no VAKYN_API_KEY)"), file=sys.stderr)
         print(f"gateway: assessing events with {assessor.version} (synthetic SCENARIO data"
               " + officer decisions)", file=sys.stderr)
-    gw = Gateway(reg, Path(args.build), assessor=assessor, escalations=escalations)
+    gw = Gateway(reg, Path(args.build), assessor=assessor, escalations=escalations, second_opinion=second)
     tasks = [asyncio.create_task(liveness_loop(gw))]
     if args.link == "sim":
         tasks.append(asyncio.create_task(run_sim(gw, args.host, args.udp_port)))
@@ -280,6 +291,7 @@ def main() -> None:
     ap.add_argument("--port", default="/dev/ttyACM0", help="serial port")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--no-assess", action="store_true", help="write events without the #13 assess object")
+    ap.add_argument("--no-second-opinion", action="store_true", help="skip the #14 VAKYN / SVM second opinion")
     try:
         asyncio.run(main_async(ap.parse_args()))
     except KeyboardInterrupt:
