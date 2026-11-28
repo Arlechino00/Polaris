@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/700.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
+import { initSplit } from './split.js'
 import { decisionCards, escalationCards, minutesBetween, nodesTab, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
 import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
@@ -386,6 +387,9 @@ document.addEventListener('keydown', (e) => {
 if (matchMedia('(max-width: 900px)').matches) $('key').open = false // the key would cover the small map
 chart = createChart($('map'), { onSelect: select })
 if (import.meta.env.DEV) window.__map = chart.map // debugging hook for Playwright; absent from builds
+initSplit(document.querySelector('.console'), document.querySelector('.split'))
+// MapLibre only tracks window resizes; the divider resizes its container too.
+new ResizeObserver(() => chart.map.resize()).observe($('map'))
 
 // The location checks need the basemap (water, roads) and the terrain grid; loaded once, then every render reuses them.
 async function loadContext() {
