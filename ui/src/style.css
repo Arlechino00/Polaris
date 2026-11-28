@@ -672,3 +672,37 @@ dialog.users h3 { margin-top: 18px; }
 .uadd { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 12px; margin-top: 8px; }
 .uadd button { grid-column: 2; }
 @media (max-width: 600px) { .uadd { grid-template-columns: 1fr; } .uadd button { grid-column: 1; } .who-name { display: none; } }
+
+/* ---------------------------------------------------------------- candidate sites (SITE-1 screen, SITE-2 drone check)
+   Line form carries the state, as on the chart: dashed = ranked (unverified), solid = verified, struck = rejected,
+   faint = excluded. Every state is also written as a word. */
+.pm.site { width: 28px; height: 28px; border-radius: 4px; rotate: 45deg; border: 2.5px dashed var(--ink); font-size: 13px; }
+.pm.site span { rotate: -45deg; }
+.pm.site.s-verified { border: 3.5px solid var(--ink); }
+.pm.site.s-rejected { border: 2.5px solid var(--red); background: linear-gradient(to top right, var(--white) 44%, var(--red) 44% 56%, var(--white) 56%); }
+.pm.site.s-excluded { width: 22px; height: 22px; border: 1.5px solid var(--ink-3); opacity: .55; font-size: 11px; }
+.panel .lbl.sub { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
+.panel .lbl.sub ~ .lbl.sub { margin-top: 16px; }
+.ic { flex: none; }
+button.link { min-height: 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; }
+button.link:hover { background: none; }
+button.link:hover b, button.link:focus-visible b { text-decoration: underline; text-underline-offset: 3px; }
+.card.site .dt b { font-size: 18px; line-height: 24px; }
+.stag { font: 700 13px/20px var(--cond); letter-spacing: .06em; color: var(--ink); border: 1.5px dashed var(--ink); border-radius: 4px; padding: 0 6px; }
+.card.site.s-verified .stag { border-style: solid; background: var(--ink); color: var(--white); }
+.card.site.s-rejected .stag { border: 1.5px solid var(--red); color: var(--red); text-decoration: line-through; }
+.card.site.s-excluded { opacity: .7; }
+.card.site.s-excluded .stag { border-style: dotted; color: var(--ink-2); }
+.drone { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; font: 600 15px/20px var(--sans); }
+.drone .ic { margin-top: 2px; }
+.why { margin-top: 4px; font: 500 14px/20px var(--sans); }
+.card.site .fine { margin-top: 6px; }
+.card.site button:disabled { cursor: not-allowed; }
+.dq { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; counter-reset: dq; }
+.dq li { display: grid; grid-template-columns: 20px 1fr; column-gap: 6px; font: 500 14px/20px var(--sans); }
+.dq li::before { counter-increment: dq; content: counter(dq); grid-row: span 2; font: 700 16px/20px var(--cond); }
+.dq li span { grid-column: 2; color: var(--ink-2); }
+.corr { margin-top: 6px; font: 500 15px/20px var(--sans); }
+.corr span { display: block; font-size: 14px; color: var(--ink-2); }
+/* labels inside a small meta line: same height as its text, not a full chip */
+.card.site .fine .tg { padding: 0 5px; border-width: 1px; font-size: 12px; line-height: 16px; vertical-align: 1px; margin-left: 2px; }

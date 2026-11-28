@@ -60,11 +60,21 @@ function nextId(prefix) {
   const n = [...readLines(REGISTRY), ...readLines(RESTRICTED)].filter((r) => r.op === 'create' && r.id.startsWith(prefix)).length + 1
   return `${prefix}${String(n).padStart(4, '0')}`
 }
+const SITE_OVERRIDES = new Set(['no_drone_available', 'checked_on_site', 'other'])
 const clean = (v, n = 80) => String(v ?? '').trim().slice(0, n)
 // Medical-tent locations stay out of a public view (PRODUCT.md). The officer console is the coordinator build.
 const PUBLIC_VIEW = process.env.CASSINI_VIEW === 'public'
 
-const IFACE3 = new Set(['manifest.json', 'places.geojson', 'assignment.json', 'routes.geojson', 'blocks.geojson', 'hazard.geojson'])
+const IFACE3 = new Set(['manifest.json', 'places.geojson', 'assignment.json', 'routes.geojson', 'blocks.geojson', 'hazard.geojson', 'sites.geojson', 'corridors.geojson'])
+// SITE-1 candidates and CORRIDOR-1 lines are optional: a missing file is an empty layer, not an error.
+const OPTIONAL = new Set(['sites.geojson', 'corridors.geojson'])
+// A medical-post candidate is as sensitive as a medical post: dropped when visibility is officer OR kind is medpoint.
+function stripSites(text) {
+  const fc = JSON.parse(text)
+  fc.features = (fc.features || []).filter((f) => f.properties?.visibility !== 'officer' && f.properties?.kind !== 'medpoint')
+  return JSON.stringify(fc)
+}
+const NO_FEATURES = JSON.stringify({ type: 'FeatureCollection', features: [] })
 
 function send(res, code, body, type = 'application/json') {
   res.statusCode = code
@@ -226,6 +236,11 @@ function appendRegistry(req, res) {
             last_inspection: clean(d.last_inspection, 10) || null, step_free: d.step_free === true || d.step_free === 'yes' ? true : d.step_free === 'no' ? false : null, power: clean(d.power, 20) || null }
         : { function: d.function === 'ccp' ? 'ccp' : 'post', ambulance_access: clean(d.ambulance_access, 60) || null }
       const rec = { ts: now, op: 'create', id, kind: d.kind, by, label: 'OFFICER ENTRY', verified: false, data: { name, lon, lat, capacity: cap, ...extra }, findings: findings.map((x) => x.rule) }
+      // approved from a SITE-1 candidate: keep the link, and the reason when it was approved before the drone check (SITE-2)
+      if (typeof d.site === 'string' && /^C-[0-9]{3}$/.test(d.site)) {
+        rec.site = d.site
+        if (SITE_OVERRIDES.has(d.site_override)) rec.site_override = d.site_override
+      }
       const contact = { ts: now, op: 'contact', id, by, phone: clean(d.phone, 20), keyholder: clean(d.keyholder, 60) || null, phone2: PHONE.test(clean(d.phone2, 20)) ? clean(d.phone2, 20) : null }
       if (d.kind === 'medical_tent') write(RESTRICTED, rec)
       else write(REGISTRY, rec)
@@ -298,7 +313,11 @@ function dataApi(server) {
     if (p.startsWith('/iface3/')) {
       const name = p.slice('/iface3/'.length)
       if (!IFACE3.has(name)) return send(res, 404, JSON.stringify({ error: 'unknown file' }))
-      return readOr404(res, path.join(iface3Dir(), name), (PUBLIC_VIEW || req.hideTents) && name === 'places.geojson' ? stripTents : null)
+      const hide = PUBLIC_VIEW || req.hideTents
+      const file = path.join(iface3Dir(), name)
+      if (OPTIONAL.has(name) && !fs.existsSync(file)) return send(res, 200, NO_FEATURES)
+      if (hide && name === 'corridors.geojson') return send(res, 200, NO_FEATURES) // corridors lead to medical points: officers and couriers only
+      return readOr404(res, file, hide ? { 'places.geojson': stripTents, 'sites.geojson': stripSites }[name] : null)
     }
     if (p === '/iface2/events.jsonl') return readOr404(res, eventsFile())
     if (p === '/ui/alert_ellipse.json') {

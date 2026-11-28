@@ -11,7 +11,7 @@ import './style.css'
 import { createChart } from './map.js'
 import { initSplit } from './split.js'
 import { can, role, session } from './auth.js'
-import { addButton, addForm, bindForm, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
+import { addButton, addForm, bindForm, sitesTab, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
 import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
@@ -21,7 +21,7 @@ const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
 const TRUTH_ORDER = ['LIVE HW', 'REAL DATA', 'REPLAY', 'SCENARIO', 'SIMULATED', 'STUB']
 const $ = (id) => document.getElementById(id)
 
-const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null, overrides: [], ctx: null, ovrOpen: null, layerTick: 0, regRows: [], adding: null, addError: null, reveal: null }
+const state = { sites: null, corridors: null, siteOvr: null, files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null, overrides: [], ctx: null, ovrOpen: null, layerTick: 0, regRows: [], adding: null, addError: null, reveal: null }
 
 async function getJson(url) {
   const r = await fetch(url, { cache: 'no-store' })
@@ -56,6 +56,8 @@ async function poll() {
       Promise.all([getLines('/iface2/officer_decisions.jsonl'), getLines('/ui/escalation_decisions.jsonl')]).then(([a, b]) => [...a, ...b]),
     ])
     state.overrides = await getLines('/ui/overrides.jsonl')
+    // SITE-1 candidates (with SITE-2 drone status) and CORRIDOR-1 lines; an empty layer when not produced yet
+    ;[state.sites, state.corridors] = await Promise.all(['sites', 'corridors'].map((n) => getJson(`/iface3/${n}.geojson`).catch(() => null)))
     state.regRows = [...(await getLines('/ui/registry.jsonl')), ...(await getLines('/ui/registry_restricted.jsonl'))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
     const reg = foldRegistry(state.regRows) // a node bound in the register reports for its shelter
     // only onto a place that exists: a bind to an unknown or retired place must never hide a node's alarm
@@ -121,6 +123,7 @@ function viewModel() {
     findings, alarm, ovrOpen: state.ovrOpen, reg, adding: state.adding, addFindings, addError: state.addError, reveal: state.reveal,
     coordinator: state.source?.view !== 'public',
     write: can('write'), // false for viewers, technicians and administrators when sign-in is on
+    sites: state.sites?.features || [], corridors: state.corridors?.features || [], siteOvr: state.siteOvr,
     escalations,
     escDecided,
     escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
@@ -176,6 +179,8 @@ function keyHtml() {
   <div class="row"><svg width="34" height="12"><path d="M0 6H34" stroke="#12324A" stroke-width="3"/><path d="M13 0L21 12" stroke="#C8102E" stroke-width="4"/></svg>Unusable · blocked</div>
   <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#B0257D" stroke-width="3"/></svg>Cordon · alert</div>
   <div class="row"><svg width="34" height="10"><path d="M2 5H33" stroke="#12324A" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6"/></svg>Walking path${walk.includes('STUB') ? ' · straight line' : ''}</div>
+  ${state.corridors?.features?.length ? '<div class="row"><svg width="34" height="10"><path d="M2 5H33" stroke="#12324A" stroke-width="7"/><path d="M2 5H33" stroke="#fff" stroke-width="3"/></svg>Supply corridor · couriers</div>' : ''}
+  ${state.sites?.features?.length ? '<div class="row"><svg width="34" height="18" viewBox="0 0 34 18"><rect x="11" y="3" width="12" height="12" rx="2" transform="rotate(45 17 9)" fill="#fff" stroke="#12324A" stroke-width="2" stroke-dasharray="3 2"/></svg>Candidate site · dashed until verified</div>' : ''}
   <div class="layers">
     <div class="row">Shelters ${layerLabel(f.places)}</div>
     <div class="row">Routes ${layerLabel(f.routes, ['source', 'label'])}</div>
@@ -202,11 +207,12 @@ function auditHtml() {
 
 let chart
 let lastKey = ''
+const TABS = ['decide', 'shelters', 'sites', 'nodes']
 
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.regRows.length, state.adding, state.addError, state.reveal, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.regRows.length, state.adding, state.addError, state.reveal, state.ellipse?.generated_at, JSON.stringify(state.sites)?.length, JSON.stringify(state.corridors)?.length, state.siteOvr, state.sel, state.tab, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -234,7 +240,9 @@ function render() {
   setBadge('n-decide', waiting, waiting > 0)
   setBadge('n-shelters', troubled ? `${troubled}/${shelters.length}` : shelters.length, troubled > 0)
   setBadge('n-nodes', nodes.count, nodes.count > 0)
-  for (const t of ['decide', 'shelters', 'nodes']) {
+  const open = v.sites.filter((x) => ['RANKED', 'VERIFIED'].includes(x.properties.suitability))
+  setBadge('n-sites', v.sites.length ? open.length : '', open.some((x) => x.properties.suitability === 'VERIFIED'))
+  for (const t of TABS) {
     const on = state.tab === t
     $(`tab-${t}`).setAttribute('aria-selected', on)
     $(`tab-${t}`).tabIndex = on ? 0 : -1
@@ -243,6 +251,7 @@ function render() {
   destroyCharts()
   if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html
   if (state.tab === 'nodes') $('p-nodes').innerHTML = nodes.html + bindForm(v)
+  if (state.tab === 'sites') $('p-sites').innerHTML = sitesTab(v)
   if (state.tab === 'shelters') {
     const regDet = state.sel && !v.byId[state.sel] ? registryDetail(v, state.sel) : null
     if (state.adding) $('p-shelters').innerHTML = addForm(v)
@@ -256,7 +265,7 @@ function render() {
 
   const assigned = new Set(state.files.assignment.flows.filter((x) => x.place).map((x) => x.block))
   const related = new Set((v.flowsTo[state.sel] || []).map((x) => x.block))
-  chart.update({ ...state.files, ellipse: state.ellipse, assigned, related, sel: state.sel, registry: v.reg.places, addingPin: state.adding?.lon != null ? state.adding : null }).then(() => {
+  chart.update({ ...state.files, sites: state.sites, corridors: state.corridors, ellipse: state.ellipse, assigned, related, sel: state.sel, registry: v.reg.places, addingPin: state.adding?.lon != null ? state.adding : null }).then(() => {
     if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus()
   })
 }
@@ -376,6 +385,20 @@ async function registryPost(body, key) {
     render()
   }
 }
+// Approve a SITE-1 candidate: the officer finishes it as a normal register entry (name, phone, location checks),
+// linked to the site. A RANKED site needs a reason code (approved before the SITE-2 drone check).
+function approveSite(id, override) {
+  const f = (state.sites?.features || []).find((x) => x.properties.id === id)
+  if (!f) return
+  const p = f.properties
+  const [lon, lat] = f.geometry.coordinates
+  state.adding = { kind: p.kind === 'medpoint' ? 'medical_tent' : 'shelter', lon, lat, site: id, override: p.suitability === 'VERIFIED' ? null : override, capacity: p.capacity, suitability: p.suitability }
+  state.siteOvr = null
+  state.sel = null
+  state.tab = 'shelters'
+  render()
+}
+
 function stopAdding() {
   state.adding = null
   state.addError = null
@@ -392,7 +415,8 @@ document.addEventListener('submit', async (e) => {
   if (ovr) return saveOverride(ovr)
   const data = Object.fromEntries(new FormData(e.target))
   if (add) {
-    const rec = await registryPost({ op: 'create', kind: state.adding.kind, lon: state.adding.lon, lat: state.adding.lat, ...data, capacity: Number(data.capacity) }, 'add')
+    const a = state.adding
+    const rec = await registryPost({ op: 'create', kind: a.kind, lon: a.lon, lat: a.lat, ...data, capacity: Number(data.capacity), site: a.site, site_override: a.override }, 'add')
     if (rec) {
       state.adding = null
       state.sel = rec.id
@@ -429,6 +453,19 @@ document.addEventListener('click', (e) => {
     return render()
   }
   if (e.target.closest('[data-add-cancel]')) return stopAdding()
+  const so = e.target.closest('[data-site-ovr]')
+  if (so) {
+    state.siteOvr = state.siteOvr === so.dataset.siteOvr ? null : so.dataset.siteOvr
+    return render()
+  }
+  const sa = e.target.closest('[data-site-approve]')
+  if (sa) return approveSite(sa.dataset.siteApprove, sa.closest('.site')?.querySelector('[name=site_reason]')?.value || null)
+  const sf = e.target.closest('[data-site-focus]')
+  if (sf) {
+    const f = (state.sites?.features || []).find((x) => x.properties.id === sf.dataset.siteFocus)
+    if (f) chart.map.flyTo({ center: f.geometry.coordinates, zoom: Math.max(chart.map.getZoom(), 15) })
+    return
+  }
   const rv = e.target.closest('[data-reveal]')
   if (rv) {
     state.reveal = state.reveal === rv.dataset.reveal ? null : rv.dataset.reveal
@@ -472,7 +509,7 @@ document.addEventListener('keydown', (e) => {
     return render()
   }
   if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target.matches?.('[role="tab"]')) {
-    const order = ['decide', 'shelters', 'nodes']
+    const order = TABS
     const i = order.indexOf(e.target.dataset.tab) + (e.key === 'ArrowRight' ? 1 : -1)
     return setTab(order[(i + order.length) % order.length], true)
   }
@@ -484,7 +521,7 @@ document.addEventListener('keydown', (e) => {
 
 if (matchMedia('(max-width: 900px)').matches) $('key').open = false // the key would cover the small map
 await session() // AUTH-1: returns at once unless CASSINI_AUTH=1
-chart = createChart($('map'), { onSelect: select })
+chart = createChart($('map'), { onSelect: select, onSite: () => setTab('sites') })
 if (import.meta.env.DEV) window.__map = chart.map // debugging hook for Playwright; absent from builds
 initSplit(document.querySelector('.console'), document.querySelector('.split'))
 // MapLibre only tracks window resizes; the divider resizes its container too.

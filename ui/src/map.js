@@ -39,6 +39,9 @@ const DATA_LAYERS = [
     paint: { 'line-color': INK, 'line-width': 2.5, 'line-opacity': 0.55, 'line-dasharray': [0.1, 2] } },
   { id: 'paths-sel', type: 'line', source: 'paths', filter: ['==', ['get', 'place'], ''], layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': INK, 'line-width': 4, 'line-dasharray': [0.1, 1.6] } },
+  // supply corridors (CORRIDOR-1): a hollow double line, a planned courier route, never a verdict line form
+  { id: 'corridors-case', type: 'line', source: 'corridors', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': INK, 'line-width': 7 } },
+  { id: 'corridors', type: 'line', source: 'corridors', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 3 } },
   { id: 'routes-case', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } },
   { id: 'routes-solid', type: 'line', source: 'routes', filter: ['!=', ['get', 'verdict'], 'UNSURE'], layout: { 'line-cap': 'round' },
     paint: { 'line-color': INK, 'line-width': 3.5 } },
@@ -52,7 +55,7 @@ const DATA_LAYERS = [
 const STEP_BACK = [
   ['blocks', 'line-opacity', 1, 0.4], ['hazard-fill', 'fill-opacity', 0.07, 0.03], ['hazard-line', 'line-opacity', 1, 0.45],
   ['ellipse', 'line-opacity', 1, 0.45], ['routes-case', 'line-opacity', 1, 0.5], ['routes-solid', 'line-opacity', 1, 0.4],
-  ['routes-dashed', 'line-opacity', 1, 0.4], ['paths', 'line-opacity', 0.55, 0.2],
+  ['routes-dashed', 'line-opacity', 1, 0.4], ['paths', 'line-opacity', 0.55, 0.2], ['corridors-case', 'line-opacity', 1, 0.4],
 ]
 
 const fc = (features) => ({ type: 'FeatureCollection', features })
@@ -89,7 +92,7 @@ const BELOW = (gap) => (w, h) => [[0, h / 2 + gap], [0, -(h / 2 + gap)], [w / 2 
 const ABOVE = (w, h) => [[0, -(h / 2 + 4)], [0, h / 2 + 4]]
 const AT = (w) => [[0, 0], [0, -16], [0, 16], [-w / 2, 0], [w / 2, 0]]
 
-export function createChart(el, { onSelect }) {
+export function createChart(el, { onSelect, onSite }) {
   const map = new maplibregl.Map({
     container: el,
     style: STYLE,
@@ -108,7 +111,7 @@ export function createChart(el, { onSelect }) {
 
   const ready = new Promise((resolve) => map.on('load', resolve))
   ready.then(() => {
-    for (const s of ['blocks', 'hazard', 'ellipse', 'routes', 'paths']) map.addSource(s, { type: 'geojson', data: EMPTY })
+    for (const s of ['blocks', 'hazard', 'ellipse', 'routes', 'paths', 'corridors']) map.addSource(s, { type: 'geojson', data: EMPTY })
     for (const l of DATA_LAYERS) map.addLayer(l)
   })
 
@@ -287,6 +290,7 @@ export function createChart(el, { onSelect }) {
     map.getSource('blocks').setData(blocks || EMPTY)
     map.getSource('hazard').setData(hazard || EMPTY)
     map.getSource('routes').setData(routes || EMPTY)
+    map.getSource('corridors').setData(fc((view.corridors?.features || []).filter((x) => x.geometry)))
     map.getSource('ellipse').setData(ellipse?.ring ? fc([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ellipse.ring] }, properties: {} }]) : EMPTY)
     for (const [id, prop, rest, back] of STEP_BACK) map.setPaintProperty(id, prop, sel ? back : rest)
     map.getSource('paths').setData(fc(flows.map((f) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: f.path }, properties: { block: f.block, place: f.place } }))))
@@ -344,6 +348,26 @@ export function createChart(el, { onSelect }) {
       node.type = 'button'
       node.dataset.k = `pm:${p.id}`
       add([p.lon, p.lat], `${esc(p.name)}<small>OFFICER ENTRY · UNVERIFIED</small>`, { pri: 3, place: BELOW(22), cls: `tag-map${sel === p.id ? ' rel' : ''}` })
+    }
+    // candidate sites (SITE-1/SITE-2): a diamond; dashed while ranked, solid once verified, struck when rejected, faint when excluded
+    for (const f of view.sites?.features || []) {
+      const p = f.properties
+      const st = String(p.suitability).toLowerCase()
+      const node = add(f.geometry.coordinates, `<span>${esc(p.id.replace(/^C-0*/, 'C'))}</span>`, {
+        tag: 'button', pri: st === 'excluded' ? 4 : 1, cls: `pm site s-${st}`,
+        label: `${p.id}, candidate ${p.kind === 'medpoint' ? 'medical post' : 'shelter'}, ${p.suitability}${p.rank ? `, rank ${p.rank}` : ''}${p.drone_rank ? `, drone queue ${p.drone_rank}` : ''}`,
+        onClick: () => onSite?.(p.id),
+      })
+      node.type = 'button'
+      node.dataset.k = `site:${p.id}`
+      if (st !== 'excluded') {
+        const note = [p.suitability + (p.rank ? ` #${p.rank}` : ''), p.drone_rank && `DRONE ${p.drone_rank}`].filter(Boolean).join(' · ')
+        add(f.geometry.coordinates, esc(note), { pri: 3, place: BELOW(20), cls: `tag-map${st === 'rejected' ? ' red' : ''}` })
+      }
+    }
+    for (const f of (view.corridors?.features || []).filter((x) => x.geometry)) {
+      const c = f.properties
+      add(midpoint(coords(f.geometry)), `${esc(c.id)} · ${c.minutes != null ? `${Math.round(c.minutes)} min` : ''}<small>CORRIDOR · COURIERS</small>`, { pri: 3, place: AROUND(14), cls: 'tag-map' })
     }
     if (view.addingPin) add([view.addingPin.lon, view.addingPin.lat], '<span>NEW</span>', { pri: 0, cls: 'pm reg new' })
 

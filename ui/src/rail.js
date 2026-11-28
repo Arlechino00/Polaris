@@ -364,9 +364,10 @@ export function addForm(v) {
   const checks = (v.addFindings || []).map((x) => `<li><b class="sev s-${x.sev.toLowerCase()}">${x.sev}</b><span>${esc(x.text)}</span></li>`).join('')
   const err = v.addError ? `<p class="note warn">${esc(v.addError)}</p>` : ''
   return `<form class="card add" data-add-form>
-    <b>New ${KINDS[a.kind].toLowerCase()} · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}</b>
-    <label>Name<input name="name" required maxlength="80" placeholder="${med ? 'PMA Faleza' : 'Școala 24, basement'}"></label>
-    <div class="two"><label>${med ? 'Stretcher places' : 'Capacity (people)'}<input name="capacity" required inputmode="numeric" pattern="[0-9]{1,4}"></label>
+    <b>${a.site ? `Approve site ${esc(a.site)} as a ${KINDS[a.kind].toLowerCase()}` : `New ${KINDS[a.kind].toLowerCase()}`} · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}</b>
+    ${a.site ? `<p class="note">From candidate ${esc(a.site)} (${esc(a.suitability)})${a.override ? ` · approved before the drone check: ${esc(a.override.replaceAll('_', ' '))}` : ''}. Add the on-site phone to finish.</p>` : ''}
+    <label>Name<input name="name" required maxlength="80"${a.site ? ` value="Site ${esc(a.site)}"` : ''} placeholder="${med ? 'PMA Faleza' : 'Școala 24, basement'}"></label>
+    <div class="two"><label>${med ? 'Stretcher places' : 'Capacity (people)'}<input name="capacity" required inputmode="numeric" pattern="[0-9]{1,4}"${a.capacity ? ` value="${a.capacity}"` : ''}></label>
       <label>On-site phone<input name="phone" required inputmode="tel" placeholder="+40 7xx xxx xxx"></label></div>
     ${med ? `<label>Use<select name="function"><option value="post">Advanced medical post</option><option value="ccp">Casualty collection point (may sit in the cordon)</option></select></label>` : ''}
     <details class="more-f"><summary>Full register (optional)</summary>
@@ -435,4 +436,62 @@ export function bindForm(v) {
       <p class="fine">After install, run the door test: the node's first door event confirms the binding.</p>
       ${err}<div class="btns"><button class="pri" type="submit">Bind node</button></div></form>
     ${binds.length ? `<ul class="evl">${binds.map(([n, pl]) => `<li><span class="t">node ${esc(n)}</span><span><b>bound to ${esc(pl)}</b></span></li>`).join('')}</ul>` : ''}`
+}
+
+// ---------------------------------------------------------------- candidate sites (SITE-1 screen, SITE-2 drone check)
+const SITE_KIND = { shelter: 'Temporary shelter', medpoint: 'Medical post' }
+const SITE_ORDER = { VERIFIED: 0, RANKED: 1, REJECTED: 2, EXCLUDED: 3 }
+const SITE_OVR = [['no_drone_available', 'No drone available'], ['checked_on_site', 'Checked on site'], ['other', 'Other']]
+const DRONE = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M7.5 7.5l3 3m6-3l-3 3m-6 6l3-3m6 3l-3-3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></g></svg>'
+const SITE_REASON = { 'not sensed': 'No ground sensor near the site', 'no recent sensor readings': 'No recent ground sensor reading', 'DEM terrain data incomplete': 'Terrain data incomplete' }
+const isDroneReason = (r) => /drone|awaiting drone|sensor silent/i.test(r) && !/^(gas alarm|CO |smoke|GNSS)/.test(r)
+
+// What the drone has done for this site, in one line (the SITE-2 rule: check the site, drop a sensor, wait).
+function droneLine(p) {
+  if (p.suitability === 'EXCLUDED') return 'Not flown · ruled out by the screen'
+  if (p.suitability === 'VERIFIED') return 'Drone check clear · drone sensor reported, settled'
+  const r = (p.reasons || []).find((x) => /awaiting drone sensor|drone frame clear/.test(x))
+  if (r) return /min left/.test(r) ? `Drone check clear · sensor settling (${r.match(/\d+ min left/)[0]})` : 'Drone check clear · waiting for the drone sensor'
+  if ((p.reasons || []).includes('drone fix not authenticated')) return 'Flown, but the drone fix is not OSNMA-authenticated · fly again'
+  if ((p.reasons || []).includes('drone sensor silent')) return 'Drone sensor went silent'
+  if (p.suitability === 'REJECTED') return (p.reasons || []).find((x) => /drone/.test(x)) || 'Rejected after the drone check'
+  return `Awaiting drone flight${p.drone_rank ? ` · #${p.drone_rank} in queue` : ''}`
+}
+
+export function sitesTab(v) {
+  if (!v.sites.length) return '<p class="quiet">No candidate sites yet. SITE-1 writes them to <code>sites.geojson</code>.</p>'
+  const sites = [...v.sites].sort((a, b) => SITE_ORDER[a.properties.suitability] - SITE_ORDER[b.properties.suitability]
+    || (a.properties.rank ?? 99) - (b.properties.rank ?? 99) || a.properties.id.localeCompare(b.properties.id))
+  const queue = v.sites.filter((x) => x.properties.drone_rank).sort((a, b) => a.properties.drone_rank - b.properties.drone_rank)
+  const qHtml = queue.length ? `<p class="lbl sub">${DRONE} Drone queue</p><ol class="dq">${queue.map((x) => {
+    const p = x.properties
+    return `<li><button type="button" class="link" data-site-focus="${esc(p.id)}"><b>${esc(p.id)}</b> ${esc(SITE_KIND[p.kind] || p.kind)}</button><span>${esc(droneLine(p))}</span></li>`
+  }).join('')}</ol>` : ''
+  const cards = sites.map((x) => {
+    const p = x.properties
+    const st = p.suitability
+    const other = (p.reasons || []).filter((r) => !isDroneReason(r) && r !== 'hazard-excluded / terrain-screened')
+    const meta = [p.capacity != null && `${p.capacity} ${p.kind === 'medpoint' ? 'stretchers' : 'people'}`, p.vikor_q != null && `Q ${p.vikor_q.toFixed(2)}`,
+      (p.evidence || []).length && (p.evidence || []).join(' · ')].filter(Boolean).join(' · ')
+    let act = ''
+    if (v.write && st === 'VERIFIED') act = `<div class="btns"><button class="pri" data-site-approve="${esc(p.id)}">Approve site</button></div>`
+    else if (v.write && st === 'RANKED') {
+      act = v.siteOvr === p.id
+        ? `<div class="ovrf"><select name="site_reason" aria-label="Reason">${SITE_OVR.map(([c, t]) => `<option value="${c}">${esc(t)}</option>`).join('')}</select>
+           <div class="btns"><button class="pri" data-site-approve="${esc(p.id)}">Approve before the drone check</button><button type="button" data-site-ovr="${esc(p.id)}">Cancel</button></div></div>`
+        : `<div class="btns"><button type="button" data-site-ovr="${esc(p.id)}">Approve with a reason</button></div>`
+    }
+    return `<div class="card site s-${st.toLowerCase()}">
+      <div class="dt"><button type="button" class="link" data-site-focus="${esc(p.id)}"><b>${esc(p.id)} · ${esc(SITE_KIND[p.kind] || p.kind)}</b></button>
+        <span class="stag">${st}${p.rank ? ` #${p.rank}` : ''}</span></div>
+      <p class="drone">${DRONE}<span>${esc(droneLine(p))}</span></p>
+      ${other.length ? `<p class="why">${other.map((r) => esc(SITE_REASON[r] || r)).join(' · ')}</p>` : ''}
+      <p class="fine">${esc(meta)} <span class="tg">${esc(p.label || 'SCENARIO')}</span>${p.visibility === 'officer' ? ' <span class="tg">OFFICERS ONLY</span>' : ''}</p>
+      ${act}</div>`
+  }).join('')
+  const cor = v.corridors.length ? `<p class="lbl sub">Supply corridors · couriers only</p>${v.corridors.map((x) => {
+    const c = x.properties
+    return `<p class="corr"><b>${esc(c.id)}</b> ${esc(c.from)} → ${esc(c.to || 'none')}<span>${c.minutes != null ? `${Math.round(c.minutes)} min · ` : ''}${esc(c.status)}${c.unsure_segments ? ` · ${c.unsure_segments} unsure segment${c.unsure_segments > 1 ? 's' : ''}` : ''}</span></p>`
+  }).join('')}` : ''
+  return qHtml + cards + cor
 }
