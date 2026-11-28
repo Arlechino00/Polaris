@@ -90,6 +90,56 @@ def walk_min(a, b, *, graph=None, dist=None):
     return math.inf if d is None else d + ma + mb
 
 
+def walk_path(a, b, *, graph=None):
+    """Shortest walking path (coords, edges) from a to b on the active walk graph."""
+    if graph is None:
+        graph = _load_graph()
+    start = [round(a["lon"], 6), round(a["lat"], 6)]
+    end = [round(b["lon"], 6), round(b["lat"], 6)]
+    if not graph:
+        return [start, end], []
+    na, _ = _snap(a["lon"], a["lat"])
+    nb, _ = _snap(b["lon"], b["lat"])
+    try:
+        _, nodes = nx.bidirectional_dijkstra(graph, na, nb, weight="min")
+    except nx.NetworkXNoPath:
+        return None, None
+    coords = [start]
+    for n in nodes:
+        pt = [round(graph.nodes[n]["x"], 6), round(graph.nodes[n]["y"], 6)]
+        if pt != coords[-1]:
+            coords.append(pt)
+    if end != coords[-1]:
+        coords.append(end)
+    edges = [[nodes[i], nodes[i + 1]] for i in range(len(nodes) - 1)]
+    return coords, edges
+
+
+def _route_edge_map(features):
+    """Map undirected walk-graph edge (min(u,v), max(u,v)) -> route segment IDs."""
+    out = {}
+    for feature in features:
+        props = feature.get("properties") or {}
+        edge, rid = props.get("edge"), props.get("id")
+        if rid and isinstance(edge, (list, tuple)) and len(edge) == 2:
+            u, v = edge
+            key = (u, v) if u <= v else (v, u)
+            out.setdefault(key, []).append(rid)
+    return out
+
+
+def _match_route_ids(edges, route_edges):
+    if not edges or not route_edges:
+        return []
+    seen, out = set(), []
+    for u, v in edges:
+        for rid in route_edges.get((u, v) if u <= v else (v, u), ()):
+            if rid not in seen:
+                seen.add(rid)
+                out.append(rid)
+    return out
+
+
 @functools.lru_cache(maxsize=1)
 def _walk_with_verdicts(graph, blocked, unsure):
     working = graph.copy()
@@ -219,9 +269,10 @@ def build_places(scn, states):
     return feats
 
 
-def assign(scn, places, walk=walk_min):
+def assign(scn, places, walk=walk_min, route_edges=None):
     """Capacity-limited min-cost flow: blocks + evacuees of unusable shelters -> usable shelters."""
     limit, buf = scn["walk_limit_min"], scn["buffer_people"]
+    active_graph = walk.keywords.get("graph") if isinstance(walk, functools.partial) else None
     G = nx.DiGraph()
     G.add_node("sink", demand=0)
     sources = [(b["id"], b, b["pop"]) for b in scn["blocks"]]
@@ -258,12 +309,17 @@ def assign(scn, places, walk=walk_min):
                 continue
             if dst == "sink":
                 flows.append({"block": sid, "place": None, "people": q, "walk_min": None,
-                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit)})
+                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit),
+                              "path": None, "path_edges": None, "route_ids": []})
             else:
                 f = places[dst]
-                m = walk(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]})
+                ploc = {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}
+                m = walk(loc, ploc)
+                coords, edges = walk_path(loc, ploc, graph=active_graph)
                 flows.append({"block": sid, "place": dst, "people": q, "walk_min": round(m, 1),
-                              "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space"})
+                              "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space",
+                              "path": coords, "path_edges": edges,
+                              "route_ids": _match_route_ids(edges, route_edges)})
     return flows
 
 
@@ -316,7 +372,7 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None):
                     for e in events if e.get("type") == "route_verdict" and "geometry" in e]
         routes = {"type": "FeatureCollection", "features": features}
     places = build_places(scn, node_states(events, now))
-    flows = assign(scn, places, walk)
+    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]))
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}
             for pid, f in places.items() if f["properties"]["status"] == "unusable"]

@@ -8,28 +8,75 @@
    "place": "S1",
    "people": 30,
    "walk_min": 7,
-   "reason": "nearest with space"
+   "reason": "nearest with space",
+   "path": [
+    [
+     28.036,
+     45.432
+    ],
+    [
+     28.04,
+     45.435
+    ]
+   ],
+   "path_edges": [],
+   "route_ids": [
+    "R1"
+   ]
   },
   {
    "block": "B02",
    "place": "S1",
    "people": 26,
    "walk_min": 9,
-   "reason": "S3 unusable (gas)"
+   "reason": "S3 unusable (gas)",
+   "path": [
+    [
+     28.03,
+     45.44
+    ],
+    [
+     28.035,
+     45.4375
+    ],
+    [
+     28.04,
+     45.435
+    ]
+   ],
+   "path_edges": [],
+   "route_ids": []
   },
   {
    "block": "B03",
    "place": "S4",
    "people": 22,
    "walk_min": 11,
-   "reason": "S2 full; S4 stale, buffer applied"
+   "reason": "S2 full; S4 stale, buffer applied",
+   "path": [
+    [
+     28.056,
+     45.432
+    ],
+    [
+     28.06,
+     45.44
+    ]
+   ],
+   "path_edges": [],
+   "route_ids": [
+    "R3"
+   ]
   },
   {
    "block": "B04",
    "place": null,
    "people": 12,
    "walk_min": null,
-   "reason": "unassigned: no place within time limit"
+   "reason": "unassigned: no place within time limit",
+   "path": null,
+   "path_edges": null,
+   "route_ids": []
   }
  ],
  "evacuation_requests": [
