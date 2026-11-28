@@ -141,8 +141,12 @@ class Gateway:
     def _write(self, event: dict, node: dict) -> None:
         feats = None
         if self.assessor is not None:
-            event["assess"] = self.assessor.assess(event, kind=node.get("kind"))
-            feats = self.assessor.last_features
+            try:
+                event["assess"] = self.assessor.assess(event, kind=node.get("kind"))
+                feats = self.assessor.last_features
+            except Exception as e:  # fail closed: a broken classifier costs an officer question, never an event
+                event["assess"] = {"label": "unknown", "severity": 2, "conf": 0.0, "escalate": True, "source": "error",
+                                   "model": None, "reasons": [f"assessor failed: {e.__class__.__name__}"]}
         queue = self.escalations is not None and event.get("assess", {}).get("escalate")
         if queue:
             from escalation import esc_id

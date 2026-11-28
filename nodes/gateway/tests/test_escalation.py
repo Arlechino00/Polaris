@@ -22,7 +22,7 @@ def gw(tmp_path):
     (tmp_path / "keys" / "node1_k1.key").write_text(KEY.hex())
     nodes = tmp_path / "nodes.json"
     nodes.write_text(json.dumps({"nodes": [{"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30}]}))
-    q = EscalationQueue(tmp_path)
+    q = EscalationQueue(tmp_path, ui_decisions=None)
     g = Gateway(Registry(nodes, tmp_path / "keys", tmp_path / "none.json"), tmp_path,
                 assessor=Assessor.trained(seed=7), escalations=q)
     return g, q, tmp_path
@@ -70,7 +70,7 @@ def test_decisions_are_validated(gw):
 def test_queue_survives_restart(gw):
     g, q, d = gw
     send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
-    assert [p["id"] for p in EscalationQueue(d).pending()] == ["S1-k1-1"]
+    assert [p["id"] for p in EscalationQueue(d, ui_decisions=None).pending()] == ["S1-k1-1"]
 
 
 def test_retraining_on_officer_decisions_improves_held_out_pattern(tmp_path):
@@ -108,3 +108,44 @@ def test_officer_cli_round_trip(gw):
     subprocess.run(cli + ["decide", "S1-k1-1", "confirm", "--officer", "ISU duty officer"], check=True,
                    capture_output=True)
     assert "no pending" in subprocess.run(cli + ["pending"], capture_output=True, text=True).stdout
+
+
+def test_ui_decisions_file_counts_and_blocks_double_decision(gw):
+    """UI-1 writes its own file (one writer per file); both count as decided."""
+    g, q, d = gw
+    send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
+    send(g, 2, co_ppm=70, gas=True, gas_rel=95, gas_alarm=True)
+    ui = EscalationQueue(d, ui_decisions=d / "ui" / "escalation_decisions.jsonl")
+    ui.ui_decisions.parent.mkdir()
+    rec = {"id": "S1-k1-1", "decision": "confirm", "final_label": "real_event", "overruled": False,
+           "assess": {}, "officer": "ISU duty officer", "note": "", "ts": "2026-11-29T10:05:00.000Z"}
+    ui.ui_decisions.write_text(json.dumps(rec) + "\n")
+    assert [p["id"] for p in ui.pending()] == ["S1-k1-2"]
+    with pytest.raises(ValueError):
+        ui.decide("S1-k1-1", "fault", officer="CLI")  # already decided in the UI's file
+    assert "S1-k1-1" in ui.decided() and ui.training_data()[1] == ["real_event"]
+
+
+def test_half_written_line_is_skipped(gw):
+    g, q, d = gw
+    send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
+    with open(d / "escalations.jsonl", "a") as f:
+        f.write('{"id": "trunc')  # a crash mid-write
+    assert [p["id"] for p in q.pending()] == ["S1-k1-1"]
+
+
+def test_assessor_crash_never_loses_the_event(gw):
+    g, q, d = gw
+
+    class Boom:
+        last_features = None
+
+        def assess(self, *a, **k):
+            raise RuntimeError("sklearn edge case")
+
+    g.assessor = Boom()
+    ev = send(g, 1, co_ppm=4)
+    assert ev["assess"]["label"] == "unknown" and ev["assess"]["escalate"] and ev["assess"]["source"] == "error"
+    assert "RuntimeError" in ev["assess"]["reasons"][0]
+    assert json.loads((d / "node_events.jsonl").read_text().splitlines()[-1])["seq"] == 1
+    assert [p["id"] for p in q.pending()] == ["S1-k1-1"]  # a broken classifier costs an officer question

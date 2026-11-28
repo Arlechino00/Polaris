@@ -78,7 +78,7 @@ def main() -> None:
             (d / "keys" / f"node{n['node_id']}_k1.key").write_text(keys[n["node_id"]].hex())
         (d / "nodes.json").write_text(json.dumps({"nodes": NODES}))
         (d / "edge_map.json").write_text(json.dumps(EDGE_MAP))
-        queue = EscalationQueue(d / "build")
+        queue = EscalationQueue(d / "build", ui_decisions=None)  # no machine-local UI decisions in the sample
         gw = Gateway(Registry(d / "nodes.json", d / "keys", d / "edge_map.json"), d / "build",
                      clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained(), escalations=queue)
 

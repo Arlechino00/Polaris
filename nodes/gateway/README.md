@@ -97,6 +97,8 @@ gateway ──escalate──▶ data/build/escalations.jsonl ──▶ officer (
    └──────────────── retrains on every recorded decision at the next gateway start ◀─────────┘
 ```
 - **Escalated events get an `esc_id`** in `node_events.jsonl` and one line in `escalations.jsonl` (the event plus model features). **Consumers must not act on an event with an `esc_id` until a decision with that `id` exists.**
+- **Decisions come from two files, one writer each:** `officer.py` writes `data/build/officer_decisions.jsonl`, and UI-1 writes `data/ui/escalation_decisions.jsonl` (same record shape). An id decided in either file is decided, and the first decision recorded wins.
+- **If the assessor ever raises, the event is still written,** as `assess.source: "error"`, `unknown` and `escalate: true`. A broken classifier costs an officer question, never an event.
 - **The officer decides `confirm` (a real event), `fault` (a sensor artefact) or `dismiss` (nothing happening).** Each decision line records the decision, the final label, whether it `overruled` the assessment, the original `assess`, the officer, a note and the time. Decisions are append-only and final.
 - **CLI:** `officer.py pending`, `officer.py decide <id> <decision> --officer "..."` and `officer.py learn`.
 - **Learning:** on start, the gateway retrains on synthetic data plus every officer decision on a shelter-environment event. One decision counts as 25 synthetic rows. The model version gains `+officer-N`.

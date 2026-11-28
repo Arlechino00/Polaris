@@ -2,9 +2,11 @@
 
     data/build/escalations.jsonl       written by the gateway: one line per escalated event
         {"id", "rx_ts", "event": {...full event incl. assess...}, "features": [...] | null}
-    data/build/officer_decisions.jsonl written by the officer tool or the UI: one line per decision
+    data/build/officer_decisions.jsonl written by officer.py: one line per decision
+    data/ui/escalation_decisions.jsonl written by UI-1 (same record shape)
         {"id", "decision": confirm|fault|dismiss, "final_label", "overruled", "assess",
          "officer", "note", "ts"}
+One writer per file; an escalation decided in either file is decided.
 
 Pending = queued ids with no decision yet. Nothing marked `escalate` may be acted on
 until a decision line exists for its id. Decisions on shelter-environment events become
@@ -16,7 +18,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from gateway import append_line, utc_now
+from gateway import REPO, append_line, utc_now
+
+UI_DECISIONS = REPO / "data" / "ui" / "escalation_decisions.jsonl"
 
 DECISIONS = {"confirm": "real_event", "fault": "sensor_fault", "dismiss": "normal"}
 
@@ -28,13 +32,22 @@ def esc_id(event: dict) -> str:
 
 
 def _read(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text().splitlines() if x.strip()] if path.exists() else []
+    """Every complete line; a line that doesn't parse (e.g. cut off mid-write) is skipped."""
+    out = []
+    if path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
 
 
 class EscalationQueue:
-    def __init__(self, build_dir: Path):
+    def __init__(self, build_dir: Path, ui_decisions: Path | None = UI_DECISIONS):
         self.queue = build_dir / "escalations.jsonl"
-        self.decisions = build_dir / "officer_decisions.jsonl"
+        self.decisions = build_dir / "officer_decisions.jsonl"  # this class (officer.py) writes only here
+        self.ui_decisions = ui_decisions  # read-only here: UI-1 owns it
 
     def add(self, event: dict, features: list | None) -> None:
         append_line(self.queue, {"id": event["esc_id"], "rx_ts": event["rx_ts"], "event": event, "features": features})
@@ -43,7 +56,15 @@ class EscalationQueue:
         return {e["id"]: e for e in _read(self.queue)}
 
     def decided(self) -> dict[str, dict]:
-        return {d["id"]: d for d in _read(self.decisions)}
+        """Decisions from both files; the first decision recorded for an id wins."""
+        out: dict[str, dict] = {}
+        for path in (self.decisions, self.ui_decisions):
+            if path is None:
+                continue
+            for d in _read(path):
+                if "id" in d and d["id"] not in out and d.get("final_label"):
+                    out[d["id"]] = d
+        return out
 
     def pending(self) -> list[dict]:
         done = self.decided()
