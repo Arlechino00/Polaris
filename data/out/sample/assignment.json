@@ -169,7 +169,7 @@
     "flags": [
      {
       "code": "ice",
-      "text": "Freezing (-1.2 degC): icy surfaces likely",
+      "text": "Freezing (-1.2 °C): icy surfaces likely",
       "level": "warn",
       "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)"
      },
@@ -402,7 +402,7 @@
     "flags": [
      {
       "code": "ice",
-      "text": "Freezing (-1.2 degC): icy surfaces likely",
+      "text": "Freezing (-1.2 °C): icy surfaces likely",
       "level": "warn",
       "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)"
      },
@@ -761,7 +761,7 @@
      },
      {
       "code": "ice",
-      "text": "Freezing (-1.2 degC): icy surfaces likely, worst on the steps and steep stretch",
+      "text": "Freezing (-1.2 °C): icy surfaces likely, worst on the steps and steep stretch",
       "level": "danger",
       "source": "REPLAY (Open-Meteo ERA5 archive, Galați, 2024-11-25 20:00 UTC)"
      },

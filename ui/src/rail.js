@@ -31,8 +31,8 @@ const COND_LVL = { danger: 'DANGER', warn: 'CHECK', info: 'NOTE' }
 function weatherLine(w) {
   if (!w || !Number.isFinite(w.t_c)) return ''
   const [label, data] = String(w.source || 'SCENARIO').split(/ \((.*)\)$/)
-  const rain = Number.isFinite(w.rain) ? (w.rain > 0 ? ` · rain ${w.rain} mm` : ' · no rain') : ''
-  return `<p class="wx">Street weather ${Math.round(w.t_c * 10) / 10} °C${Number.isFinite(w.rh) ? ` · ${Math.round(w.rh)} % RH` : ''}${rain}${w.ts ? ` · ${esc(dtg(w.ts))}` : ''} <span class="tg" title="${esc(w.source || '')}">${esc(label)}</span>${data ? ` <small>${esc(data)}</small>` : ''}</p>`
+  const rain = typeof w.rain === 'boolean' ? (w.rain ? ' · rain' : ' · no rain') : Number.isFinite(w.rain) ? (w.rain > 0 ? ` · rain ${w.rain} mm` : ' · no rain') : ''
+  return `<p class="wx">Street weather ${Math.round(w.t_c * 10) / 10} °C${Number.isFinite(w.rh) ? ` · ${Math.round(w.rh)} % RH` : ''}${rain}${w.ts ? ` · ${esc(dtg(w.ts))}` : ''} <span class="tg" title="${esc(w.source || '')}">${esc(label)}</span>${data ? ` <small>${esc(data.split(',')[0])}</small>` : ''}</p>`
 }
 
 function condList(c) {

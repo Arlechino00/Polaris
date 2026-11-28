@@ -330,9 +330,9 @@ def _weather_flags(w, out):
                                   ("unpaved stretch", (out["share_unpaved"] or 0) >= UNPAVED_WARN)) if on]
     worst = f", worst on the {' and '.join(hard)}" if hard else ""
     if t_c is not None and t_c <= ICE_C:
-        return [_flag("ice", "danger" if hard else "warn", f"Freezing ({t_c:g} degC): icy surfaces likely{worst}", src)]
+        return [_flag("ice", "danger" if hard else "warn", f"Freezing ({t_c:g} °C): icy surfaces likely{worst}", src)]
     if t_c is not None and t_c <= NEAR_ICE_C and ((rh is not None and rh >= DAMP_RH) or rain):
-        return [_flag("ice", "warn", f"Near freezing ({t_c:g} degC) and damp: black ice possible after dark{worst}", src)]
+        return [_flag("ice", "warn", f"Near freezing ({t_c:g} °C) and damp: black ice possible after dark{worst}", src)]
     if rain and hard:
         return [_flag("wet", "warn", f"Rain: slippery on the {' and '.join(hard)}", src)]
     return []
