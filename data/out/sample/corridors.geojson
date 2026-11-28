@@ -1,0 +1,36 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.046,
+      45.446
+     ],
+     [
+      28.041,
+      45.43
+     ]
+    ]
+   },
+   "properties": {
+    "id": "K-M1",
+    "from": "M1",
+    "to": "D1",
+    "to_name": "Supply depot D1 (fictional)",
+    "to_label": "SCENARIO",
+    "minutes": 31.4,
+    "route_ids": [],
+    "unsure_segments": 0,
+    "status": "OPEN",
+    "role": "courier",
+    "visibility": "officer",
+    "source": "SCENARIO",
+    "label": "SCENARIO"
+   }
+  }
+ ]
+}

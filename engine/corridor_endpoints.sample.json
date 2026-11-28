@@ -1,0 +1,10 @@
+[
+  {
+    "id": "D1",
+    "name": "Supply depot D1 (fictional)",
+    "kind": "depot",
+    "lon": 28.041,
+    "lat": 45.430,
+    "label": "SCENARIO"
+  }
+]
