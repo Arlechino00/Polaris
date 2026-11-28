@@ -276,7 +276,21 @@ function hostOk(host) {
 }
 
 function dataApi(server) {
-  server.middlewares.use((req, res, next) => (hostOk(req.headers.host) ? next() : send(res, 403, JSON.stringify({ error: 'unknown host; add it to CASSINI_HOSTS' }))))
+  server.middlewares.use((req, res, next) => {
+    if (!hostOk(req.headers.host)) return send(res, 403, JSON.stringify({ error: 'unknown host; add it to CASSINI_HOSTS' }))
+    // With sign-in off no cookie stands in the way, so a write from another site's page is refused here.
+    const o = req.headers.origin
+    if (o && req.method !== 'GET' && req.method !== 'HEAD') {
+      let same = false
+      try {
+        same = new URL(o).host === req.headers.host
+      } catch {
+        // "null" or garbage: not this console's page
+      }
+      if (!same) return send(res, 403, JSON.stringify({ error: 'cross-site request refused' }))
+    }
+    next()
+  })
   server.middlewares.use(authMiddleware()) // AUTH-1: sign-in and roles when CASSINI_AUTH=1, else a no-op
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')
