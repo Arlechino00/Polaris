@@ -29,5 +29,6 @@ build/
 .vscode/
 .idea/
 
-# Officer console: the local decision log is runtime state, not source.
+# Officer console runtime output: the decision log and the computed alert ellipse.
 data/ui/decisions.jsonl
+data/ui/alert_ellipse.json

@@ -126,7 +126,7 @@ function auditHtml() {
   if (!e) return '<span class="lbl">Galileo alert audit</span><span class="pending">Not computed yet for this cordon. No alert is sent from this console.</span>'
   return `<span class="lbl">Galileo alert audit</span>
     <svg width="30" height="16" aria-hidden="true"><ellipse cx="15" cy="8" rx="13" ry="6" fill="none" stroke="#B0257D" stroke-width="1.5"/></svg>
-    <span>Alert ellipse <b>${esc(e.ellipse_km2)} km²</b> for a <b>${esc(e.cordon_km2)} km²</b> cordon · <b>${esc(e.pop_alerted_outside)}</b> residents alerted outside · <b>${esc(e.blocks_missed)}</b> blocks missed</span>
+    <span>Alert ellipse <b>${esc(e.ellipse_km2)} km²</b> for a <b>${esc(e.cordon_km2)} km²</b> cordon${e.cordon_km2 > 0 ? ` (+${Math.round((e.ellipse_km2 / e.cordon_km2 - 1) * 100)} % area)` : ''} · <b>${esc(e.pop_alerted_outside)}</b> residents alerted outside · <b>${esc(e.blocks_missed)}</b> blocks missed</span>
     ${e.label ? `<span class="tg">${esc(e.label)}</span>` : ''}`
 }
 
