@@ -8,7 +8,7 @@ This file holds durable decisions. Board comments hold discussion, status update
 
 Phase: kickoff; project scope and assignments pending.
 
-Repository collaborators verified during setup: `Arlechino00` and `gabi200`. Participation, roles and assignments still require their agreement. Other teammates can introduce themselves on the board.
+Repository collaborators `Arlechino00`, `gabi200` and `DoubleNico` (DoubleNico added 2026-11-28 after REVIEW-1 on the board). Participation, roles and assignments still require their agreement. Other teammates can introduce themselves on the board.
 
 | Decision | State |
 | --- | --- |
