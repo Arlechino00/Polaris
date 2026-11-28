@@ -43,8 +43,10 @@ function stats(s, pts) {
   ]
   if (rate != null) rows.push(['Trend', `${rate > 0 ? '+' : ''}${num(rate)}${unit} / min`, rate > 0 ? 'rising' : rate < 0 ? 'falling' : 'steady'])
   const still = (l) => (last.y >= l.y ? 'still over' : '')
-  if (warn) rows.push([`Over ${warn.label}`, dur(over(warn.y)), still(warn)])
-  if (alarm) rows.push([`Over ${alarm.label}`, dur(over(alarm.y)), firstAlarm ? `first at ${hmz(new Date(firstAlarm.t).toISOString())}${still(alarm) ? ' · still over' : ''}` : 'never'])
+  // the newest reading has no next one to hold until, so a fresh crossing reads "just crossed", not "0 s"
+  const held = (l) => { const ms = over(l.y); return ms === 0 && last.y >= l.y ? 'just crossed' : dur(ms) }
+  if (warn) rows.push([`Over ${warn.label}`, held(warn), still(warn)])
+  if (alarm) rows.push([`Over ${alarm.label}`, held(alarm), firstAlarm ? `first at ${hmz(new Date(firstAlarm.t).toISOString())}${still(alarm) ? ' · still over' : ''}` : 'never'])
   return rows
 }
 
