@@ -24,7 +24,7 @@ Chain for the pitch: Copernicus EMS + Sentinel-1 decide **where to look**, drone
    - Ground truth for scoring is the RescueNet mask share of Road-Blocked (8) vs Road-Clear (7) pixels.
    - Fallback: if LADI-v2 scores badly on the validation set, take the verdict from the mask ratio and say so.
    - `conf ≥ 0.7` gives CLEAR or BLOCKED, otherwise UNSURE.
-   - A frame with `osnma`| `osnma` | true | false | null | **new**; for RescueNet the Galileo fix is simulated (`true` for the demo frames, some `false` to show the cap) and the layer is labelled SIMULATED |or null caps the verdict at UNSURE.
+   - A frame with `osnma` false or null caps the verdict at UNSURE.
 3. Otherwise, the Sentinel-1 change score decides: high change gives UNSURE with `evidence: S1`; no data gives UNSURE.
 4. The S1 score also **ranks** the segments without a drone verdict for the next flight. The rank is written out as a field, not shown as a verdict.
 
@@ -40,7 +40,7 @@ LineString features with these properties:
 | `label` | SCENARIO \| SIMULATED \| REAL DATA | truth label shown on the layer (unchanged) |
 | `evidence` | EMS \| DRONE \| S1 | what decided the verdict (**new**) |
 | `s1_change` | 0–1 or null | **new** |
-| `osnma` | true | false | null | **new**; for RescueNet the Galileo fix is simulated (`true` for the demo frames, some `false` to show the cap) and the layer is labelled SIMULATED |\| false \| null | **new**; RescueNet frames are null and labelled SIMULATED |
+| `osnma` | true \| false \| null | **new**; for RescueNet the Galileo fix is simulated (`true` for the demo frames, some `false` to show the cap) and the layer is labelled SIMULATED |
 | `frame_id` | string or null | **new** |
 | `edge` | [u, v] or null | walk-graph edge, so the engine can apply the verdict (**new**, engine-internal; UI may ignore it) |
 
