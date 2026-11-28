@@ -1,0 +1,130 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.04,
+     45.435
+    ]
+   },
+   "properties": {
+    "id": "S1",
+    "name": "Shelter S1 (fictional)",
+    "kind": "shelter",
+    "label": "SCENARIO",
+    "capacity": 120,
+    "occupancy": 64,
+    "margin_h_low": 6.0,
+    "margin_h_high": 10.0,
+    "confidence": "medium",
+    "freshness": "LIVE",
+    "status": "ok",
+    "status_reason": null,
+    "status_source": "LIVE HW"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.052,
+     45.428
+    ]
+   },
+   "properties": {
+    "id": "S2",
+    "name": "Shelter S2 (fictional)",
+    "kind": "shelter",
+    "label": "SCENARIO",
+    "capacity": 80,
+    "occupancy": 80,
+    "margin_h_low": 2.0,
+    "margin_h_high": 5.0,
+    "confidence": "low",
+    "freshness": "LIVE",
+    "status": "degraded",
+    "status_reason": "co2_ppm",
+    "status_source": "LIVE HW"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.031,
+     45.442
+    ]
+   },
+   "properties": {
+    "id": "S3",
+    "name": "Shelter S3 (fictional)",
+    "kind": "shelter",
+    "label": "SCENARIO",
+    "capacity": 150,
+    "occupancy": 41,
+    "margin_h_low": 0.0,
+    "margin_h_high": 0.0,
+    "confidence": "high",
+    "freshness": "LIVE",
+    "status": "unusable",
+    "status_reason": "gas",
+    "status_source": "LIVE HW"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.06,
+     45.44
+    ]
+   },
+   "properties": {
+    "id": "S4",
+    "name": "Shelter S4 (fictional)",
+    "kind": "shelter",
+    "label": "SCENARIO",
+    "capacity": 60,
+    "occupancy": null,
+    "margin_h_low": 1.5,
+    "margin_h_high": 7.0,
+    "confidence": "low",
+    "freshness": "STALE",
+    "status": "degraded",
+    "status_reason": "stale_feed",
+    "status_source": "SCENARIO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.046,
+     45.446
+    ]
+   },
+   "properties": {
+    "id": "M1",
+    "name": "Medical tent M1 (fictional)",
+    "kind": "medical_tent",
+    "label": "SCENARIO",
+    "capacity": 20,
+    "occupancy": 9,
+    "margin_h_low": 4.0,
+    "margin_h_high": 8.0,
+    "confidence": "medium",
+    "freshness": "ESTIMATED",
+    "status": "ok",
+    "status_reason": null,
+    "status_source": "SCENARIO"
+   }
+  }
+ ]
+}

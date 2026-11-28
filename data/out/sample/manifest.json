@@ -1,0 +1,13 @@
+{
+ "generated_at": "2026-11-28T15:00:00Z",
+ "iface": "IFACE-3",
+ "version": 1,
+ "label": "SCENARIO",
+ "files": [
+  "assignment.json",
+  "blocks.geojson",
+  "hazard.geojson",
+  "places.geojson",
+  "routes.geojson"
+ ]
+}
