@@ -2,6 +2,7 @@
 # Build (and optionally flash) the shelter node with the Arduino ESP32 core.
 #   ./build.sh                    compile only
 #   ./build.sh /dev/ttyACM0       compile and upload
+#   QUIET=0 ./build.sh ...        stage-demo profile (see nodes/QUIET.md)
 # Needs node_secrets.h outside the repo:
 #   nodes/gateway/.venv/bin/python nodes/gateway/provision.py --node-id 1 --key-id 1 \
 #       --header ~/.config/cassini/node_secrets.h
@@ -38,9 +39,12 @@ if [ -n "$PORT" ] && [ -f "$LEDGER" ] && grep -q "^$ENTRY " "$LEDGER"; then
   fi
 fi
 
+# QUIET=0 builds the stage-demo profile (send on change, 5 s alarm re-report); default 1 (nodes/QUIET.md).
+DEFS="-DQUIET=${QUIET:-1}"
+echo "profile: QUIET=${QUIET:-1}"
 "$CLI" --config-file "$CFG" compile --fqbn "$FQBN" \
-  --build-property "compiler.cpp.extra_flags=-I$SECRETS_DIR" \
-  --build-property "compiler.c.extra_flags=-I$SECRETS_DIR" \
+  --build-property "compiler.cpp.extra_flags=-I$SECRETS_DIR $DEFS" \
+  --build-property "compiler.c.extra_flags=-I$SECRETS_DIR $DEFS" \
   --build-path "${BUILD_PATH:-/tmp/cassini-shelter-node-build}" \
   ${PORT:+--upload --port "$PORT"} shelter_node
 

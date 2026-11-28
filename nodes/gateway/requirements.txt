@@ -2,4 +2,5 @@ cryptography>=43
 pyserial>=3.5
 bleak>=0.22
 scikit-learn>=1.5
+networkx>=3.4  # for engine/engine.py, so demo.py runs from one venv
 pytest>=8

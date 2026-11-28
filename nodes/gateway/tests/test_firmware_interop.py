@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from frame import open_frame  # noqa: E402
+from frame import open_frame, open_v2  # noqa: E402
 
 HOSTTEST = Path(__file__).resolve().parents[2] / "firmware" / "hosttest"
 
@@ -27,6 +27,25 @@ def test_c_frames_open_in_python():
     h, t, f = open_frame(key, bytes.fromhex(out[4]))
     assert (t, f) == ("shelter_status", {"space_left": 0, "capacity": 120})
     assert out[5] == "overflow=0"
+
+
+@pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler")
+def test_c_v2_frames_open_in_python():
+    """NODES-2: the C pseudonym (BLAKE2b, Monocypher) and padding match frame.py exactly."""
+    subprocess.run([str(HOSTTEST / "build.sh")], check=True)
+    out = subprocess.run([str(HOSTTEST / "hosttest")], check=True, capture_output=True, text=True).stdout.split()
+    key = bytes(range(32))
+    f = bytes.fromhex(out[6])
+    assert len(f) == 47 and f[0] == 2
+    h, t, fields = open_v2(key, 1, 1, 0x01020304, f)
+    assert (t, fields) == ("shelter_env", {"co_ppm": 61, "gas": True, "gas_rel": 88, "gas_alarm": True, "pm25": 22,
+                                           "temp_c": -3.4, "rh": 75, "presence": "still"})
+    from frame import seal
+    assert f[:7] == seal(key, 1, 1, 0x01020304, "heartbeat", {})[:7]  # same pseudonym as Python's
+    f = bytes.fromhex(out[7])
+    assert len(f) == 47
+    assert open_v2(key, 1, 1, 45, f)[1:] == ("shelter_status", {"capacity": 120, "gas": False})
+    assert out[8] == "v2over=0"
 
 
 @pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler")

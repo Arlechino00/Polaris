@@ -1,6 +1,8 @@
 """#15: escalation queue and officer decisions (append-only, one writer per file).
 
-    data/build/escalations.jsonl       written by the gateway: one line per escalated event
+    data/build/escalations.jsonl       written by the gateway: one line per escalated event. While an
+                                       escalation is undecided, a new event for the same node, type and
+                                       label is appended under the SAME id (an update): latest line wins.
         {"id", "rx_ts", "event": {...full event incl. assess...}, "features": [...] | null}
     data/build/officer_decisions.jsonl written by officer.py: one line per decision
     data/ui/escalation_decisions.jsonl written by UI-1 (same record shape)
@@ -70,6 +72,17 @@ class EscalationQueue:
         done = self.decided()
         return [e for e in self.entries().values() if e["id"] not in done]
 
+    def open_for(self, event: dict) -> str | None:
+        """Id of an undecided escalation for the same node, event type and label, if any."""
+        a = event.get("assess", {})
+        done = self.decided()
+        for e in reversed(list(self.entries().values())):
+            ev = e["event"]
+            if (e["id"] not in done and ev.get("node") == event.get("node") and ev.get("type") == event.get("type")
+                    and ev.get("assess", {}).get("label") == a.get("label")):
+                return e["id"]
+        return None
+
     def decide(self, id_: str, decision: str, officer: str, note: str = "") -> dict:
         if decision not in DECISIONS:
             raise ValueError(f"decision must be one of {sorted(DECISIONS)}")
@@ -86,12 +99,13 @@ class EscalationQueue:
         return rec
 
     def training_data(self) -> tuple[list, list]:
-        """(features, label) for decided shelter-environment escalations."""
-        entries = self.entries()
+        """(features, label) for decided shelter-environment escalations. A decision covers the whole
+        episode, so every reading appended under that id becomes a training row."""
+        decided = self.decided()
         X, y = [], []
-        for d in self.decided().values():
-            e = entries.get(d["id"])
-            if e and e.get("features") is not None:
+        for e in _read(self.queue):
+            d = decided.get(e.get("id"))
+            if d and e.get("features") is not None:
                 X.append(e["features"])
                 y.append(d["final_label"])
         return X, y

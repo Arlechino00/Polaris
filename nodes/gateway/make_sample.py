@@ -22,11 +22,13 @@ from pathlib import Path
 from frame import seal
 from assess import Assessor
 from escalation import EscalationQueue
+from second_opinion import SecondOpinion, SvmStandIn
 from gateway import REPO, Gateway, Registry
 
 OUT = REPO / "data" / "node_events.sample.jsonl"
 OUT_ESC = REPO / "data" / "escalations.sample.jsonl"
 OUT_DEC = REPO / "data" / "officer_decisions.sample.jsonl"
+OUT_SO = REPO / "data" / "second_opinions.sample.jsonl"
 T0 = datetime(2026, 11, 29, 10, 0, 0, tzinfo=timezone.utc)
 
 NODES = [
@@ -80,7 +82,9 @@ def main() -> None:
         (d / "edge_map.json").write_text(json.dumps(EDGE_MAP))
         queue = EscalationQueue(d / "build", ui_decisions=None)  # no machine-local UI decisions in the sample
         gw = Gateway(Registry(d / "nodes.json", d / "keys", d / "edge_map.json"), d / "build",
-                     clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained(), escalations=queue)
+                     clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained(), escalations=queue,
+                     second_opinion=SecondOpinion(d / "build", vakyn=None, standin=SvmStandIn.trained(),
+                                                  background=False))
 
         seqs = {n["node_id"]: 0 for n in NODES}
         checks = list(LIVENESS_CHECK_AT)
@@ -101,7 +105,8 @@ def main() -> None:
         OUT.write_text((d / "build" / "node_events.jsonl").read_text())
         OUT_ESC.write_text(queue.queue.read_text())
         OUT_DEC.write_text(queue.decisions.read_text())
-    print(f"wrote {OUT}, {OUT_ESC.name}, {OUT_DEC.name}")
+        OUT_SO.write_text((d / "build" / "second_opinions.jsonl").read_text())
+    print(f"wrote {OUT}, {OUT_ESC.name}, {OUT_DEC.name}, {OUT_SO.name}")
 
 
 if __name__ == "__main__":

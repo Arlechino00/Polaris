@@ -1,4 +1,4 @@
-# NODES-1 shelter node firmware (ESP32-S3 kit)
+# Polaris shelter node firmware (NODES-1, ESP32-S3 kit)
 
 Monitors the inside of a shelter, warns staff on the spot, and reports encrypted frames to the gateway (`nodes/gateway/`).
 
@@ -35,10 +35,17 @@ Outputs: RGB LED (GPIO21/47/48), buzzer (GPIO39). The optional OLED isn't used y
 
 `space_left` is always sent as an absolute number.
 
-**Reporting is quiet by default:**
-- `shelter_env` on change (CO ±5 ppm, gas, alarm, presence, local state), at most every 2 s, and otherwise every 60 s.
+**Reporting (NODES-2 quiet profile, the default; see [../QUIET.md](../QUIET.md)):**
+- **One frame per slot,** every 22–42 s (32 s ± 30 %). Every slot is used, so the rate doesn't reveal what happens in the shelter.
+- **A slot carries** `shelter_env` if something changed or the shelter is in danger, else a pending `shelter_status`, else a rotation of environment, status and `heartbeat` (`uptime_s`, `reset_reason`, `sensor_ok`).
+- **The first frame of a local danger goes out at once** (`ALARM_IMMEDIATE`).
+- **Frames are version 2:** 47 B each, with no node ID or counter on air.
+- **Bluetooth:** no device name, a random address at each boot, −6 dBm.
+
+**Stage-demo profile (`QUIET=0 ./build.sh …`), the NODES-1 behaviour:**
+- `shelter_env` on change (CO ±5 ppm, gas, alarm, presence, local state), at most every 2 s, every 5 s while in danger, and otherwise every 60 s.
 - `shelter_status` 1.5 s after a tally change, and every 5 min.
-- `heartbeat` every 30 s ± 20% (randomised), carrying `uptime_s`, `reset_reason` and `sensor_ok`.
+- `heartbeat` every 30 s ± 20 %.
 
 `sensor_ok` bitmask:
 
@@ -57,7 +64,7 @@ Outputs: RGB LED (GPIO21/47/48), buzzer (GPIO39). The optional OLED isn't used y
 Run the gateway on one link at a time. If both feed it, the second copy is rejected as a replay.
 
 **Crypto and nonce safety:**
-- ChaCha20-Poly1305 (Monocypher 4.0.2, unmodified, BSD-2/CC0), with the nonce derived from the header.
+- ChaCha20-Poly1305 (Monocypher 4.0.2, unmodified, BSD-2/CC0), with the nonce derived from the node ID, key ID and counter. Pseudonyms use Monocypher's keyed BLAKE2b.
 - The frame counter (`src/counter.c`) is reserved 256 ahead in NVS under a namespace per key ID, so a reboot never reuses a nonce.
 - **Any NVS failure latches a counter fault, and the node never transmits again until it's reflashed with a new key ID.** That covers NVS not opening, a reservation not saving, a read-back mismatch, or the counter space running out. It never falls back to counter 0.
 - **`build.sh` flashes each (node ID, key ID) once.** Successful uploads are recorded in `~/.config/cassini/flashed.txt`, and a repeat is refused with the provision command for the next key ID. A second board with the same secrets, or a reflash after `erase_flash`, would otherwise restart the counter under the same key. `ALLOW_SAME_KEY=1` overrides, but only for reflashing the same board with its NVS intact.

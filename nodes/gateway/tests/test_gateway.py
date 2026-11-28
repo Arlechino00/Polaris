@@ -40,7 +40,7 @@ def test_full_env_frame_fits_lora():
 
 
 def test_tamper_detected():
-    frame = bytearray(seal(KEY, 1, 1, 5, "shelter_status", {"space_left": 3}))
+    frame = bytearray(seal(KEY, 1, 1, 5, "shelter_status", {"space_left": 3}, version=1))
     frame[-20] ^= 1
     with pytest.raises(FrameError) as e:
         open_frame(KEY, bytes(frame))
@@ -48,7 +48,7 @@ def test_tamper_detected():
 
 
 def test_header_is_authenticated():
-    frame = bytearray(seal(KEY, 1, 1, 5, "shelter_status", {"space_left": 3}))
+    frame = bytearray(seal(KEY, 1, 1, 5, "shelter_status", {"space_left": 3}, version=1))
     frame[7] ^= 1  # flip a seq bit: nonce and AAD both change
     with pytest.raises(FrameError):
         open_frame(KEY, bytes(frame))
@@ -104,11 +104,12 @@ def test_out_of_order_within_window_accepted_once(env):
 
 
 def test_unknown_key_and_node_rejected(env):
+    """Version 1 (legacy) frames name their node and key in clear; version 2 is in test_quiet.py."""
     d, make, _ = env
     gw = make()
-    assert gw.handle(seal(KEY, 1, 2, 1, "heartbeat", {}), "sim") is None
-    assert gw.handle(seal(KEY, 9, 1, 1, "heartbeat", {}), "sim") is None
-    assert gw.handle(seal(bytes(32), 1, 1, 1, "heartbeat", {}), "sim") is None  # wrong key
+    assert gw.handle(seal(KEY, 1, 2, 1, "heartbeat", {}, version=1), "sim") is None
+    assert gw.handle(seal(KEY, 9, 1, 1, "heartbeat", {}, version=1), "sim") is None
+    assert gw.handle(seal(bytes(32), 1, 1, 1, "heartbeat", {}, version=1), "sim") is None  # wrong key
     assert [r["reason"] for r in lines(d / "node_rejects.log")] == ["unknown_key", "unknown_node", "bad_tag"]
     assert not (d / "node_events.jsonl").exists()
 
@@ -165,3 +166,18 @@ def test_committed_sample_is_current_and_well_formed(tmp_path):
             assert set(e["edge"]) == {"u", "v", "key"}
     assert [e["node"] for e in events if e["type"] == "node_silent"] == ["R7"]
     assert [e["rx_ts"] for e in events] == sorted(e["rx_ts"] for e in events)
+
+
+def test_sim_node_refuses_a_key_flashed_on_hardware(tmp_path):
+    """A simulated node must never seal with a key a real board uses: its counter would reuse nonces."""
+    from sim_node import SimNode
+
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    (keys / "node1_k1.key").write_text(KEY.hex())
+    (keys / "node1_k9.key").write_text(bytes(range(1, 33)).hex())
+    (tmp_path / "flashed.txt").write_text("node=1 key=1 2026-11-28T13:45:00Z port=/dev/ttyACM0\n")
+    with pytest.raises(SystemExit) as e:
+        SimNode(1, 1, tmp_path / "build", keys, "127.0.0.1", 47110, ledger=tmp_path / "flashed.txt")
+    assert "flashed on hardware" in str(e.value)
+    SimNode(1, 9, tmp_path / "build", keys, "127.0.0.1", 47110, ledger=tmp_path / "flashed.txt")  # replay key: fine

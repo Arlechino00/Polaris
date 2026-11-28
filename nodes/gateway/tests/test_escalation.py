@@ -113,13 +113,14 @@ def test_officer_cli_round_trip(gw):
 def test_ui_decisions_file_counts_and_blocks_double_decision(gw):
     """UI-1 writes its own file (one writer per file); both count as decided."""
     g, q, d = gw
-    send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
-    send(g, 2, co_ppm=70, gas=True, gas_rel=95, gas_alarm=True)
     ui = EscalationQueue(d, ui_decisions=d / "ui" / "escalation_decisions.jsonl")
+    g.escalations = ui
     ui.ui_decisions.parent.mkdir()
+    send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
     rec = {"id": "S1-k1-1", "decision": "confirm", "final_label": "real_event", "overruled": False,
            "assess": {}, "officer": "ISU duty officer", "note": "", "ts": "2026-11-29T10:05:00.000Z"}
     ui.ui_decisions.write_text(json.dumps(rec) + "\n")
+    send(g, 2, co_ppm=70, gas=True, gas_rel=95, gas_alarm=True)  # decided in the UI: a new escalation
     assert [p["id"] for p in ui.pending()] == ["S1-k1-2"]
     with pytest.raises(ValueError):
         ui.decide("S1-k1-1", "fault", officer="CLI")  # already decided in the UI's file
@@ -149,3 +150,27 @@ def test_assessor_crash_never_loses_the_event(gw):
     assert "RuntimeError" in ev["assess"]["reasons"][0]
     assert json.loads((d / "node_events.jsonl").read_text().splitlines()[-1])["seq"] == 1
     assert [p["id"] for p in q.pending()] == ["S1-k1-1"]  # a broken classifier costs an officer question
+
+
+def test_repeat_alarm_updates_the_open_escalation(gw):
+    """A second alarm from the same node, while the first is undecided, updates that card instead of adding one."""
+    g, q, d = gw
+    a = send(g, 1, co_ppm=60, gas=True, gas_rel=90, gas_alarm=True)
+    b = send(g, 2, co_ppm=80, gas=True, gas_rel=95, gas_alarm=True)
+    assert a["esc_id"] == b["esc_id"] == "S1-k1-1"
+    (only,) = q.pending()
+    assert only["event"]["seq"] == 2 and only["event"]["co_ppm"] == 80  # latest evidence
+    q.decide("S1-k1-1", "confirm", officer="ISU duty officer")
+    c = send(g, 3, co_ppm=90, gas=True, gas_rel=95, gas_alarm=True)
+    assert c["esc_id"] == "S1-k1-3"  # decided: a new alarm opens a new escalation
+
+
+def test_reasons_do_not_repeat_the_deciding_signal():
+    from assess import Assessor
+
+    a = Assessor.trained(seed=7).fresh()
+    out = a.assess({"type": "shelter_env", "node": "S1", "node_id": 1, "rx_ts": "2026-11-29T10:00:00.000Z",
+                    "co_ppm": 4, "gas": True, "gas_rel": 80, "gas_alarm": True})
+    assert out["reasons"][0] == "certified gas detector tripped"
+    assert " ".join(out["reasons"]).count("certified") == 1
+    assert "also MQ-5" in out["reasons"]

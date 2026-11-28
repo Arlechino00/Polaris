@@ -1,4 +1,20 @@
-"""NODES-1 frame format: what a sensor node sends and how the gateway opens it.
+"""NODES frame format: what a sensor node sends and how the gateway opens it.
+
+Version 2 (NODES-2, the default): nothing on air identifies the node or its counter, and
+every frame has the same length. See nodes/QUIET.md.
+
+    ver      u8   = 2
+    pid      6 B  rolling pseudonym = BLAKE2b-48(key = Kp, msg = seq u32), where
+                  Kp = BLAKE2b-256(key = node key, msg = "polaris/pid/v2")
+    ciphertext    = ChaCha20-Poly1305(plaintext padded with zeros to 24 B), AAD = ver | pid
+    tag (16 B)
+    -> always 47 B. Same nonce derivation as version 1 (below), never sent.
+
+The gateway knows each node's key and last counter, so it precomputes the next pseudonyms
+and finds the node and seq by table lookup. Without the key, consecutive frames from one node
+look unrelated. Padding: TLV fields end at a 0x00 tag, followed only by zeros.
+
+Version 1 (legacy, still accepted so a board flashed before NODES-2 keeps working):
 
 Wire layout (big-endian), sized to fit one LoRa EU868 payload (<= 51 B):
 
@@ -21,6 +37,7 @@ whose size is fixed by the tag. No coordinates ever go in a frame.
 
 from __future__ import annotations
 
+import hashlib
 import struct
 from dataclasses import dataclass
 
@@ -28,6 +45,11 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
 VERSION = 1
+VERSION2 = 2
+PID_LEN = 6
+PLAIN_V2 = 24  # largest message today: shelter_env with every sensor = 20 B
+FRAME_V2 = 1 + PID_LEN + PLAIN_V2 + 16  # 47 B, every frame
+PID_LABEL = b"polaris/pid/v2"
 HEADER = struct.Struct(">BHBI")
 TAG_LEN = 16
 MAX_FRAME = 51  # LoRaWAN EU868 SF10-12 payload limit; keep frames LoRa-ready
@@ -138,7 +160,7 @@ def encode_payload(msg_type: str, fields: dict) -> bytes:
     return bytes(out)
 
 
-def decode_payload(plain: bytes) -> tuple[str, dict]:
+def decode_payload(plain: bytes, padded: bool = False) -> tuple[str, dict]:
     if not plain:
         raise FrameError("empty_payload")
     msg_type = MSG_TYPES.get(plain[0])
@@ -148,6 +170,10 @@ def decode_payload(plain: bytes) -> tuple[str, dict]:
     i = 1
     while i < len(plain):
         tag = plain[i]
+        if padded and tag == 0x00:  # end of fields; the rest must be padding
+            if any(plain[i:]):
+                raise FrameError("bad_padding")
+            break
         if tag not in FIELDS:
             raise FrameError("unknown_field", f"0x{tag:02x}")
         name, fmt, kind = FIELDS[tag]
@@ -172,8 +198,19 @@ def decode_payload(plain: bytes) -> tuple[str, dict]:
     return msg_type, fields
 
 
-def seal(key: bytes, node_id: int, key_id: int, seq: int, msg_type: str, fields: dict) -> bytes:
+def pid_key(key: bytes) -> bytes:
+    """Kp: a separate key for pseudonyms, so they never reuse the AEAD key directly."""
+    return hashlib.blake2b(PID_LABEL, key=key, digest_size=32).digest()
+
+
+def pseudonym(pkey: bytes, seq: int) -> bytes:
+    return hashlib.blake2b(struct.pack(">I", seq), key=pkey, digest_size=PID_LEN).digest()
+
+
+def seal(key: bytes, node_id: int, key_id: int, seq: int, msg_type: str, fields: dict, version: int = VERSION2) -> bytes:
     """What a node does. Used by the simulator and tests; firmware mirrors it."""
+    if version == VERSION2:
+        return seal_v2(key, node_id, key_id, seq, msg_type, fields)
     h = Header(VERSION, node_id, key_id, seq)
     aad = h.pack()
     frame = aad + ChaCha20Poly1305(key).encrypt(nonce_for(h), encode_payload(msg_type, fields), aad)
@@ -191,4 +228,28 @@ def open_frame(key: bytes, frame: bytes) -> tuple[Header, str, dict]:
     except InvalidTag:
         raise FrameError("bad_tag") from None
     msg_type, fields = decode_payload(plain)
+    return h, msg_type, fields
+
+
+def seal_v2(key: bytes, node_id: int, key_id: int, seq: int, msg_type: str, fields: dict) -> bytes:
+    plain = encode_payload(msg_type, fields)
+    if len(plain) > PLAIN_V2:
+        raise ValueError(f"payload {len(plain)} B exceeds the {PLAIN_V2} B padded size")
+    plain += bytes(PLAIN_V2 - len(plain))
+    aad = bytes([VERSION2]) + pseudonym(pid_key(key), seq)
+    nonce = nonce_for(Header(VERSION2, node_id, key_id, seq))
+    return aad + ChaCha20Poly1305(key).encrypt(nonce, plain, aad)
+
+
+def open_v2(key: bytes, node_id: int, key_id: int, seq: int, frame: bytes) -> tuple[Header, str, dict]:
+    """Open a version-2 frame for a candidate (node, key, seq) found by its pseudonym."""
+    if len(frame) != FRAME_V2:
+        raise FrameError("bad_length", f"{len(frame)} B")
+    h = Header(VERSION2, node_id, key_id, seq)
+    aad = frame[: 1 + PID_LEN]
+    try:
+        plain = ChaCha20Poly1305(key).decrypt(nonce_for(h), frame[1 + PID_LEN :], aad)
+    except InvalidTag:
+        raise FrameError("bad_tag") from None
+    msg_type, fields = decode_payload(plain, padded=True)
     return h, msg_type, fields
