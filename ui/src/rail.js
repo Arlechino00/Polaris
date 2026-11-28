@@ -217,31 +217,6 @@ function chartFig(s) {
   return `<figure class="ch"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
 }
 
-// The shelter node's sensors, for the technician: each sensor reporting or not (sensor_ok bits) with its
-// latest reading, then the sensor charts. No wiring: what matters is what each sensor says right now.
-const NODE_SENSORS = [
-  [0x01, 'CO', 'ZE03', (e) => (e.co_ppm != null ? `${e.co_ppm} ppm` : null)],
-  [0x04, 'Air', 'PMS5003T', (e) => (e.pm25 != null ? `PM2.5 ${e.pm25}${e.temp_c != null ? ` · ${e.temp_c} °C` : ''}${e.rh != null ? ` · ${e.rh} %` : ''}` : null)],
-  [0x08, 'Gas', 'MQ-5', (e) => (e.gas != null ? (e.gas ? 'high' : 'normal') : null)],
-  [0x10, 'Gas detector', 'certified', (e) => (e.gas_alarm != null ? (e.gas_alarm ? 'ALARM' : 'normal') : null)],
-  [0x02, 'Presence', 'LD2410', (e) => (e.presence != null ? String(e.presence) : null)],
-]
-export function nodeSensors(v) {
-  const n = nodeHealth(v).find((x) => x.kind === 'shelter')
-  const p = n && v.byId[n.id]
-  if (!p) return { html: '', series: [] }
-  const env = v.events.filter((e) => e.node === n.id && e.type === 'shelter_env').sort(byTime).pop() || {}
-  const chipsHtml = NODE_SENSORS.map(([bit, name, part, read]) => {
-    const st = n.sensors == null ? 'unk' : n.sensors & bit ? 'ok' : 'off'
-    const val = st === 'off' ? 'not reporting' : read(env) || (st === 'unk' ? 'not known yet' : '–')
-    const alarm = (bit === 0x10 && env.gas_alarm) || (bit === 0x08 && env.gas) || (bit === 0x01 && env.co_ppm >= 30)
-    return `<div class="schip s-${st}${alarm ? ' alarm' : ''}"><b>${esc(name)}</b><span>${esc(val)}</span><small>${esc(part)}</small></div>`
-  }).join('')
-  const series = sensorSeries(v.events, p).filter((x) => ['co', 'pm25', 'temp'].includes(x.id))
-  const html = `<h3>${esc(n.id)} sensors <small>${n.last ? `last packet ${hmz(n.last)}` : ''}</small></h3><div class="schips">${chipsHtml}</div>${series.map(chartFig).join('')}`
-  return { html, series }
-}
-
 export function shelterDetail(v, id) {
   const p = v.byId[id]
   if (!p) return { html: '<p class="quiet">This shelter is no longer in the engine output.</p>', series: [] }
@@ -354,23 +329,35 @@ function nodeRow(n, inline = false) {
     <span>${n.reset != null ? esc(RESET[n.reset] || `reset ${n.reset}`) : '–'}</span></div>`
 }
 
+// The Nodes tab is a list: every shelter with a sensor node, worst first. ALARM (red) when a sensor reads a
+// hazard, WARNING (amber) when something needs a look (CO over the warn line, MQ-5 high, smoke-level PM2.5, the
+// node silent, a sensor stopped, low battery), OK otherwise. One short reason; the shelter's charts are one click away.
 export function nodesTab(v) {
-  const nodes = nodeHealth(v)
-  const items = nodes.flatMap((n) => issues(n).map((it) => ({ ...it, id: n.id, place: v.byId[n.id] })))
-  for (const p of v.places) {
-    if (p.freshness !== 'STALE' || nodes.find((n) => n.id === p.id)?.silent) continue
-    const m = v.staleMin[p.id]
-    items.push({ id: p.id, place: p, icon: 'stale', b: `${p.id} feed stale${m != null ? ` · ${m} min` : ''}`, s: v.lastRx[p.id] ? `Last packet ${hmz(v.lastRx[p.id])}` : 'No packets' })
-  }
-  const attention = items.length
-    ? items.map((it) => `<button type="button" class="mt"${it.place ? ` data-sel="${esc(it.id)}"` : ''} data-k="mt:${esc(it.id)}:${esc(it.b)}">
-        <i class="${it.icon}"${it.lvl != null ? ` style="--lvl:${it.lvl}%"` : ''}></i><span class="mt-t"><b>${esc(it.b)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</span>${it.place ? '<span class="go">Open</span>' : ''}</button>`).join('')
-    : '<p class="quiet">Nothing needs a technician.</p>'
-  const table = nodes.length
-    ? `<h3>All nodes <small>${nodes.length}</small></h3><div class="nhead"><span>Node</span><span>Kind</span><span>Last packet</span><span>Battery</span><span>Sensors</span><span>Last reset</span></div>${nodes.map((n) => nodeRow(n)).join('')}`
-    : '<p class="quiet">No node has reported in this event log.</p>'
-  const sens = nodeSensors(v)
-  return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${sens.html}${table}`, count: items.length, series: sens.series }
+  const rows = nodeHealth(v).filter((n) => n.kind === 'shelter').map((n) => {
+    const env = v.events.filter((e) => e.node === n.id && e.type === 'shelter_env').sort(byTime).pop() || {}
+    const p = v.byId[n.id]
+    let lvl = 'ok'
+    let why = []
+    if (v.alarm[n.id]) { lvl = 'bad'; why.push(v.alarm[n.id]) }
+    if (env.co_ppm >= 30 && !v.alarm[n.id]?.startsWith('CO')) why.push(`CO ${env.co_ppm} ppm`)
+    if (env.gas) why.push('MQ-5 gas high')
+    if (env.pm25 >= 150) why.push(`PM2.5 ${env.pm25}`)
+    if (n.silent) why.push('node silent')
+    if (n.sensors === 0) why.push('no sensor reporting')
+    else if (n.lost) why.push(`${bits(n.lost).join(', ')} stopped`)
+    if (n.batt != null && n.batt < 25) why.push(`battery ${n.batt} %`)
+    if (BAD_RESET.has(n.reset)) why.push(`restarted (${RESET[n.reset]})`)
+    if (p?.freshness === 'STALE' && !n.silent) why.push('feed stale')
+    if (lvl === 'ok' && why.length) lvl = 'warn'
+    return { n, lvl, why: why.length ? why.slice(0, 2).join(' · ') : 'all sensors normal' }
+  }).sort((x, y) => ({ bad: 0, warn: 1, ok: 2 })[x.lvl] - ({ bad: 0, warn: 1, ok: 2 })[y.lvl] || x.n.id.localeCompare(y.n.id))
+  const WORD = { bad: 'ALARM', warn: 'WARNING', ok: 'OK' }
+  const list = rows.length
+    ? `<ul class="slist">${rows.map((r) => `<li><button type="button" class="srow lvl-${r.lvl}" data-sel="${esc(r.n.id)}" data-k="node:${esc(r.n.id)}">
+        <b>${esc(r.n.id)}</b><span class="lv">${WORD[r.lvl]}</span><span class="why">${esc(r.why)}</span><small>${r.n.last ? hmz(r.n.last) : '–'}</small></button></li>`).join('')}</ul>`
+    : '<p class="quiet">No shelter has a sensor node in this event log.</p>'
+  const count = rows.filter((r) => r.lvl !== 'ok').length
+  return { html: `<h3>Shelters with sensors <small>${rows.length}</small></h3>${list}`, count, series: [] }
 }
 
 // ---------------------------------------------------------------- officer register (create, bind, retire)
@@ -458,13 +445,13 @@ export function bindForm(v) {
   const err = v.decisionError?.place === 'bind' ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
   const opts = v.places.filter((p) => p.kind === 'shelter').concat(v.reg.places.filter((p) => p.kind === 'shelter'))
   const binds = Object.entries(v.reg.binds)
-  return `<h3>Bind a node to a shelter</h3>
+  return `<details class="bindf"><summary>Bind a node to a shelter${CHEV_DOWN}</summary>
     <form class="card add" data-bind-form><div class="two"><label>Node id<input name="node_id" required inputmode="numeric" pattern="[0-9]{1,5}"></label>
       <label>Shelter<select name="place">${opts.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.name || '')}</option>`).join('')}</select></label></div>
       <label>Installer<input name="installer" maxlength="60" placeholder="name"></label>
       <p class="fine">After install, run the door test: the node's first door event confirms the binding.</p>
       ${err}<div class="btns"><button class="pri" type="submit">Bind node</button></div></form>
-    ${binds.length ? `<ul class="evl">${binds.map(([n, pl]) => `<li><span class="t">node ${esc(n)}</span><span><b>bound to ${esc(pl)}</b></span></li>`).join('')}</ul>` : ''}`
+    ${binds.length ? `<ul class="evl">${binds.map(([n, pl]) => `<li><span class="t">node ${esc(n)}</span><span><b>bound to ${esc(pl)}</b></span></li>`).join('')}</ul>` : ''}</details>`
 }
 
 // ---------------------------------------------------------------- candidate sites (SITE-1 screen, SITE-2 drone check)
