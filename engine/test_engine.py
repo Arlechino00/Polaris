@@ -62,3 +62,59 @@ with tempfile.TemporaryDirectory() as d:
           json.load(open(os.path.join(out, "places.geojson"), encoding="utf-8"))["features"]}["S1"]
     assert s1["status"] == "unusable" and s1["status_reason"] in ("gas_alarm", "co_ppm"), s1
     print(f"all ENGINE-1 checks passed (confirmed-alarm solve {ms} ms on sample)")
+
+    if not os.path.isfile(engine.WALK_GRAPH):
+        print("skipping ROUTE-1 checks: walk_galati.pkl is absent")
+    else:
+        import networkx as nx
+
+        _, _, assignment = run(base, d)
+        original = next(f for f in assignment["flows"] if f["block"] == "B01" and f["place"])
+        with open(engine.DEFAULT_SCENARIO, encoding="utf-8") as fh:
+            scenario = json.load(fh)
+        block = next(b for b in scenario["blocks"] if b["id"] == "B01")
+        shelter = next(p for p in scenario["places"] if p["id"] == original["place"])
+        start, _ = engine._snap(block["lon"], block["lat"])
+        end, _ = engine._snap(shelter["lon"], shelter["lat"])
+        graph = engine._load_graph()
+        path = nx.shortest_path(graph, start, end, weight="min")
+        # The detour around this shelter approach costs more than doubling the edge.
+        u, v = path[-3:-1]
+        feature = {
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": [
+                [graph.nodes[n]["x"], graph.nodes[n]["y"]] for n in (u, v)
+            ]},
+            "properties": {"id": "test-edge", "edge": [u, v], "evidence": "DRONE",
+                           "label": "SIMULATED", "source": "REPLAY", "frame_id": "test-frame"},
+        }
+        missing = {**feature, "properties": {"id": "missing-edge", "edge": [-1, -2], "verdict": "BLOCKED"}}
+        routes = {"type": "FeatureCollection", "features": [feature, missing]}
+        routes_path = os.path.join(d, "input-routes.geojson")
+
+        def load_output(name):
+            with open(os.path.join(d, name), encoding="utf-8") as fh:
+                return json.load(fh)
+
+        for verdict in ("BLOCKED", "CLEAR", "UNSURE"):
+            feature["properties"]["verdict"] = verdict
+            with open(routes_path, "w", encoding="utf-8") as fh:
+                json.dump(routes, fh)
+            engine.run_once(os.path.join(d, "events.jsonl"), engine.DEFAULT_SCENARIO, d, routes_path=routes_path)
+            flow = next(f for f in load_output("assignment.json")["flows"] if f["block"] == "B01")
+            if verdict == "BLOCKED":
+                assert flow["place"] != original["place"] or flow["walk_min"] > original["walk_min"], flow
+                blocked = flow
+            elif verdict == "CLEAR":
+                assert flow == original, flow
+            else:
+                assert flow["place"] == original["place"] and flow["walk_min"] > original["walk_min"], flow
+                if blocked["place"] == original["place"]:
+                    assert flow["walk_min"] < blocked["walk_min"], (flow, blocked)
+            assert load_output("routes.geojson") == routes
+            manifest = load_output("manifest.json")
+            assert (manifest["routes_applied"], manifest["routes_missing"]) == (1, 1), manifest
+
+        _, _, assignment = run(base, d)
+        assert next(f for f in assignment["flows"] if f["block"] == "B01") == original
+        print("all ROUTE-1 checks passed (BLOCKED, CLEAR, UNSURE, passthrough, and missing edges)")
