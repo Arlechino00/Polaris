@@ -63,7 +63,7 @@ QUESTIONS = {
     "needs_human": {
         "type": "noul",
         "criteria": {"true": "A civil-protection officer should decide before anything is done.",
-                     "false": "Safe to handle automatically."},
+                     "false": "No officer decision needed; log only."},
     },
 }
 
@@ -121,9 +121,9 @@ class SvmStandIn:
         X, y = synth(n, seed)
         if extra and extra[0]:
             X, y = X + list(extra[0]) * 5, y + list(extra[1]) * 5  # SVC has no simple per-row weight here
-        # Platt (sigmoid) calibration; SVC(probability=True) is deprecated in scikit-learn 1.9.
+        # Isotonic calibration with cv=3 avoids Platt/sigmoid matmul overflow on near-separable data.
         svm = CalibratedClassifierCV(SVC(kernel="rbf", C=10, gamma="scale", random_state=seed),
-                                     method="sigmoid", ensemble=False)
+                                     method="isotonic", cv=3, ensemble=False)
         model = make_pipeline(StandardScaler(), svm).fit(X, y)
         k = len(extra[0]) if extra else 0
         return cls(model, f"svm-rbf-s{seed}-n{n}" + (f"+officer-{k}" if k else ""))
@@ -150,15 +150,19 @@ class SecondOpinion:
     def ask(self, event: dict, feats: list | None) -> dict:
         local = event.get("assess", {})
         state, second, sent = build_state(event), None, None
+        vakyn_ok, vakyn_error = None, None
         reason = "no VAKYN_API_KEY" if self.vakyn is None else None
         if state is None:
             reason = f"{event.get('type')} is never sent (capacity or medical point)"
         elif self.vakyn is not None:
+            sent = state  # record before the call: a timeout or 5xx can happen after bytes leave the laptop
             try:
                 second = self.vakyn.ask(state)
-                sent = state
+                vakyn_ok = True
             except VakynError as e:
-                reason = str(e)
+                vakyn_ok = False
+                vakyn_error = str(e)
+                reason = vakyn_error
         if second is None:
             second = self._standin(event, feats)
             second["fallback_reason"] = reason
@@ -167,6 +171,10 @@ class SecondOpinion:
                "local": {k: local.get(k) for k in ("label", "severity", "conf", "escalate", "model")},
                "second": second, "agree": second["label"] == local.get("label") if second["independent"] else None,
                "sent_state": sent}
+        if vakyn_ok is not None:
+            rec["vakyn_ok"] = vakyn_ok
+            if vakyn_error is not None:
+                rec["vakyn_error"] = vakyn_error
         append_line(self.log, rec)
         return rec
 
@@ -179,7 +187,7 @@ class SecondOpinion:
         p = self.standin.ask(feats)
         sig = signals(event.get("co_ppm"), event.get("gas"), event.get("gas_alarm"), event.get("pm25"))
         sev = Assessor._severity(event, sig) if p["label"] == "real_event" else (2 if p["label"] == "sensor_fault" else 1)
-        return {"source": "standin-svm", "model": self.standin.version, "independent": True,
+        return {"source": "standin-svm", "model": self.standin.version, "independent": False,
                 "label": p["label"], "conf": p["conf"],
                 "severity": sev, "severity_source": "rule",
                 "needs_human": p["conf"] < Assessor.ESCALATE_BELOW or sev >= 4}

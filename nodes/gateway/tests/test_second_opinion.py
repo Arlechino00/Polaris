@@ -93,6 +93,7 @@ def test_vakyn_answer_logged_side_by_side(tmp_path, fake_vakyn, standin):
     assert rec["second"]["source"] == "vakyn" and rec["second"]["label"] == "real_event"
     assert rec["second"]["conf"] == 0.91 and rec["second"]["severity"] == 5 and rec["second"]["request_id"] == "req_test_1"
     assert rec["local"]["label"] == local["label"] and rec["agree"] is True and rec["sent_state"] == body["state"]
+    assert rec["vakyn_ok"] is True
     assert json.loads((tmp_path / "second_opinions.jsonl").read_text()) == rec
 
 
@@ -101,7 +102,9 @@ def test_network_off_falls_back_to_svm_and_says_so(tmp_path, standin):
     local, feats = local_view(ENV)
     rec = so.ask({**ENV, "esc_id": "S1-k1-9", "assess": local}, feats)
     assert rec["second"]["source"] == "standin-svm" and "vakyn unreachable" in rec["second"]["fallback_reason"]
-    assert rec["sent_state"] is None  # nothing left the laptop
+    assert rec["second"]["independent"] is False and rec["agree"] is None
+    assert rec["sent_state"] == build_state(ENV)  # audit records the attempted payload even on failure
+    assert rec["vakyn_ok"] is False and "vakyn unreachable" in rec["vakyn_error"]
 
 
 def test_no_key_uses_svm(tmp_path, standin):
@@ -110,6 +113,8 @@ def test_no_key_uses_svm(tmp_path, standin):
     rec = so.ask({**ENV, "esc_id": "S1-k1-9", "assess": local}, feats)
     assert rec["second"]["source"] == "standin-svm" and rec["second"]["fallback_reason"] == "no VAKYN_API_KEY"
     assert rec["second"]["severity_source"] == "rule"
+    assert rec["second"]["independent"] is False and rec["agree"] is None
+    assert rec["sent_state"] is None and "vakyn_ok" not in rec
 
 
 def test_svm_is_a_different_model_with_calibrated_confidence(standin):
