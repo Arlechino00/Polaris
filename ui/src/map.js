@@ -116,21 +116,21 @@ export function createChart(el, { onSelect }) {
   const layers = {
     sat: { on: false, ok: null, msg: 'checking…' },
     terrain: { on: false, ok: null, msg: 'checking…' },
-    rain: { on: false, ok: null, msg: 'off · needs network' },
+    rain: { on: false, ok: null, msg: 'Where it is raining now. Needs internet; switch on to fetch.' },
   }
   const below = 'minor' // context rasters sit under the road hairlines and every data layer
   Promise.all([ready, fetch('/sat/imagery.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, m]) => {
     if (!m) return Object.assign(layers.sat, { ok: false, msg: 'not downloaded: run ui/tools/fetch_imagery.py' })
     map.addSource('sat', { type: 'raster', tiles: ['/sat/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: m.bbox, attribution: m.attribution })
     map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.92 } }, 'water')
-    Object.assign(layers.sat, { ok: true, msg: `${m.source} · ${m.kind}, not current conditions · 10 m, cannot show doors, cars or damage` })
+    Object.assign(layers.sat, { ok: true, src: `${m.source}, ${m.kind}`, msg: 'What is around a pin: buildings, fields, water. An old photo: it cannot show damage, cars or people.' })
   })
   Promise.all([ready, fetch('/terrain/terrain.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, t]) => {
     if (!t) return Object.assign(layers.terrain, { ok: false, msg: 'not built: run ui/tools/build_terrain.py' })
     const [w, s, e, n] = t.bbox
     map.addSource('terrain', { type: 'image', url: '/terrain/hillshade.png', coordinates: [[w, n], [e, n], [e, s], [w, s]] })
     map.addLayer({ id: 'terrain', type: 'raster', source: 'terrain', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } }, below)
-    Object.assign(layers.terrain, { ok: true, msg: `Copernicus DEM GLO-30 shading · ${t.elev_m[0]}–${t.elev_m[1]} m · surface model, includes buildings` })
+    Object.assign(layers.terrain, { ok: true, src: `Copernicus DEM, ${t.elev_m[0]}–${t.elev_m[1]} m`, msg: 'Hills and slopes, like the bluff above the Danube. Spot shelters on steep ground or low by the river. Heights include buildings.' })
   })
 
   // Rain radar is fetched only when switched on: one county-scale tile set (zoom 7 or less), never a point query.
@@ -146,7 +146,7 @@ export function createChart(el, { onSelect }) {
       map.addSource('rain', { type: 'raster', tiles, tileSize: 256, maxzoom: 7, attribution: 'Rain radar © RainViewer' })
       map.addLayer({ id: 'rain', type: 'raster', source: 'rain', paint: { 'raster-opacity': 0.6 } }, 'blocks')
       const age = Math.round((Date.now() / 1000 - frame.time) / 60)
-      Object.assign(layers.rain, { ok: true, at: frame.time, msg: `RainViewer radar · frame ${dtg(new Date(frame.time * 1000).toISOString())} (${hm(new Date(frame.time * 1000).toISOString())} local) · ${age} min old${age > 180 ? ' · STALE' : ''}` })
+      Object.assign(layers.rain, { ok: true, at: frame.time, src: `RainViewer radar, ${dtg(new Date(frame.time * 1000).toISOString())} (${hm(new Date(frame.time * 1000).toISOString())} local), ${age} min old${age > 180 ? ', STALE' : ''}`, msg: 'Where it is raining now. Heavy rain floods basement shelters and soaks people queuing outside.' })
     } catch {
       Object.assign(layers.rain, { ok: false, msg: 'no rain data: offline or the radar service did not answer' })
     }

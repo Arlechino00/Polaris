@@ -126,7 +126,7 @@ function keyHtml() {
   const L = chart?.layers || {}
   const lyr = (id, name, tag) => {
     const x = L[id] || {}
-    return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.msg || '')}</small></span></label>`
+    return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.msg || '')}</small>${x.src ? `<small class="src">${esc(x.src)}</small>` : ''}</span></label>`
   }
   return `<summary><span class="lbl">Map key</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
   <p class="lbl sub">Layers</p>
