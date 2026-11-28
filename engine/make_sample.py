@@ -29,9 +29,9 @@ def place(pid, name, kind, lon, lat, capacity, occupancy, m_lo, m_hi, conf, fres
 
 # One of each status, one stale feed, one medical tent (coordinator build only).
 places = [
-    place("S1", "Shelter S1 (fictional)", "shelter", 28.040, 45.435, 120, 64, 6.0, 10.0, "medium", "LIVE", "ok", None, "LIVE HW"),
-    place("S2", "Shelter S2 (fictional)", "shelter", 28.052, 45.428, 80, 80, 2.0, 5.0, "low", "LIVE", "degraded", "co2_ppm", "LIVE HW"),
-    place("S3", "Shelter S3 (fictional)", "shelter", 28.031, 45.442, 150, 41, 0.0, 0.0, "high", "LIVE", "unusable", "gas", "LIVE HW"),
+    place("S1", "Shelter S1 (fictional)", "shelter", 28.040, 45.435, 120, 64, 6.0, 10.0, "medium", "LIVE", "ok", None, LABEL),
+    place("S2", "Shelter S2 (fictional)", "shelter", 28.052, 45.428, 80, 80, 2.0, 5.0, "low", "LIVE", "degraded", "co2_ppm", LABEL),
+    place("S3", "Shelter S3 (fictional)", "shelter", 28.031, 45.442, 150, 41, 0.0, 0.0, "high", "LIVE", "unusable", "gas", LABEL),
     place("S4", "Shelter S4 (fictional)", "shelter", 28.060, 45.440, 60, None, 1.5, 7.0, "low", "STALE", "degraded", "stale_feed", LABEL),
     place("M1", "Medical tent M1 (fictional)", "medical_tent", 28.046, 45.446, 20, 9, 4.0, 8.0, "medium", "ESTIMATED", "ok", None, LABEL),
 ]
