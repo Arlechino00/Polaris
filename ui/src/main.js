@@ -168,7 +168,7 @@ function keyHtml() {
   <p class="bgnote">${esc(bgNote[0])} <span class="tg">${bgNote[1]}</span></p>
   <p class="lbl sub">Overlays</p>
   ${ovl('fac', 'Facilities', 'REAL DATA')}
-  ${ovl('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}
+  ${state.source?.offline ? '' : ovl('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}
   <p class="lbl sub">Line form</p>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3"/></svg>Live · route clear</div>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3" stroke-dasharray="7 5"/></svg>Estimated · unsure</div>

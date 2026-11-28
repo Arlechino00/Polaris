@@ -328,6 +328,7 @@ function dataApi(server) {
         events: path.relative(ROOT, eventsFile()),
         escalations: path.relative(ROOT, escalationFiles().queue),
         view: PUBLIC_VIEW || req.hideTents ? 'public' : 'coordinator',
+        offline: process.env.CASSINI_OFFLINE === '1', // no rain radar: the console then makes no external request at all
       }))
     }
     next()
