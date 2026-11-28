@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { buildContext, checkPlace } from './src/checks.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const env = (k, d) => path.resolve(ROOT, process.env[k] || d)
@@ -34,6 +35,31 @@ const ESC_FINAL = { confirm: 'real_event', fault: 'sensor_fault', dismiss: 'norm
 const OVERRIDES = path.join(UI_DIR, 'overrides.jsonl')
 const OVR_CODES = new Set(['checked_on_site', 'coordinates_verified', 'no_alternative', 'casualty_collection_point', 'other'])
 const OVR_HOURS = 24
+// The place register (create, bind, retire). Append-only, Vite is the only writer. Medical posts and every phone
+// number live in the restricted file, which a public view never serves.
+const REGISTRY = path.join(UI_DIR, 'registry.jsonl')
+const RESTRICTED = path.join(UI_DIR, 'registry_restricted.jsonl')
+const PHONE = /^\+?[0-9 ]{9,15}$/
+const SHELTER_TYPES = new Set(['basement', 'purpose_built', 'underground', 'other'])
+let checkCtx = null
+function serverChecks(place) {
+  checkCtx ||= buildContext(JSON.parse(fs.readFileSync(path.join(ROOT, 'ui/public/basemap/galati.geojson'), 'utf8')), null)
+  let cordon = null
+  try {
+    cordon = JSON.parse(fs.readFileSync(path.join(iface3Dir(), 'hazard.geojson'), 'utf8')).features?.[0]?.geometry || null
+  } catch { /* no cordon yet */ }
+  let places = []
+  try {
+    places = JSON.parse(fs.readFileSync(path.join(iface3Dir(), 'places.geojson'), 'utf8')).features.map((f) => ({ id: f.properties.id, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))
+  } catch { /* none */ }
+  places = places.concat(readLines(REGISTRY).filter((r) => r.op === 'create').map((r) => ({ id: r.id, lon: r.data.lon, lat: r.data.lat })))
+  return checkPlace(place, { ctx: checkCtx, cordon, places })
+}
+function nextId(prefix) {
+  const n = [...readLines(REGISTRY), ...readLines(RESTRICTED)].filter((r) => r.op === 'create' && r.id.startsWith(prefix)).length + 1
+  return `${prefix}${String(n).padStart(4, '0')}`
+}
+const clean = (v, n = 80) => String(v ?? '').trim().slice(0, n)
 // Medical-tent locations stay out of a public view (PRODUCT.md). The officer console is the coordinator build.
 const PUBLIC_VIEW = process.env.CASSINI_VIEW === 'public'
 
@@ -108,7 +134,7 @@ function readBody(req, res, then) {
   let body = ''
   req.on('data', (c) => {
     body += c
-    if (body.length > 4096) req.destroy()
+    if (body.length > 16384) req.destroy()
   })
   req.on('end', () => {
     try {
@@ -174,6 +200,56 @@ function appendOverride(req, res) {
   })
 }
 
+function appendRegistry(req, res) {
+  readBody(req, res, (d) => {
+    const by = clean(d.by, 60) || 'not recorded'
+    const now = new Date().toISOString()
+    const bad = (msg, code = 400) => send(res, code, JSON.stringify({ error: msg }))
+    const write = (file, rec) => fs.appendFileSync(file, JSON.stringify(rec) + '\n')
+    fs.mkdirSync(UI_DIR, { recursive: true })
+    if (d.op === 'create' && (d.kind === 'shelter' || d.kind === 'medical_tent')) {
+      if (d.kind === 'medical_tent' && PUBLIC_VIEW) return bad('medical posts are coordinator only', 403)
+      const lon = Number(d.lon)
+      const lat = Number(d.lat)
+      const name = clean(d.name)
+      const cap = Number(d.capacity)
+      if (!name || !Number.isFinite(lon) || !Number.isFinite(lat)) return bad('need a name and a pin')
+      if (!Number.isInteger(cap) || cap < 1 || cap > 5000) return bad(d.kind === 'shelter' ? 'capacity must be a whole number from 1 to 5000' : 'stretcher places must be a whole number from 1 to 5000')
+      if (!PHONE.test(clean(d.phone, 20))) return bad('give an on-site phone: digits, spaces and an optional +, 9 to 15 long')
+      const findings = serverChecks({ id: 'NEW', kind: d.kind, lon, lat })
+      const blocked = findings.find((x) => x.rule === 'L1' || x.rule === 'L2' || (d.kind === 'medical_tent' && x.rule === 'L3' && d.function !== 'ccp'))
+      if (blocked) return bad(blocked.text, 409)
+      const id = nextId(d.kind === 'shelter' ? 'P-' : 'T-')
+      const extra = d.kind === 'shelter'
+        ? { type: SHELTER_TYPES.has(d.type) ? d.type : null, area_m2: Number(d.area_m2) || null, exits: Number(d.exits) || null, hours: clean(d.hours, 40) || null,
+            last_inspection: clean(d.last_inspection, 10) || null, step_free: d.step_free === true || d.step_free === 'yes' ? true : d.step_free === 'no' ? false : null, power: clean(d.power, 20) || null }
+        : { function: d.function === 'ccp' ? 'ccp' : 'post', ambulance_access: clean(d.ambulance_access, 60) || null }
+      const rec = { ts: now, op: 'create', id, kind: d.kind, by, label: 'OFFICER ENTRY', verified: false, data: { name, lon, lat, capacity: cap, ...extra }, findings: findings.map((x) => x.rule) }
+      const contact = { ts: now, op: 'contact', id, by, phone: clean(d.phone, 20), keyholder: clean(d.keyholder, 60) || null, phone2: PHONE.test(clean(d.phone2, 20)) ? clean(d.phone2, 20) : null }
+      if (d.kind === 'medical_tent') write(RESTRICTED, rec)
+      else write(REGISTRY, rec)
+      write(RESTRICTED, contact)
+      return send(res, 200, JSON.stringify({ ...rec, findings }))
+    }
+    if (d.op === 'bind') {
+      const nodeId = Number(d.node_id)
+      if (!Number.isInteger(nodeId) || nodeId < 1 || nodeId > 65535) return bad('node id must be a whole number')
+      if (typeof d.place !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(d.place)) return bad('choose the shelter this node is in')
+      const rec = { ts: now, op: 'bind', id: `N-${nodeId}`, node_id: nodeId, place: d.place, by, installer: clean(d.installer, 60) || by }
+      write(REGISTRY, rec)
+      return send(res, 200, JSON.stringify(rec))
+    }
+    if (d.op === 'retire') {
+      if (typeof d.id !== 'string' || !/^[PTN]-[0-9]{1,6}$/.test(d.id)) return bad('only officer-added places and nodes can be retired')
+      if (clean(d.reason, 200).length < 3) return bad('write why it is retired')
+      const rec = { ts: now, op: 'retire', id: d.id, by, reason: clean(d.reason, 200) }
+      write(d.id.startsWith('T-') ? RESTRICTED : REGISTRY, rec)
+      return send(res, 200, JSON.stringify(rec))
+    }
+    return bad('unknown register operation')
+  })
+}
+
 function dataApi(server) {
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')
@@ -194,6 +270,12 @@ function dataApi(server) {
     if (p === '/api/decision' && req.method === 'POST') return appendDecision(req, res)
     if (p === '/api/escalation' && req.method === 'POST') return appendEscalationDecision(req, res)
     if (p === '/api/override' && req.method === 'POST') return appendOverride(req, res)
+    if (p === '/api/registry' && req.method === 'POST') return appendRegistry(req, res)
+    if (p === '/ui/registry.jsonl') return fs.existsSync(REGISTRY) ? readOr404(res, REGISTRY) : send(res, 200, '', 'application/x-ndjson')
+    if (p === '/ui/registry_restricted.jsonl') {
+      if (PUBLIC_VIEW) return send(res, 404, JSON.stringify({ error: 'not available in this view' }))
+      return fs.existsSync(RESTRICTED) ? readOr404(res, RESTRICTED) : send(res, 200, '', 'application/x-ndjson')
+    }
     if (p === '/ui/overrides.jsonl') return fs.existsSync(OVERRIDES) ? readOr404(res, OVERRIDES) : send(res, 200, '', 'application/x-ndjson')
     if (p === '/iface2/escalations.jsonl' || p === '/iface2/officer_decisions.jsonl' || p === '/ui/escalation_decisions.jsonl') {
       const f = p === '/ui/escalation_decisions.jsonl' ? ESC_DECISIONS : escalationFiles()[p.includes('officer') ? 'officer' : 'queue']

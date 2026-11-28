@@ -37,3 +37,5 @@ data/ui/alert_ellipse.json
 ui/public/sat/
 data/ui/overrides.jsonl
 data/ui/escalation_decisions.jsonl
+data/ui/registry.jsonl
+data/ui/registry_restricted.jsonl

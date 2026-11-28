@@ -584,3 +584,28 @@ button:disabled { cursor: progress; opacity: .6; }
 .ovrf { display: grid; gap: 6px; margin-top: 8px; }
 .ovrf select, .ovrf input { min-height: 36px; padding: 0 8px; font: 500 14px/18px var(--sans); color: var(--ink); background: var(--white); border: 1px solid var(--ink-3); border-radius: 6px; }
 .ovrf .btns { margin-top: 2px; }
+
+/* officer register */
+.pm.reg { border: 2.5px dashed var(--ink); }
+.pm.reg.tent { border-radius: 3px; }
+.pm.reg.new { border-style: dashed; background: var(--paper); scale: 1.15; }
+.addbar { display: flex; gap: 8px; margin: 0 0 10px; }
+button.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.card.add { display: grid; gap: 8px; margin-bottom: 12px; }
+.card.add > b { font: 600 17px/22px var(--sans); }
+.card.add label { display: grid; gap: 3px; font: 600 13px/16px var(--cond); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+.card.add input, .card.add select { min-height: 38px; padding: 0 9px; font: 500 15px/20px var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--white); border: 1px solid var(--ink-3); border-radius: 6px; }
+.card.add input:focus-visible, .card.add select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.card.add .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.more-f summary { cursor: pointer; font: 700 13px/28px var(--cond); letter-spacing: .06em; text-transform: uppercase; }
+.more-f[open] { display: grid; gap: 8px; }
+.row-r { display: grid; grid-template-columns: 56px 1fr auto; gap: 4px 10px; align-items: baseline; padding: 8px; border-radius: 6px; cursor: pointer; }
+.row-r:hover { background: rgb(255 255 255 / .6); }
+.row-r b { font: 700 18px/22px var(--cond); }
+.row-r .rn { font: 600 15px/19px var(--sans); }
+.row-r .rn small { display: block; font: 500 13px/17px var(--sans); color: var(--ink-2); }
+.row-r .note { grid-column: 2 / 4; }
+dl.facts { display: grid; gap: 4px; margin-top: 10px; }
+dl.facts div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: baseline; font: 500 15px/20px var(--sans); }
+dl.facts dt { font: 600 13px/18px var(--cond); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+dl.facts dd .small { min-height: 30px; margin-left: 6px; padding: 0 8px; font-size: 13px; }

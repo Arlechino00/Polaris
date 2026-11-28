@@ -10,7 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
 import { initSplit } from './split.js'
-import { decisionCards, escalationCards, minutesBetween, nodesTab, shelterDetail, shelterList } from './rail.js'
+import { addButton, addForm, bindForm, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
 import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
@@ -20,7 +20,7 @@ const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
 const TRUTH_ORDER = ['LIVE HW', 'REAL DATA', 'REPLAY', 'SCENARIO', 'SIMULATED', 'STUB']
 const $ = (id) => document.getElementById(id)
 
-const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null, overrides: [], ctx: null, ovrOpen: null, layerTick: 0 }
+const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null, overrides: [], ctx: null, ovrOpen: null, layerTick: 0, regRows: [], adding: null, addError: null, reveal: null }
 
 async function getJson(url) {
   const r = await fetch(url, { cache: 'no-store' })
@@ -55,6 +55,9 @@ async function poll() {
       Promise.all([getLines('/iface2/officer_decisions.jsonl'), getLines('/ui/escalation_decisions.jsonl')]).then(([a, b]) => [...a, ...b]),
     ])
     state.overrides = await getLines('/ui/overrides.jsonl')
+    state.regRows = [...(await getLines('/ui/registry.jsonl')), ...(await getLines('/ui/registry_restricted.jsonl'))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
+    const binds = foldRegistry(state.regRows).binds // a node bound in the register reports for its shelter
+    state.events = state.events.map((e) => (binds[e.node_id] ? { ...e, node: binds[e.node_id] } : e))
     state.source ||= await getJson('/api/source').catch(() => null)
     state.lastOk = Date.now()
     state.error = null
@@ -63,6 +66,22 @@ async function poll() {
   }
   render()
   setTimeout(poll, POLL_MS)
+}
+
+// The register is an append-only log: fold it into current places, node bindings and contacts.
+function foldRegistry(rows) {
+  const places = {}
+  const binds = {}
+  const contacts = {}
+  for (const r of rows) {
+    if (r.op === 'create') places[r.id] = { ...r.data, id: r.id, kind: r.kind, by: r.by, ts: r.ts }
+    else if (r.op === 'retire') {
+      delete places[r.id]
+      if (r.id.startsWith('N-')) delete binds[r.id.slice(2)]
+    } else if (r.op === 'bind') binds[r.node_id] = r.place
+    else if (r.op === 'contact') contacts[r.id] = r
+  }
+  return { places: Object.values(places), binds, contacts }
 }
 
 // Everything the screen shows, derived from the files. Pure, so render() can skip unchanged frames.
@@ -81,9 +100,13 @@ function viewModel() {
   const staleMin = {}
   for (const p of places) if (p.freshness === 'STALE' && lastRx[p.id]) staleMin[p.id] = minutesBetween(lastRx[p.id], now)
   const reqs = f.assignment.evacuation_requests || []
+  const reg = foldRegistry(state.regRows)
   const pins = (f.places.features || []).map((x) => ({ id: x.properties.id, kind: x.properties.kind, lon: x.geometry.coordinates[0], lat: x.geometry.coordinates[1] }))
+    .concat(reg.places.map((p) => ({ id: p.id, kind: p.kind, lon: p.lon, lat: p.lat })))
   const world = { ctx: state.ctx, cordon: f.hazard.features?.[0]?.geometry || null, places: pins }
   const findings = state.ctx ? Object.fromEntries(pins.map((p) => [p.id, applyOverrides(checkPlace(p, world), state.overrides, p.id)])) : {}
+  const a = state.adding
+  const addFindings = a?.lon != null && state.ctx ? checkPlace({ id: 'NEW', kind: a.kind, lon: a.lon, lat: a.lat }, world) : []
   const lastEnvBy = {}
   for (const e of state.events) if (e.type === 'shelter_env') lastEnvBy[e.node] = e
   const alarm = Object.fromEntries(places.map((p) => [p.id, sensorAlarm(lastEnvBy[p.id])]))
@@ -91,7 +114,8 @@ function viewModel() {
   // The gateway appends an update line under the same id while an escalation is open: one card per id, latest evidence.
   const escalations = [...new Map(state.escalations.map((e) => [e.id, e])).values()]
   return {
-    findings, alarm, ovrOpen: state.ovrOpen,
+    findings, alarm, ovrOpen: state.ovrOpen, reg, adding: state.adding, addFindings, addError: state.addError, reveal: state.reveal,
+    coordinator: state.source?.view !== 'public',
     escalations,
     escDecided,
     escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
@@ -177,7 +201,7 @@ let lastKey = ''
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.regRows.length, state.adding, state.addError, state.reveal, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -213,18 +237,21 @@ function render() {
   }
   destroyCharts()
   if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html
-  if (state.tab === 'nodes') $('p-nodes').innerHTML = nodes.html
+  if (state.tab === 'nodes') $('p-nodes').innerHTML = nodes.html + bindForm(v)
   if (state.tab === 'shelters') {
-    if (state.sel && v.byId[state.sel]) {
+    const regDet = state.sel && !v.byId[state.sel] ? registryDetail(v, state.sel) : null
+    if (state.adding) $('p-shelters').innerHTML = addForm(v)
+    else if (regDet) $('p-shelters').innerHTML = regDet
+    else if (state.sel && v.byId[state.sel]) {
       const det = shelterDetail(v, state.sel)
       $('p-shelters').innerHTML = det.html
       drawCharts($('p-shelters'), det.series)
-    } else $('p-shelters').innerHTML = shelterList(v)
+    } else $('p-shelters').innerHTML = addButton(v) + shelterList(v) + registryList(v)
   }
 
   const assigned = new Set(state.files.assignment.flows.filter((x) => x.place).map((x) => x.block))
   const related = new Set((v.flowsTo[state.sel] || []).map((x) => x.block))
-  chart.update({ ...state.files, ellipse: state.ellipse, assigned, related, sel: state.sel }).then(() => {
+  chart.update({ ...state.files, ellipse: state.ellipse, assigned, related, sel: state.sel, registry: v.reg.places, addingPin: state.adding?.lon != null ? state.adding : null }).then(() => {
     if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus()
   })
 }
@@ -324,11 +351,57 @@ async function saveOverride(form) {
   state.pending = null
   render()
 }
-document.addEventListener('submit', (e) => {
-  const form = e.target.closest('[data-ovr-form]')
-  if (!form) return
+async function registryPost(body, key) {
+  state.pending = key
+  state.decisionError = null
+  state.addError = null
+  render()
+  try {
+    const r = await fetch('/api/registry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const rec = await r.json()
+    if (!r.ok) throw new Error(rec.error || `server answered ${r.status}`)
+    state.regRows = [...state.regRows, rec]
+    return rec
+  } catch (err) {
+    if (key === 'add') state.addError = `Not saved: ${err.message}`
+    else state.decisionError = { place: key, msg: `Not saved: ${err.message}` }
+    return null
+  } finally {
+    state.pending = null
+    render()
+  }
+}
+function stopAdding() {
+  state.adding = null
+  state.addError = null
+  chart.setPick(null)
+  render()
+}
+document.addEventListener('submit', async (e) => {
+  const ovr = e.target.closest('[data-ovr-form]')
+  const add = e.target.closest('[data-add-form]')
+  const bind = e.target.closest('[data-bind-form]')
+  const retire = e.target.closest('[data-retire]')
+  if (!ovr && !add && !bind && !retire) return
   e.preventDefault()
-  saveOverride(form)
+  if (ovr) return saveOverride(ovr)
+  const data = Object.fromEntries(new FormData(e.target))
+  if (add) {
+    const rec = await registryPost({ op: 'create', kind: state.adding.kind, lon: state.adding.lon, lat: state.adding.lat, ...data, capacity: Number(data.capacity) }, 'add')
+    if (rec) {
+      state.adding = null
+      state.sel = rec.id
+      render()
+    }
+  }
+  if (bind) registryPost({ op: 'bind', ...data, node_id: Number(data.node_id) }, 'bind')
+  if (retire) {
+    const rec = await registryPost({ op: 'retire', id: retire.dataset.retire, reason: data.reason }, `retire:${retire.dataset.retire}`)
+    if (rec) {
+      state.sel = null
+      render()
+    }
+  }
 })
 document.addEventListener('change', async (e) => {
   const box = e.target.closest('[data-layer]')
@@ -339,6 +412,25 @@ document.addEventListener('change', async (e) => {
 })
 
 document.addEventListener('click', (e) => {
+  const add = e.target.closest('[data-add]')
+  if (add) {
+    state.adding = { kind: add.dataset.add }
+    state.sel = null
+    chart.setPick((ll) => {
+      state.adding = { ...state.adding, lon: ll.lng, lat: ll.lat }
+      chart.setPick(null)
+      render()
+    })
+    return render()
+  }
+  if (e.target.closest('[data-add-cancel]')) return stopAdding()
+  const rv = e.target.closest('[data-reveal]')
+  if (rv) {
+    state.reveal = state.reveal === rv.dataset.reveal ? null : rv.dataset.reveal
+    clearTimeout(state.revealTimer)
+    if (state.reveal) state.revealTimer = setTimeout(() => { state.reveal = null; render() }, 15000) // phones stay masked on the projector
+    return render()
+  }
   const bg = e.target.closest('[data-bg]')
   if (bg) {
     chart.setBackground(bg.dataset.bg).then(() => { state.layerTick++; render() })
@@ -369,6 +461,7 @@ document.addEventListener('click', (e) => {
   if (s) select(s.dataset.sel)
 })
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.adding) return stopAdding()
   if (e.key === 'Escape' && state.sel) {
     state.sel = null
     return render()
@@ -378,7 +471,7 @@ document.addEventListener('keydown', (e) => {
     const i = order.indexOf(e.target.dataset.tab) + (e.key === 'ArrowRight' ? 1 : -1)
     return setTab(order[(i + order.length) % order.length], true)
   }
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row-s, .nrow[data-sel]')) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row-s, .row-r, .nrow[data-sel]')) {
     e.preventDefault()
     select(e.target.dataset.sel)
   }

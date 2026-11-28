@@ -343,3 +343,96 @@ export function nodesTab(v) {
     : '<p class="quiet">No node has reported in this event log.</p>'
   return { html: `<h3>Needs attention <small>${items.length || ''}</small></h3>${attention}${table}`, count: items.length }
 }
+
+// ---------------------------------------------------------------- officer register (create, bind, retire)
+const KINDS = { shelter: 'Shelter', medical_tent: 'Medical post' }
+const mask = (phone, open) => (!phone ? '–' : open ? phone : `•••• ${phone.replace(/\D/g, '').slice(-3)}`)
+
+export function addButton(v) {
+  if (v.adding) return ''
+  return `<div class="addbar"><button type="button" class="pri small" data-add="shelter">Add a shelter</button>${v.coordinator ? '<button type="button" class="small" data-add="medical_tent">Add a medical post</button>' : ''}</div>`
+}
+
+// Quick add first (name, pin, capacity, phone); the full register sits behind one disclosure.
+export function addForm(v) {
+  const a = v.adding
+  if (!a) return ''
+  if (a.lon == null) {
+    return `<div class="card add"><b>${KINDS[a.kind]}: click the map where the entrance is</b><p class="fine">Esc or Cancel to stop.</p><div class="btns"><button type="button" data-add-cancel>Cancel</button></div></div>`
+  }
+  const med = a.kind === 'medical_tent'
+  const checks = (v.addFindings || []).map((x) => `<li><b class="sev s-${x.sev.toLowerCase()}">${x.sev}</b><span>${esc(x.text)}</span></li>`).join('')
+  const err = v.addError ? `<p class="note warn">${esc(v.addError)}</p>` : ''
+  return `<form class="card add" data-add-form>
+    <b>New ${KINDS[a.kind].toLowerCase()} · ${a.lat.toFixed(5)}, ${a.lon.toFixed(5)}</b>
+    <label>Name<input name="name" required maxlength="80" placeholder="${med ? 'PMA Faleza' : 'Școala 24, basement'}"></label>
+    <div class="two"><label>${med ? 'Stretcher places' : 'Capacity (people)'}<input name="capacity" required inputmode="numeric" pattern="[0-9]{1,4}"></label>
+      <label>On-site phone<input name="phone" required inputmode="tel" placeholder="+40 7xx xxx xxx"></label></div>
+    ${med ? `<label>Use<select name="function"><option value="post">Advanced medical post</option><option value="ccp">Casualty collection point (may sit in the cordon)</option></select></label>` : ''}
+    <details class="more-f"><summary>Full register (optional)</summary>
+      ${med ? '<label>Ambulance access<input name="ambulance_access" maxlength="60" placeholder="turning loop on Str. ..."></label>' : `
+      <div class="two"><label>Type<select name="type"><option value="">–</option><option value="basement">Basement under a block</option><option value="purpose_built">Purpose-built</option><option value="underground">Underground</option><option value="other">Other</option></select></label>
+        <label>Exits<input name="exits" inputmode="numeric" pattern="[0-9]{1,2}"></label></div>
+      <div class="two"><label>Area (m²)<input name="area_m2" inputmode="numeric" pattern="[0-9]{1,6}"></label>
+        <label>Last inspection<input name="last_inspection" placeholder="2025-10 or never"></label></div>
+      <div class="two"><label>Key holder<input name="keyholder" maxlength="60"></label><label>Second phone<input name="phone2" inputmode="tel"></label></div>
+      <div class="two"><label>Open hours<input name="hours" maxlength="40" placeholder="24/7, or key in 15 min"></label>
+        <label>Step-free access<select name="step_free"><option value="">–</option><option value="yes">Yes</option><option value="no">No</option></select></label></div>
+      <label>Power<select name="power"><option value="">–</option><option value="grid">Grid</option><option value="generator">Generator</option><option value="none">None</option></select></label>`}
+    </details>
+    <label>Entered by<input name="by" maxlength="60" placeholder="your name"></label>
+    ${checks ? `<p class="lbl">Location checks</p><ul class="chk">${checks}</ul>` : '<p class="fine">No location rule fired for this pin.</p>'}
+    ${err}<div class="btns"><button class="pri" type="submit"${v.pending === 'add' ? ' disabled' : ''}>Save · OFFICER ENTRY</button><button type="button" data-add-cancel>Cancel</button></div>
+  </form>`
+}
+
+export function registryList(v) {
+  const rows = v.reg.places
+  if (!rows.length) return ''
+  return `<h3>Officer-added <small>UNVERIFIED · not in the engine's assignment yet</small></h3>${rows.map((p) => {
+    const f = (v.findings[p.id] || []).find((x) => x.sev !== 'NOTE' && !x.override)
+    return `<div class="row-r" role="button" tabindex="0" data-sel="${esc(p.id)}" data-k="row:${esc(p.id)}">
+      <b>${esc(p.id)}</b><span class="rn">${esc(p.name)}<small>${KINDS[p.kind]} · ${p.capacity} ${p.kind === 'shelter' ? 'people' : 'stretchers'}${p.function === 'ccp' ? ' · casualty collection point' : ''}</small></span><span class="tg">OFFICER ENTRY</span>
+      ${f ? `<p class="note warn">Location · ${esc(f.sev)}: ${esc(f.text)}</p>` : ''}</div>`
+  }).join('')}`
+}
+
+export function registryDetail(v, id) {
+  const p = v.reg.places.find((x) => x.id === id)
+  if (!p) return null
+  const c = v.reg.contacts[id] || {}
+  const open = v.reveal === id
+  const row = (k, val) => (val == null || val === '' ? '' : `<div><dt>${k}</dt><dd>${val}</dd></div>`)
+  const retireErr = v.decisionError?.place === `retire:${id}` ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
+  return `<div class="det">
+    <button type="button" class="back" data-back data-k="back"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>All shelters</button>
+    <div class="dh"><b>${esc(p.id)}</b><span class="tg">OFFICER ENTRY</span><span class="tg">UNVERIFIED</span></div>
+    <p class="nm">${esc(p.name)} · ${KINDS[p.kind]}${p.function === 'ccp' ? ' · casualty collection point' : ''}</p>
+    <p class="note">Not in the engine's assignment yet: no time margin or arrivals until ENGINE-1 reads the register.</p>
+    <dl class="facts">
+      ${row(p.kind === 'shelter' ? 'Capacity' : 'Stretchers', esc(p.capacity))}
+      ${row('On-site phone', `${esc(mask(c.phone, open))} <button type="button" class="small" data-reveal="${esc(id)}">${open ? 'Hide' : 'Show for 15 s'}</button>`)}
+      ${row('Key holder', c.keyholder ? `${esc(c.keyholder)}${c.phone2 ? ` · ${esc(mask(c.phone2, open))}` : ''}` : 'not recorded')}
+      ${row('Type', esc(p.type))}${row('Exits', esc(p.exits))}${row('Area', p.area_m2 ? `${esc(p.area_m2)} m²` : null)}
+      ${row('Open hours', esc(p.hours))}${row('Step-free', p.step_free == null ? null : p.step_free ? 'yes' : 'no')}${row('Power', esc(p.power))}
+      ${row('Last inspection', esc(p.last_inspection))}${row('Ambulance access', esc(p.ambulance_access))}
+      ${row('Entered', `${when(p.ts)} by ${esc(p.by)}`)}
+    </dl>
+    ${locationChecks(p, v)}
+    <h3>Retire</h3>
+    <form class="ovrf" data-retire="${esc(id)}"><input name="reason" required minlength="3" maxlength="200" placeholder="Why (closed, flooded, duplicate of S2...)"><div class="btns"><button type="submit">Retire ${esc(id)}</button></div>${retireErr}</form>
+  </div>`
+}
+
+export function bindForm(v) {
+  const err = v.decisionError?.place === 'bind' ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
+  const opts = v.places.filter((p) => p.kind === 'shelter').concat(v.reg.places.filter((p) => p.kind === 'shelter'))
+  const binds = Object.entries(v.reg.binds)
+  return `<h3>Bind a node to a shelter</h3>
+    <form class="card add" data-bind-form><div class="two"><label>Node id<input name="node_id" required inputmode="numeric" pattern="[0-9]{1,5}"></label>
+      <label>Shelter<select name="place">${opts.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.name || '')}</option>`).join('')}</select></label></div>
+      <label>Installer<input name="installer" maxlength="60" placeholder="name"></label>
+      <p class="fine">After install, run the door test: the node's first door event confirms the binding.</p>
+      ${err}<div class="btns"><button class="pri" type="submit">Bind node</button></div></form>
+    ${binds.length ? `<ul class="evl">${binds.map(([n, pl]) => `<li><span class="t">node ${esc(n)}</span><span><b>bound to ${esc(pl)}</b></span></li>`).join('')}</ul>` : ''}`
+}

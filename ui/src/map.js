@@ -335,6 +335,18 @@ export function createChart(el, { onSelect }) {
       add(midpoint(f.path), `${esc(who)} · ${f.walk_min != null ? `${Math.round(f.walk_min)} min` : ''}`, { pri: 1, place: AROUND(10), cls: 'tag-map rel walk' })
     }
 
+    // officer-added places: a dashed ring (estimated line form) until the engine knows them
+    for (const p of view.registry || []) {
+      const node = add([p.lon, p.lat], `<span>${esc(p.id.replace(/^([PT])-0*/, '$1'))}</span>`, {
+        tag: 'button', pri: 0, cls: `pm reg${p.kind === 'medical_tent' ? ' tent' : ''}${sel === p.id ? ' sel' : ''}`,
+        label: `${p.id} ${p.name}, officer entry, unverified`, onClick: () => onSelect(p.id),
+      })
+      node.type = 'button'
+      node.dataset.k = `pm:${p.id}`
+      add([p.lon, p.lat], `${esc(p.name)}<small>OFFICER ENTRY · UNVERIFIED</small>`, { pri: 3, place: BELOW(22), cls: `tag-map${sel === p.id ? ' rel' : ''}` })
+    }
+    if (view.addingPin) add([view.addingPin.lon, view.addingPin.lat], '<span>NEW</span>', { pri: 0, cls: 'pm reg new' })
+
     if (layers.fac.on) {
       for (const f of layers.fac.data || []) {
         const p = f.properties
@@ -374,5 +386,13 @@ export function createChart(el, { onSelect }) {
     if (f && !map.getBounds().contains(f.geometry.coordinates)) map.easeTo({ center: f.geometry.coordinates, duration: 250 })
   }
 
-  return { update, focus, map, layers, setBackground, setOverlay }
+  // pick mode: the next map click places a pin (adding a shelter or a medical post)
+  let pick = null
+  map.on('click', (e) => pick && pick(e.lngLat))
+  function setPick(fn) {
+    pick = fn
+    map.getCanvas().style.cursor = fn ? 'crosshair' : ''
+  }
+
+  return { update, focus, map, layers, setBackground, setOverlay, setPick }
 }
