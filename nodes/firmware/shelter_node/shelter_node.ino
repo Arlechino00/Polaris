@@ -15,6 +15,7 @@
 #include "config.h"
 #include "src/counter.h"
 #include "src/frame.h"
+#include "src/sensors.h"
 
 #if __has_include("node_secrets.h")
 #include "node_secrets.h"
@@ -174,16 +175,16 @@ static void poll_co() {
     uint8_t c = Serial0.read();
     rx_co++;
     if (n == 0 && c != 0xFF) continue;
+    if (n == 1 && c != 0x86) {  // not a ZE03 gas frame: resync, keeping a new start byte
+      n = c == 0xFF ? 1 : 0;
+      continue;
+    }
     b[n++] = c;
     if (n < 9) continue;
     n = 0;
-    uint8_t sum = 0;
-    for (int i = 1; i < 8; i++) sum += b[i];
-    if ((uint8_t)(~sum + 1) != b[8]) continue;
-    uint32_t raw = (uint32_t)b[4] << 8 | b[5];
-    uint8_t dec = b[3] <= 3 ? b[3] : 0;
-    while (dec--) raw /= 10;
-    r.co_ppm = raw > 0xFFFF ? 0xFFFF : raw;
+    uint16_t ppm;
+    if (!ze03_parse(b, &ppm)) continue;  // src/sensors.h: FF 86 conc_hi conc_lo gas_id decimals ...
+    r.co_ppm = ppm;
     r.co_ok = true;
     r.co_ms = millis();
   }
@@ -235,13 +236,11 @@ static void poll_pms() {
     b[n++] = c;
     if (n < 32) continue;
     n = 0;
-    uint16_t sum = 0;
-    for (int i = 0; i < 30; i++) sum += b[i];
-    if (sum != (uint16_t)(b[30] << 8 | b[31]) || (b[2] << 8 | b[3]) != 28) continue;
-    auto w16 = [&](int i) { return (uint16_t)(b[4 + 2 * i] << 8 | b[5 + 2 * i]); };
-    r.pm25 = w16(4);
-    r.temp_x10 = (int16_t)w16(9);
-    uint16_t rh10 = w16(10);
+    uint16_t pm25, rh10;
+    int16_t t10;
+    if (!pms5003t_parse(b, &pm25, &t10, &rh10)) continue;  // src/sensors.h: PM2.5 word 4, T word 10, RH word 11
+    r.pm25 = pm25;
+    r.temp_x10 = t10;
     r.rh = rh10 / 10 > 100 ? 100 : rh10 / 10;
     r.pms_ok = true;
     r.pms_ms = millis();
