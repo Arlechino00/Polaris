@@ -4,8 +4,9 @@
  "version": 1,
  "label": "SCENARIO",
  "files": [
-  "alert_ellipse.json",
   "assignment.json",
+  "blocks.geojson",
+  "hazard.geojson",
   "places.geojson",
   "routes.geojson"
  ]

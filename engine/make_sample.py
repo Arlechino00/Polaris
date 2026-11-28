@@ -62,18 +62,30 @@ routes = {"type": "FeatureCollection", "features": [
     seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY"),
 ]}
 
-# Placeholder codes; owner of the real ellipse fit is open on the board (ENGINE-1 question).
-alert_ellipse = {
-    "generated_at": NOW, "label": LABEL,
-    "camf": {"centre_lat": 45.436, "centre_lon": 28.044, "semi_major_code": 10, "semi_minor_code": 7, "azimuth_code": 40},
-    "pop_alerted_outside": 3400, "blocks_missed": ["B04"],
-}
+def square(lon, lat, d=0.004):
+    return [[[lon - d, lat - d], [lon + d, lat - d], [lon + d, lat + d], [lon - d, lat + d], [lon - d, lat - d]]]
+
+
+# Ingredients for UI-1's CAMF ellipse (IFACE-3 ellipse split): blocks + hazard area.
+blocks = {"type": "FeatureCollection", "features": [
+    {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": square(lon, lat)},
+     "properties": {"id": bid, "pop": pop, "label": LABEL}}
+    for bid, lon, lat, pop in [("B01", 28.036, 45.432, 30), ("B02", 28.030, 45.440, 26),
+                               ("B03", 28.056, 45.432, 22), ("B04", 28.070, 45.450, 12)]
+]}
+
+hazard = {"type": "FeatureCollection", "features": [
+    {"type": "Feature",
+     "geometry": {"type": "Polygon", "coordinates": square(28.033, 45.441, 0.006)},
+     "properties": {"source": "fictional debris cordon", "label": LABEL, "issued_at": NOW}},
+]}
 
 files = {
     "places.geojson": {"type": "FeatureCollection", "features": places},
     "assignment.json": assignment,
     "routes.geojson": routes,
-    "alert_ellipse.json": alert_ellipse,
+    "blocks.geojson": blocks,
+    "hazard.geojson": hazard,
 }
 
 # Self-check: required IFACE-3 fields and enums.
@@ -90,6 +102,8 @@ for f in places:
 assert all(r["properties"]["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} for r in routes["features"])
 unusable = {f["properties"]["id"] for f in places if f["properties"]["status"] == "unusable"}
 assert not any(fl["place"] in unusable for fl in assignment["flows"]), "flow into unusable place"
+assert all(isinstance(b["properties"]["pop"], int) for b in blocks["features"])
+assert {"source", "label", "issued_at"} <= hazard["features"][0]["properties"].keys()
 
 os.makedirs(OUT, exist_ok=True)
 
