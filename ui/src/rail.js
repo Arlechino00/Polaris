@@ -45,7 +45,7 @@ export function decisionCards(v) {
       const held = last?.action === 'hold' ? `<p class="done">Held ${when(last.ts)}<small>On ${dtg(last.engine_generated_at)} data. You can still approve.</small></p>` : ''
       const err = v.decisionError?.place === r.place ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
       const busy = v.pending === r.place ? ' disabled' : ''
-      foot = `${held}${err}<div class="btns">
+      foot = !v.write ? `${held}<p class="quiet wait">Waiting for an officer.</p>` : `${held}${err}<div class="btns">
         <button class="pri" data-act="approve" data-place="${esc(r.place)}" data-reason="${esc(r.reason)}"${busy}>Approve evacuation</button>
         ${last?.action === 'hold' ? '' : `<button data-act="hold" data-place="${esc(r.place)}" data-reason="${esc(r.reason)}"${busy}>Hold</button>`}
       </div>`
@@ -80,11 +80,11 @@ export function escalationCards(v) {
     return `<div class="card esc"><div class="dt"><b>${esc(ev.node)} · ${esc(WHAT[ev.type] || String(ev.type).replaceAll('_', ' '))}</b><span>${hmz(e.rx_ts)}</span></div>
       <p class="model">Model reads <b>${esc(READS[a.label] || a.label || 'unknown')}</b> · severity ${esc(a.severity ?? '–')}/5${votes}</p>
       <p class="proof"><em>PROOF</em><span>${esc((a.reasons || []).join(' · ') || 'no reasons given')}</span></p>${err}
-      <div class="btns three">
+      ${!v.write ? '<p class="quiet wait">Waiting for an officer.</p></div>' : `<div class="btns three">
         <button data-esc="confirm" data-id="${esc(e.id)}"${busy}>Real event</button>
         <button data-esc="fault" data-id="${esc(e.id)}"${busy}>Sensor fault</button>
         <button data-esc="dismiss" data-id="${esc(e.id)}"${busy}>Nothing</button>
-      </div></div>`
+      </div></div>`}`
   }).join('')
   const log = Object.values(v.escDecided).sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
   const logHtml = log.length
@@ -274,7 +274,7 @@ function locationChecks(p, v) {
       tail = `<form class="ovrf" data-ovr-form="${esc(key)}"><select name="code" aria-label="Reason">${codes.map(([c, t]) => `<option value="${c}">${esc(t)}</option>`).join('')}</select>
         <input name="text" maxlength="200" placeholder="Details (needed for Other)" aria-label="Details">
         <div class="btns"><button class="pri" type="submit">Override for 24 h</button><button type="button" data-ovr-cancel>Cancel</button></div>${err}</form>`
-    } else if (x.sev !== 'NOTE') {
+    } else if (x.sev !== 'NOTE' && v.write) {
       tail = `<button type="button" class="ovr" data-ovr="${esc(key)}">Override with a reason</button>`
     }
     return `<li class="${x.override ? 'done-o' : ''}"><b class="sev s-${x.sev.toLowerCase()}">${x.sev}${x.override ? ' · overridden' : ''}</b><span>${esc(x.text)}<small>${esc(x.source)}</small>${tail}</span></li>`
@@ -349,7 +349,7 @@ const KINDS = { shelter: 'Shelter', medical_tent: 'Medical post' }
 const mask = (phone, open) => (!phone ? '–' : open ? phone : `•••• ${phone.replace(/\D/g, '').slice(-3)}`)
 
 export function addButton(v) {
-  if (v.adding) return ''
+  if (v.adding || !v.write) return ''
   return `<div class="addbar"><button type="button" class="pri small" data-add="shelter">Add a shelter</button>${v.coordinator ? '<button type="button" class="small" data-add="medical_tent">Add a medical post</button>' : ''}</div>`
 }
 
