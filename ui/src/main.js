@@ -119,7 +119,7 @@ function truthLabels() {
 
 function layerLabel(fc, keys = ['label']) {
   const vals = new Set((fc?.features || []).flatMap((x) => keys.map((k) => x.properties[k]).filter(Boolean)))
-  return `<span class="tgs">${[...vals].map((v) => `<span class="tg">${esc(v)}</span>`).join('') || '<span class="tg">–</span>'}</span>`
+  return vals.size ? `<span class="tgs">${[...vals].map((v) => `<span class="tg">${esc(v)}</span>`).join('')}</span>` : '<span class="none">none</span>'
 }
 
 function keyHtml() {
@@ -150,8 +150,8 @@ function keyHtml() {
     <div class="row">Shelters ${layerLabel(f.places)}</div>
     <div class="row">Routes ${layerLabel(f.routes, ['source', 'label'])}</div>
     <div class="row">Cordon ${layerLabel(f.hazard)}</div>
-    ${walk ? `<div class="row">Walk times <span class="tg">${walk.includes('STUB') ? 'STUB' : 'REAL DATA'}</span></div>` : ''}
-    <div class="row">Basemap <span class="tg">REAL DATA</span></div>
+    ${walk ? `<div class="row">Walk times <span class="tgs"><span class="tg">${walk.includes('STUB') ? 'STUB' : 'REAL DATA'}</span></span></div>` : ''}
+    <div class="row">Basemap <span class="tgs"><span class="tg">REAL DATA</span></span></div>
   </div>
   <div class="layers codes">
     <p class="lbl">Codes</p>

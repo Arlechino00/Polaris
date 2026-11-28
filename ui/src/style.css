@@ -115,9 +115,12 @@ h1 { font: 600 22px/26px var(--sans); white-space: nowrap; }
 .key .row { display: flex; align-items: center; gap: 10px; font: 500 14px/22px var(--sans); }
 .key .row svg, .key .hk { flex: none; }
 .key .hk { width: 34px; height: 6px; background: var(--hatch); box-shadow: 0 0 0 1px var(--ink); }
-.key .layers { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
-.key .layers .row { justify-content: space-between; align-items: flex-start; }
-.key .layers .row .tgs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.key .layers { display: grid; row-gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Layer rows: name left, truth tags in one left-aligned column so their edges line up. */
+.key .layers .row { display: grid; grid-template-columns: 1fr 92px; column-gap: 12px; min-height: 24px; }
+.key .tgs { display: flex; flex-wrap: wrap; gap: 4px; }
+.key .none { font: 500 13px/20px var(--sans); color: var(--ink-2); }
+.key .codes { row-gap: 2px; }
 
 .strip {
   display: flex;
