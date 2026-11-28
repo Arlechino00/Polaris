@@ -10,6 +10,7 @@ shortcut: margins are scenario constants scaled by status/staleness, not a Hawke
 Thresholds are placeholders to verify before pitching.
 """
 import argparse
+import functools
 import json
 import math
 import os
@@ -37,11 +38,52 @@ def iso(dt):
     return dt.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def walk_min(a, b):
+def line_min(a, b):
     lat = math.radians((a["lat"] + b["lat"]) / 2)
     dx = (a["lon"] - b["lon"]) * 111.32 * math.cos(lat)
     dy = (a["lat"] - b["lat"]) * 110.57
-    return math.hypot(dx, dy) * DETOUR / WALK_KMH * 60
+    return math.hypot(dx, dy) / WALK_KMH * 60
+
+
+# Walk graph from engine/walkgraph.py (OSM + DEM, Tobler). Missing file -> STUB straight line x DETOUR.
+WALK_GRAPH = os.environ.get("WALK_GRAPH", os.path.join(os.path.dirname(HERE), "data", "build", "walk_galati.pkl"))
+_graph, _dist = None, {}
+
+
+def _load_graph():
+    global _graph
+    if _graph is None:
+        _graph = False
+        if os.path.exists(WALK_GRAPH):
+            import pickle
+            with open(WALK_GRAPH, "rb") as fh:
+                _graph = pickle.load(fh)  # own build output, not untrusted input
+    return _graph
+
+
+@functools.lru_cache(maxsize=4096)
+def _snap(lon, lat):
+    # shortcut: linear scan (~10k nodes, cached per point); upgrade to a KD-tree for a county graph
+    G = _graph
+    n = min(G.nodes, key=lambda k: (G.nodes[k]["x"] - lon) ** 2 + (G.nodes[k]["y"] - lat) ** 2)
+    return n, line_min({"lon": lon, "lat": lat}, {"lon": G.nodes[n]["x"], "lat": G.nodes[n]["y"]})
+
+
+def walk_model():
+    return "OSM walk graph + Tobler (DEM)" if _load_graph() else "STUB straight line x1.3"
+
+
+def walk_min(a, b):
+    """Walking minutes from a to b; b is a place, so its Dijkstra tree is cached across solves."""
+    G = _load_graph()
+    if not G:
+        return line_min(a, b) * DETOUR
+    na, ma = _snap(a["lon"], a["lat"])
+    nb, mb = _snap(b["lon"], b["lat"])
+    if nb not in _dist:
+        _dist[nb] = nx.single_source_dijkstra_path_length(G, nb, cutoff=120, weight="min")
+    d = _dist[nb].get(na)
+    return math.inf if d is None else d + ma + mb
 
 
 def read_events(path):
@@ -225,7 +267,7 @@ def run_once(events_path, scenario_path, out_dir, now=None):
     files = {
         "places.geojson": {"type": "FeatureCollection", "features": list(places.values())},
         "assignment.json": {"generated_at": gen, "label": lbl, "solver": "networkx min_cost_flow",
-                            "walk_model": "STUB straight-line", "flows": flows, "evacuation_requests": evac},
+                            "walk_model": walk_model(), "flows": flows, "evacuation_requests": evac},
         "routes.geojson": {"type": "FeatureCollection", "features": routes},
         "blocks.geojson": {"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [block_square(b)]},
@@ -240,7 +282,7 @@ def run_once(events_path, scenario_path, out_dir, now=None):
     ms = round((time.perf_counter() - t0) * 1000, 1)
     write_atomic(os.path.join(out_dir, "manifest.json"),
                  {"generated_at": gen, "iface": "IFACE-3", "version": 1, "label": lbl,
-                  "files": sorted(files), "solve_ms": ms, "events_read": len(events)})
+                  "files": sorted(files), "solve_ms": ms, "events_read": len(events), "walk_model": walk_model()})
     return ms
 
 
