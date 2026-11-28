@@ -2,6 +2,7 @@
 // Labels and markers are DOM elements, so they use the bundled fonts and need no glyph server.
 import * as maplibregl from 'maplibre-gl'
 import { dtg, esc, hm, margin } from './fmt.js'
+import { createDrone } from './drone.js'
 
 const INK = '#12324A'
 const MAG = '#B0257D'
@@ -110,9 +111,16 @@ export function createChart(el, { onSelect, onSite }) {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
 
   const ready = new Promise((resolve) => map.on('load', resolve))
+  let drone = null
   ready.then(() => {
     for (const s of ['blocks', 'hazard', 'ellipse', 'routes', 'paths', 'corridors']) map.addSource(s, { type: 'geojson', data: EMPTY })
     for (const l of DATA_LAYERS) map.addLayer(l)
+    // the recon drone's breadcrumbs (dotted) and its line to the current target (thin dashed)
+    for (const s of ['drone-trail', 'drone-aim']) map.addSource(s, { type: 'geojson', data: EMPTY })
+    map.addLayer({ id: 'drone-trail', type: 'line', source: 'drone-trail', layout: { 'line-cap': 'round' }, paint: { 'line-color': INK, 'line-width': 2, 'line-opacity': 0.5, 'line-dasharray': [0.1, 2.2] } })
+    map.addLayer({ id: 'drone-aim', type: 'line', source: 'drone-aim', paint: { 'line-color': INK, 'line-width': 1.5, 'line-opacity': 0.6, 'line-dasharray': [4, 3] } })
+    const line = (c) => fc(c && c.length > 1 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: c }, properties: {} }] : [])
+    drone = createDrone(map, maplibregl, { onTrail: (c) => map.getSource('drone-trail')?.setData(line(c)), onAim: (c) => map.getSource('drone-aim')?.setData(line(c)) })
   })
 
   // ---- context: one background (chart, satellite or terrain) and two overlays (facilities, rain); all opt-in
@@ -418,5 +426,6 @@ export function createChart(el, { onSelect, onSite }) {
     map.getCanvas().style.cursor = fn ? 'crosshair' : ''
   }
 
-  return { update, focus, map, layers, setBackground, setOverlay, setPick }
+  const setDrone = (d) => ready.then(() => drone?.set(d))
+  return { update, focus, map, layers, setBackground, setOverlay, setPick, setDrone }
 }

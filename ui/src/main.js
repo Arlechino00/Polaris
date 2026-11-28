@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/700.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
+import { droneSvg } from './drone.js'
 import { initSplit } from './split.js'
 import { can, role, session } from './auth.js'
 import { addButton, addForm, bindForm, sitesTab, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
@@ -58,6 +59,8 @@ async function poll() {
     state.overrides = await getLines('/ui/overrides.jsonl')
     // SITE-1 candidates (with SITE-2 drone status) and CORRIDOR-1 lines; an empty layer when not produced yet
     ;[state.sites, state.corridors] = await Promise.all(['sites', 'corridors'].map((n) => getJson(`/iface3/${n}.geojson`).catch(() => null)))
+    state.track = await getLines('/iface3/drone_track.jsonl').catch(() => [])
+    if (chart) chart.setDrone({ track: state.track, targets: droneTargets() })
     state.regRows = [...(await getLines('/ui/registry.jsonl')), ...(await getLines('/ui/registry_restricted.jsonl'))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
     const reg = foldRegistry(state.regRows) // a node bound in the register reports for its shelter
     // only onto a place that exists: a bind to an unknown or retired place must never hide a node's alarm
@@ -180,6 +183,7 @@ function keyHtml() {
   <div class="row"><svg width="34" height="10"><path d="M1 5H33" stroke="#B0257D" stroke-width="3"/></svg>Cordon · alert</div>
   <div class="row"><svg width="34" height="10"><path d="M2 5H33" stroke="#12324A" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6"/></svg>Walking path${walk.includes('STUB') ? ' · straight line' : ''}</div>
   ${state.corridors?.features?.length ? '<div class="row"><svg width="34" height="10"><path d="M2 5H33" stroke="#12324A" stroke-width="7"/><path d="M2 5H33" stroke="#fff" stroke-width="3"/></svg>Supply corridor · couriers</div>' : ''}
+  ${droneTargets().length || state.track?.length > 1 ? `<div class="row"><span class="key-ic">${droneSvg(22)}</span>Recon drone · ${state.track?.length > 1 ? 'track' : 'SIMULATED sortie'}</div>` : ''}
   ${state.sites?.features?.length ? '<div class="row"><svg width="34" height="18" viewBox="0 0 34 18"><rect x="11" y="3" width="12" height="12" rx="2" transform="rotate(45 17 9)" fill="#fff" stroke="#12324A" stroke-width="2" stroke-dasharray="3 2"/></svg>Candidate site · dashed until verified</div>' : ''}
   <div class="layers">
     <div class="row">Shelters ${layerLabel(f.places)}</div>
@@ -385,6 +389,12 @@ async function registryPost(body, key) {
     render()
   }
 }
+// The drone queue as flight targets (SITE-2 order); excluded and rejected sites are never flown.
+function droneTargets() {
+  return (state.sites?.features || []).filter((f) => f.properties.drone_rank).sort((a, b) => a.properties.drone_rank - b.properties.drone_rank)
+    .map((f) => ({ id: f.properties.id, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))
+}
+
 // Approve a SITE-1 candidate: the officer finishes it as a normal register entry (name, phone, location checks),
 // linked to the site. A RANKED site needs a reason code (approved before the SITE-2 drone check).
 function approveSite(id, override) {

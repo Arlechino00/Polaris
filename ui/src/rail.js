@@ -1,5 +1,6 @@
 // Right rail, in three tabs: Decide (what waits for the officer), Shelters (list, then one shelter's
 // analysis with its sensor charts) and Nodes (what needs a technician, then every node's health).
+import { droneSvg } from './drone.js'
 import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
 
 const STATUS = {
@@ -442,7 +443,7 @@ export function bindForm(v) {
 const SITE_KIND = { shelter: 'Temporary shelter', medpoint: 'Medical post' }
 const SITE_ORDER = { VERIFIED: 0, RANKED: 1, REJECTED: 2, EXCLUDED: 3 }
 const SITE_OVR = [['no_drone_available', 'No drone available'], ['checked_on_site', 'Checked on site'], ['other', 'Other']]
-const DRONE = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M7.5 7.5l3 3m6-3l-3 3m-6 6l3-3m6 3l-3-3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></g></svg>'
+const DRONE = droneSvg(18)
 const SITE_REASON = { 'not sensed': 'No ground sensor near the site', 'no recent sensor readings': 'No recent ground sensor reading', 'DEM terrain data incomplete': 'Terrain data incomplete' }
 const isDroneReason = (r) => /drone|awaiting drone|sensor silent/i.test(r) && !/^(gas alarm|CO |smoke|GNSS)/.test(r)
 

@@ -65,9 +65,9 @@ const clean = (v, n = 80) => String(v ?? '').trim().slice(0, n)
 // Medical-tent locations stay out of a public view (PRODUCT.md). The officer console is the coordinator build.
 const PUBLIC_VIEW = process.env.CASSINI_VIEW === 'public'
 
-const IFACE3 = new Set(['manifest.json', 'places.geojson', 'assignment.json', 'routes.geojson', 'blocks.geojson', 'hazard.geojson', 'sites.geojson', 'corridors.geojson'])
+const IFACE3 = new Set(['manifest.json', 'places.geojson', 'assignment.json', 'routes.geojson', 'blocks.geojson', 'hazard.geojson', 'sites.geojson', 'corridors.geojson', 'drone_track.jsonl'])
 // SITE-1 candidates and CORRIDOR-1 lines are optional: a missing file is an empty layer, not an error.
-const OPTIONAL = new Set(['sites.geojson', 'corridors.geojson'])
+const OPTIONAL = new Set(['sites.geojson', 'corridors.geojson', 'drone_track.jsonl'])
 // A medical-post candidate is as sensitive as a medical post: dropped when visibility is officer OR kind is medpoint.
 function stripSites(text) {
   const fc = JSON.parse(text)
@@ -315,7 +315,9 @@ function dataApi(server) {
       if (!IFACE3.has(name)) return send(res, 404, JSON.stringify({ error: 'unknown file' }))
       const hide = PUBLIC_VIEW || req.hideTents
       const file = path.join(iface3Dir(), name)
-      if (OPTIONAL.has(name) && !fs.existsSync(file)) return send(res, 200, NO_FEATURES)
+      const empty = name.endsWith('.jsonl') ? ['', 'application/x-ndjson'] : [NO_FEATURES]
+      if (OPTIONAL.has(name) && !fs.existsSync(file)) return send(res, 200, ...empty)
+      if (hide && name === 'drone_track.jsonl') return send(res, 200, ...empty) // the drone flies to medical-post candidates: officers only
       if (hide && name === 'corridors.geojson') return send(res, 200, NO_FEATURES) // corridors lead to medical points: officers and couriers only
       return readOr404(res, file, hide ? { 'places.geojson': stripTents, 'sites.geojson': stripSites }[name] : null)
     }

@@ -706,3 +706,24 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .corr span { display: block; font-size: 14px; color: var(--ink-2); }
 /* labels inside a small meta line: same height as its text, not a full chip */
 .card.site .fine .tg { padding: 0 5px; border-width: 1px; font-size: 12px; line-height: 16px; vertical-align: 1px; margin-left: 2px; }
+
+/* ---------------------------------------------------------------- recon drone (DRONE-TRACK-1): our own drone, never a threat */
+.drone-mk { display: grid; justify-items: center; gap: 4px; pointer-events: none; }
+.drone-chip { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink);
+  background: var(--white); border: 2px solid var(--ink); box-shadow: var(--lift); }
+.drone-chip .drone-ic { rotate: var(--hdg, 0deg); transition: rotate .4s var(--ease-out); }
+.drone-mk[data-phase="recon"] .drone-chip, .drone-mk[data-phase="drop"] .drone-chip { outline: 2px dashed var(--ink); outline-offset: 4px; }
+.drone-mk[data-phase="landed"] .drone-chip { border-style: dashed; }
+.drone-ic .props path { transform-box: fill-box; transform-origin: center; }
+.drone-live .props path { animation: rotor .18s linear infinite; }
+.drone-mk[data-phase="landed"] .drone-live .props path { animation: none; }
+@keyframes rotor { to { rotate: 360deg; } }
+.drone-tag { display: grid; justify-items: center; padding: 2px 8px; border-radius: 4px; background: rgb(255 255 255 / .92);
+  box-shadow: 0 0 0 1px var(--line); white-space: nowrap; }
+.drone-tag b { font: 700 14px/18px var(--cond); letter-spacing: .02em; }
+.drone-tag small { font: 600 11px/14px var(--cond); letter-spacing: .06em; color: var(--ink-2); }
+.key-ic { display: inline-grid; place-items: center; width: 34px; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .drone-live .props path { animation: none; }
+  .drone-chip .drone-ic { transition: none; }
+}
