@@ -711,7 +711,7 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .drone-mk { display: grid; justify-items: center; gap: 4px; pointer-events: none; }
 .drone-chip { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--ink);
   background: var(--white); border: 2px solid var(--ink); box-shadow: var(--lift); }
-.drone-chip .drone-ic { rotate: var(--hdg, 0deg); transition: rotate .4s var(--ease-out); }
+.drone-chip .drone-ic { rotate: var(--hdg, 0deg); } /* eased in drone.js, the short way round */
 .drone-mk[data-phase="recon"] .drone-chip, .drone-mk[data-phase="drop"] .drone-chip { outline: 2px dashed var(--ink); outline-offset: 4px; }
 .drone-mk[data-phase="landed"] .drone-chip { border-style: dashed; }
 .drone-ic .props path { transform-box: fill-box; transform-origin: center; }
@@ -725,7 +725,6 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .key-ic { display: inline-grid; place-items: center; width: 34px; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .drone-live .props path { animation: none; }
-  .drone-chip .drone-ic { transition: none; }
 }
 
 /* ---------------------------------------------------------------- shelter node wiring (live sensor_ok) */
@@ -755,3 +754,5 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .sx-t small { display: block; font: 500 12px/16px var(--sans); color: var(--ink-2); }
 .sx-t tr.s-off small:first-of-type { color: var(--red); font-weight: 700; }
 figcaption .src { display: block; font: 500 12px/16px var(--sans); font-style: normal; color: var(--ink-2); }
+.drone-cv { position: absolute; inset: 0; pointer-events: none; }
+.drone-mk { z-index: 3; }
