@@ -51,15 +51,16 @@ assignment = {
 }
 
 
-def seg(sid, coords, verdict, conf, source):
+def seg(sid, coords, verdict, conf, source, evidence, s1, osnma, frame, label=LABEL):
     return {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
-            "properties": {"id": sid, "verdict": verdict, "conf": conf, "source": source, "label": LABEL}}
+            "properties": {"id": sid, "verdict": verdict, "conf": conf, "source": source, "label": label,
+                           "evidence": evidence, "s1_change": s1, "osnma": osnma, "frame_id": frame, "edge": None}}
 
 
 routes = {"type": "FeatureCollection", "features": [
-    seg("R1", [[28.036, 45.432], [28.040, 45.435]], "CLEAR", 0.91, "REPLAY"),
-    seg("R2", [[28.031, 45.442], [28.038, 45.439]], "BLOCKED", 0.86, "REPLAY"),
-    seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY"),
+    seg("R1", [[28.036, 45.432], [28.040, 45.435]], "CLEAR", 0.91, "REPLAY", "DRONE", 0.12, True, "10781", "SIMULATED"),
+    seg("R2", [[28.031, 45.442], [28.038, 45.439]], "BLOCKED", 0.86, "REPLAY", "EMS", 0.71, None, None),
+    seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY", "S1", 0.55, None, None),
 ]}
 
 def square(lon, lat, d=0.004):
@@ -99,7 +100,13 @@ for f in places:
     assert p["status_source"] in {"LIVE HW", "REPLAY", "SCENARIO"}
     assert p["status"] == "ok" or p["status_reason"], p["id"]
     assert p["status"] != "unusable" or p["margin_h_high"] == 0, p["id"]
-assert all(r["properties"]["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} for r in routes["features"])
+for r in routes["features"]:
+    rp = r["properties"]
+    assert rp["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} and rp["evidence"] in {"EMS", "DRONE", "S1"}, rp
+    assert rp["label"] in {"SCENARIO", "SIMULATED", "REAL DATA"} and rp["osnma"] in {True, False, None}, rp
+    assert rp["verdict"] == "UNSURE" or rp["conf"] >= 0.7, rp  # 0.7 rule
+    assert rp["evidence"] != "DRONE" or rp["frame_id"], rp
+    assert rp["evidence"] != "DRONE" or rp["osnma"] or rp["verdict"] == "UNSURE", rp  # Galileo cap
 unusable = {f["properties"]["id"] for f in places if f["properties"]["status"] == "unusable"}
 assert not any(fl["place"] in unusable for fl in assignment["flows"]), "flow into unusable place"
 assert all(isinstance(b["properties"]["pop"], int) for b in blocks["features"])
