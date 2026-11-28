@@ -15,6 +15,7 @@ else:
 NODE_VERDICTS = {"road_blocked": "BLOCKED", "debris": "BLOCKED", "passage_confirmed": "CLEAR"}
 CONFLICT_WINDOW = timedelta(minutes=15)
 MAX_AGE = timedelta(minutes=60)
+TRIAGE_PATH = Path(__file__).with_name("triage_notes.json")
 
 
 def make_feature(graph, segment, predictions, from_masks=False):
@@ -56,6 +57,7 @@ def make_feature(graph, segment, predictions, from_masks=False):
             "verdict": verdict, "conf": conf, "source": "REPLAY", "label": label,
             "evidence": evidence, "node": None, "obs_ts": None,
             "s1_change": s1_change, "s1_rank": None, "drone_rank": None,
+            "triage_note": None,
         },
     }
 
@@ -189,6 +191,8 @@ def check_routes(segments, properties, require_all=True):
             assert p["osnma"] is True or p["verdict"] == "UNSURE", p
         if evidence == "S1":
             assert p["verdict"] == "UNSURE" and p["obs_ts"] is None, p
+        assert p.get("triage_note") is None or isinstance(p["triage_note"], str), p
+        assert p["verdict"] == "UNSURE" or p.get("triage_note") is None, p
         if require_all and segment.get("ems") is None:
             assert evidence == ("DRONE" if p["frame_id"] is not None else "S1"), p
     counts = Counter(p["verdict"] for p in properties)
@@ -231,9 +235,16 @@ def main(argv=None):
     if args.events is not None:
         with args.events.open(encoding="utf-8") as stream:
             apply_events(scenario, properties, (json.loads(line) for line in stream if line.strip()), args.now)
+    triage_notes = (
+        json.loads(TRIAGE_PATH.read_text(encoding="utf-8")).get("notes", {})
+        if TRIAGE_PATH.is_file() else {}
+    )
     for p in properties:  # every UNSURE path (cap, decay, conflict, silence) shows sub-decisive confidence
         if p["verdict"] == "UNSURE":
             p["conf"] = min(p["conf"], round(MIN_CONF - 0.01, 2))
+            p["triage_note"] = triage_notes.get(p["frame_id"])
+        else:
+            p["triage_note"] = None
     counts = check_routes(segments, properties, require_all=args.events is None)
     for rank, p in enumerate(rank_s1(properties), start=1):
         p["s1_rank"] = rank

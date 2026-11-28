@@ -1,0 +1,11 @@
+{
+ "model": "HuggingFaceTB/SmolVLM-500M-Instruct",
+ "device": "cuda",
+ "generated_at": "2026-11-28T15:31:59Z",
+ "label": "SIMULATED",
+ "credit": "RescueNet validation frames (CC BY-NC-ND, Florida proxy; frames unmodified)",
+ "notes": {
+  "11553": "The road is severely damaged with a car missing from the right lane. There is a lot of debris on the road and a few trees are missing.",
+  "12327": "The road is in poor condition with visible debris and damaged buildings."
+ }
+}
