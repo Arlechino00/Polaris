@@ -77,6 +77,12 @@ with tempfile.TemporaryDirectory() as d:
     s1 = {f["properties"]["id"]: f["properties"] for f in
           json.load(open(os.path.join(out, "places.geojson"), encoding="utf-8"))["features"]}["S1"]
     assert s1["status"] == "unusable" and s1["status_reason"] in ("gas_alarm", "co_ppm"), s1
+    # #51 review: healthy shelters keep margin_h_low > 0, so blocks still get a destination
+    sp = {f["properties"]["id"]: f["properties"] for f in
+          json.load(open(os.path.join(out, "places.geojson"), encoding="utf-8"))["features"]}
+    assert all(q["margin_h_low"] > 0 for q in sp.values() if q["status"] == "ok" and q["freshness"] != "STALE"), sp
+    sa = json.load(open(os.path.join(out, "assignment.json"), encoding="utf-8"))
+    assert sum(fl["people"] for fl in sa["flows"] if fl["place"]) >= 22, sa["flows"]
 
     # 5. REG-1: CO_WARN = 30 (WHO 1 h), registry create/bind/retire, hazard exclusion + L3 override.
     _, p, _ = run(base + [ev("S1", "shelter_env", "2026-11-29T10:00:30Z", co_ppm=29),

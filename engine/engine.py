@@ -6,7 +6,7 @@ Usage:
 
 shortcut: walking time is straight-line distance x detour at a fixed speed (label STUB);
           upgrade to the OSMnx walk graph with Tobler speed once the graph cache lands.
-shortcut: margins are scenario constants scaled by status/staleness, not a Hawkes model yet.
+margins: exponential-kernel Hawkes hazard rate + 1D Kalman holdover in engine/margin.py (parameters SCENARIO).
 Thresholds are placeholders to verify before pitching.
 """
 import argparse
@@ -21,6 +21,9 @@ from datetime import datetime, timezone
 import networkx as nx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+from margin import MODEL_LABEL as MARGIN_MODEL, compute_margin  # noqa: E402
 DEFAULT_SCENARIO = os.path.join(HERE, "scenario_galati.json")
 
 WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
@@ -318,30 +321,29 @@ def node_states(events, now, binds=None):
     return st
 
 
-def build_places(scn, states, extra_places=()):
+def build_places(scn, states, extra_places=(), events=(), now=None, binds=None):
+    all_places = list(scn["places"]) + list(extra_places)
+    place_coords = {p["id"]: {"lon": p["lon"], "lat": p["lat"]} for p in all_places}
     feats = {}
-    for p in list(scn["places"]) + list(extra_places):
+    for p in all_places:
         n = states.get(p["id"])
         plabel = p.get("label", scn["label"])
-        lo, hi = p["margin_h"]
         cap = (n and n["capacity"]) or p["capacity"]
         occ = cap - n["space_left"] if n and n["space_left"] is not None else None
         status, reason = (n["status"], n["reason"]) if n else ("ok", None)
         fresh = n["fresh"] if n else "ESTIMATED"
-        if status == "degraded":
-            lo, hi = lo * 0.5, hi * 0.5
-        if fresh == "STALE":  # uncertainty grows with silence: widen both ends
-            w = 1 + (n["age_s"] or STALE_S) / 600 if n else 1.5
-            lo, hi = lo / w, hi * w
-            if status == "ok":
-                status, reason = "degraded", "stale_feed"
-        if status == "unusable":
-            lo = hi = 0.0
+        lo, hi, hazard_rate_h, sigma_h = compute_margin(
+            p, n, events=events, now=now, place_coords=place_coords, binds=binds
+        )
+        if fresh == "STALE" and status == "ok":
+            status, reason = "degraded", "stale_feed"
         conf = "low" if fresh != "LIVE" or (reason or "").startswith("suspect") else "medium"
         feats[p["id"]] = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
                           "properties": {"id": p["id"], "name": p["name"], "kind": p["kind"], "label": plabel,
                                          "capacity": cap, "occupancy": occ,
-                                         "margin_h_low": round(lo, 2), "margin_h_high": round(hi, 2),
+                                         "margin_h_low": lo, "margin_h_high": hi,
+                                         "hazard_rate_h": hazard_rate_h, "margin_sigma_h": sigma_h,
+                                         "margin_model": MARGIN_MODEL,
                                          "confidence": conf, "freshness": fresh, "status": status,
                                          "status_reason": reason,
                                          "status_source": LINK_SOURCE.get(n["link"], plabel) if n else plabel}}
@@ -462,7 +464,7 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, re
         routes = {"type": "FeatureCollection", "features": features}
     extra_places, binds = fold_registry(registry_path, scn) if registry_path else ([], {})
     l3_overrides = live_l3_overrides(overrides_path, now) if overrides_path else set()
-    places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places)
+    places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places, events=events, now=now, binds=binds)
     flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]), l3_overrides=l3_overrides)
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}
