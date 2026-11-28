@@ -11,18 +11,63 @@
       45.446
      ],
      [
-      28.041,
-      45.43
+      28.04559,
+      45.44608
+     ],
+     [
+      28.04558,
+      45.4461
+     ],
+     [
+      28.04554,
+      45.4462
+     ],
+     [
+      28.04542,
+      45.44643
+     ],
+     [
+      28.04538,
+      45.44652
+     ],
+     [
+      28.04518,
+      45.44694
+     ],
+     [
+      28.04448,
+      45.44819
+     ],
+     [
+      28.04443,
+      45.44829
+     ],
+     [
+      28.04413,
+      45.44888
+     ],
+     [
+      28.0438,
+      45.44952
+     ],
+     [
+      28.04352,
+      45.45008
+     ],
+     [
+      28.04311,
+      45.449626
      ]
     ]
    },
    "properties": {
     "id": "K-M1",
     "from": "M1",
-    "to": "D1",
-    "to_name": "Supply depot D1 (fictional)",
-    "to_label": "SCENARIO",
-    "minutes": 31.4,
+    "to": "OSM-hospital-28.04311,45.449626",
+    "to_name": "Spitalul Militar de Urgență \"Dr. Aristide Serfioti\"",
+    "to_label": "REAL DATA",
+    "to_attribution": "© OpenStreetMap contributors, ODbL",
+    "minutes": 7.1,
     "route_ids": [],
     "unsure_segments": 0,
     "status": "OPEN",

@@ -1,7 +1,9 @@
 """Write the IFACE-3 sample (engine -> UI) to data/out/sample/.
 
 All places, capacities, blocks and verdicts are fictional (SCENARIO), placed around Galati.
-Stdlib only, so UI-1 can regenerate it without the engine environment.
+Stdlib only, so UI-1 can regenerate it without the engine environment. With networkx and a walk graph
+(data/build/walk_galati.pkl, e.g. `python engine/walkgraph.py --basemap ui/public/basemap/galati.geojson`),
+walking paths, route segments and walk minutes follow real OSM streets instead of straight lines.
 Usage: python engine/make_sample.py [out_dir]
 """
 import json
@@ -85,6 +87,38 @@ hazard = {"type": "FeatureCollection", "features": [
      "properties": {"source": "fictional debris cordon", "label": LABEL, "issued_at": NOW}},
 ]}
 
+
+
+def on_streets():
+    """Redraw the hand-placed lines along the walk graph's streets, keeping their ends, ids and verdicts."""
+    try:
+        import engine  # networkx; optional
+    except ImportError:
+        return False
+    graph = engine._load_graph()
+    if not graph:
+        return False
+
+    def ll(c):
+        return {"lon": c[0], "lat": c[1]}
+    for fl in assignment["flows"]:
+        if fl["path"]:
+            a, b = ll(fl["path"][0]), ll(fl["path"][-1])
+            path, edges = engine.walk_path(a, b, graph=graph)
+            if path:
+                fl["path"], fl["path_edges"] = path, edges
+                fl["walk_min"] = round(engine.walk_min(a, b, graph=graph, dist={}))
+    for r in routes["features"]:
+        cs = r["geometry"]["coordinates"]
+        path, _ = engine.walk_path(ll(cs[0]), ll(cs[-1]), graph=graph)
+        if path:
+            r["geometry"]["coordinates"] = path  # several street edges, so "edge" stays None
+    assignment["walk_model"] = engine.walk_model()
+    return True
+
+
+STREETS = on_streets()
+
 files = {
     "places.geojson": {"type": "FeatureCollection", "features": places},
     "assignment.json": assignment,
@@ -140,4 +174,4 @@ for name, obj in files.items():
     write_atomic(name, obj)
 write_atomic("manifest.json", {"generated_at": NOW, "iface": "IFACE-3", "version": 1, "label": LABEL,
                                "files": sorted(files)})
-print(f"wrote {len(files) + 1} files to {OUT}")
+print(f"wrote {len(files) + 1} files to {OUT}" + (" (paths on OSM streets)" if STREETS else " (straight-line paths)"))

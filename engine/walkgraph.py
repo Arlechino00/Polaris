@@ -4,11 +4,17 @@ OSM walk network (OSMnx) + Copernicus DEM GLO-30 node elevations -> Tobler walki
 Output: a pickled undirected networkx Graph, nodes have x/y (lon/lat), edges have `min` (minutes).
 Usage (cassini-data venv, Python 3.12):
   python engine/walkgraph.py city.osm.pbf dem1.tif [dem2.tif ...] --out data/build/walk_galati.pkl
+Without OSMnx or a download (networkx only), from the console's own OSM road lines and GLO-30 grid,
+so walking paths sit on the streets the chart draws:
+  python engine/walkgraph.py --basemap ui/public/basemap/galati.geojson --out data/build/walk_galati.pkl
 """
 import argparse
+import json
 import math
 import os
 import pickle
+import sys
+from array import array
 
 FLAT_KMH = 4.5  # same as engine.WALK_KMH, so flat ground matches the stub
 
@@ -38,14 +44,85 @@ def build(pbf, dems):
     return H
 
 
+def _haversine_m(a, b):
+    p1, p2 = math.radians(a[1]), math.radians(b[1])
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b[0] - a[0]) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(h))
+
+
+def _elevation(terrain_dir):
+    """lon, lat -> metres from the console's GLO-30 grid (int16 decimetres), 3x3 mean; None outside or nodata."""
+    with open(os.path.join(terrain_dir, "terrain.json"), encoding="utf-8") as fh:
+        meta = json.load(fh)
+    z = array("h")
+    with open(os.path.join(terrain_dir, "elev.bin"), "rb") as fh:
+        z.frombytes(fh.read())
+    if sys.byteorder != "little":
+        z.byteswap()  # elev.bin is little-endian
+    w, s, e, n = meta["bbox"]
+    W, H = meta["width"], meta["height"]
+
+    def at(lon, lat):
+        if not (w <= lon <= e and s <= lat <= n):
+            return None
+        c = min(int((lon - w) / (e - w) * W), W - 1)
+        r = min(int((n - lat) / (n - s) * H), H - 1)
+        vals = [z[rr * W + cc] for rr in range(max(0, r - 1), min(H, r + 2))
+                for cc in range(max(0, c - 1), min(W, c + 2)) if z[rr * W + cc] != meta["nodata"]]
+        return sum(vals) / len(vals) / 10.0 if vals else None
+    return at
+
+
+def build_from_basemap(geojson, terrain_dir):
+    """Walk graph from the basemap's OSM road lines (kind major/minor), every vertex kept so paths follow curves.
+
+    Ways meet where they share a vertex (OSM intersections are shared nodes). Only the largest connected
+    piece is kept, so a block never snaps onto an isolated fragment.
+    """
+    import networkx as nx
+    z = _elevation(terrain_dir)
+    with open(geojson, encoding="utf-8") as fh:
+        features = json.load(fh)["features"]
+    G, ids = nx.Graph(), {}
+
+    def node(c):
+        k = (round(c[0], 5), round(c[1], 5))
+        if k not in ids:
+            ids[k] = len(ids)
+            G.add_node(ids[k], x=k[0], y=k[1])
+        return ids[k]
+    for f in features:
+        if (f.get("properties") or {}).get("kind") not in ("major", "minor") or f["geometry"]["type"] != "LineString":
+            continue
+        cs = f["geometry"]["coordinates"]
+        for a, b in zip(cs, cs[1:]):
+            u, v = node(a), node(b)
+            length = _haversine_m(a, b)
+            if u == v or length <= 0:
+                continue
+            za, zb = z(*a), z(*b)
+            grade = max(-0.5, min(0.5, (zb - za) / length)) if za is not None and zb is not None else 0.0
+            m = length / 1000 / max(tobler_kmh(grade), tobler_kmh(-grade)) * 60  # undirected: the easier direction
+            if not G.has_edge(u, v) or m < G[u][v]["min"]:
+                G.add_edge(u, v, min=m)
+    return G.subgraph(max(nx.connected_components(G), key=len)).copy()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("pbf")
-    ap.add_argument("dems", nargs="+")
+    ap.add_argument("pbf", nargs="?")
+    ap.add_argument("dems", nargs="*")
+    ap.add_argument("--basemap", help="console road lines (ui/public/basemap/galati.geojson) instead of a .pbf")
+    ap.add_argument("--terrain", default=os.path.join("ui", "public", "terrain"), help="GLO-30 grid for --basemap")
     ap.add_argument("--out", default=os.path.join("data", "build", "walk_galati.pkl"))
     a = ap.parse_args()
     assert abs(tobler_kmh(0) - FLAT_KMH) < 1e-9 and tobler_kmh(0.2) < tobler_kmh(-0.05)
-    H = build(a.pbf, a.dems)
+    if a.basemap:
+        H = build_from_basemap(a.basemap, a.terrain)
+    else:
+        if not a.pbf or not a.dems:
+            ap.error("give a .pbf and DEM tiles, or --basemap")
+        H = build(a.pbf, a.dems)
     assert H.number_of_edges(), "empty walk graph"
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "wb") as fh:
