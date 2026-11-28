@@ -72,7 +72,8 @@ class Registry:
 
 
 class Gateway:
-    def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now):
+    def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now,
+                 assessor=None):
         self.reg = registry
         self.events = build_dir / "node_events.jsonl"
         self.rejects = build_dir / "node_rejects.log"
@@ -80,6 +81,7 @@ class Gateway:
         self.replay.rebuild_from_log(self.events)
         self.clock = clock
         self.wallclock = wallclock
+        self.assessor = assessor  # assess.Assessor: adds the IFACE-2 `assess` object (#13)
         # Seeded for every registered node, so one that never speaks after startup is still
         # flagged node_silent (last_rx_ts None = not heard since the gateway started).
         start = self.clock()
@@ -124,7 +126,7 @@ class Gateway:
             self.silent.discard(h.node_id)
             last_t, last_ts = self.last_rx[h.node_id]
             silent_s = round(self.clock() - last_t, 1)
-            append_line(self.events, self._liveness("node_back", node, h.node_id, last_ts, silent_s))
+            self._write(self._liveness("node_back", node, h.node_id, last_ts, silent_s), node)
         self.last_rx[h.node_id] = (self.clock(), rx_ts)
 
         event = {"v": 1, "node": node["name"], "node_id": h.node_id, "key_id": h.key_id, "type": msg_type}
@@ -132,8 +134,13 @@ class Gateway:
         if "edge_ref" in fields:
             event["edge"] = self.reg.edge_map.get(f"{node['name']}:{fields['edge_ref']}")
         event.update({"rx_ts": rx_ts, "seq": h.seq, "auth": "ok", "link": link})
-        append_line(self.events, event)
+        self._write(event, node)
         return event
+
+    def _write(self, event: dict, node: dict) -> None:
+        if self.assessor is not None:
+            event["assess"] = self.assessor.assess(event, kind=node.get("kind"))
+        append_line(self.events, event)
 
     def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
         return {
@@ -151,7 +158,7 @@ class Gateway:
             if node_id not in self.silent and now - t > limit:
                 self.silent.add(node_id)
                 ev = self._liveness("node_silent", node, node_id, ts, round(now - t, 1))
-                append_line(self.events, ev)
+                self._write(ev, node)
                 out.append(ev)
         return out
 
@@ -228,7 +235,13 @@ async def liveness_loop(gw: Gateway) -> None:
 
 async def main_async(args) -> None:
     reg = Registry(HERE / "nodes.json", Path(args.keys), HERE / "edge_map.json")
-    gw = Gateway(reg, Path(args.build))
+    assessor = None
+    if not args.no_assess:
+        from assess import Assessor  # needs scikit-learn
+
+        assessor = Assessor.trained()
+        print(f"gateway: assessing events with {assessor.version} (trained on SCENARIO data)", file=sys.stderr)
+    gw = Gateway(reg, Path(args.build), assessor=assessor)
     tasks = [asyncio.create_task(liveness_loop(gw))]
     if args.link == "sim":
         tasks.append(asyncio.create_task(run_sim(gw, args.host, args.udp_port)))
@@ -248,6 +261,7 @@ def main() -> None:
     ap.add_argument("--udp-port", type=int, default=47110)
     ap.add_argument("--port", default="/dev/ttyACM0", help="serial port")
     ap.add_argument("--baud", type=int, default=115200)
+    ap.add_argument("--no-assess", action="store_true", help="write events without the #13 assess object")
     try:
         asyncio.run(main_async(ap.parse_args()))
     except KeyboardInterrupt:

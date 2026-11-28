@@ -29,9 +29,9 @@ def place(pid, name, kind, lon, lat, capacity, occupancy, m_lo, m_hi, conf, fres
 
 # One of each status, one stale feed, one medical tent (coordinator build only).
 places = [
-    place("S1", "Shelter S1 (fictional)", "shelter", 28.040, 45.435, 120, 64, 6.0, 10.0, "medium", "LIVE", "ok", None, "LIVE HW"),
-    place("S2", "Shelter S2 (fictional)", "shelter", 28.052, 45.428, 80, 80, 2.0, 5.0, "low", "LIVE", "degraded", "co2_ppm", "LIVE HW"),
-    place("S3", "Shelter S3 (fictional)", "shelter", 28.031, 45.442, 150, 41, 0.0, 0.0, "high", "LIVE", "unusable", "gas", "LIVE HW"),
+    place("S1", "Shelter S1 (fictional)", "shelter", 28.040, 45.435, 120, 64, 6.0, 10.0, "medium", "LIVE", "ok", None, LABEL),
+    place("S2", "Shelter S2 (fictional)", "shelter", 28.052, 45.428, 80, 80, 2.0, 5.0, "low", "LIVE", "degraded", "co2_ppm", LABEL),
+    place("S3", "Shelter S3 (fictional)", "shelter", 28.031, 45.442, 150, 41, 0.0, 0.0, "high", "LIVE", "unusable", "gas", LABEL),
     place("S4", "Shelter S4 (fictional)", "shelter", 28.060, 45.440, 60, None, 1.5, 7.0, "low", "STALE", "degraded", "stale_feed", LABEL),
     place("M1", "Medical tent M1 (fictional)", "medical_tent", 28.046, 45.446, 20, 9, 4.0, 8.0, "medium", "ESTIMATED", "ok", None, LABEL),
 ]
@@ -40,10 +40,14 @@ places = [
 assignment = {
     "generated_at": NOW, "label": LABEL, "solver": "sample (no solve)",
     "flows": [
-        {"block": "B01", "place": "S1", "people": 30, "walk_min": 7, "reason": "nearest with space"},
-        {"block": "B02", "place": "S1", "people": 26, "walk_min": 9, "reason": "S3 unusable (gas)"},
-        {"block": "B03", "place": "S4", "people": 22, "walk_min": 11, "reason": "S2 full; S4 stale, buffer applied"},
-        {"block": "B04", "place": None, "people": 12, "walk_min": None, "reason": "unassigned: no place within time limit"},
+        {"block": "B01", "place": "S1", "people": 30, "walk_min": 7, "reason": "nearest with space",
+         "path": [[28.036, 45.432], [28.040, 45.435]], "path_edges": [], "route_ids": ["R1"]},
+        {"block": "B02", "place": "S1", "people": 26, "walk_min": 9, "reason": "S3 unusable (gas)",
+         "path": [[28.030, 45.440], [28.035, 45.4375], [28.040, 45.435]], "path_edges": [], "route_ids": []},
+        {"block": "B03", "place": "S4", "people": 22, "walk_min": 11, "reason": "S2 full; S4 stale, buffer applied",
+         "path": [[28.056, 45.432], [28.060, 45.440]], "path_edges": [], "route_ids": ["R3"]},
+        {"block": "B04", "place": None, "people": 12, "walk_min": None, "reason": "unassigned: no place within time limit",
+         "path": None, "path_edges": None, "route_ids": []},
     ],
     "evacuation_requests": [
         {"place": "S3", "reason": "gas", "status": "awaiting_officer_approval"},
@@ -51,15 +55,16 @@ assignment = {
 }
 
 
-def seg(sid, coords, verdict, conf, source):
+def seg(sid, coords, verdict, conf, source, evidence, s1, osnma, frame, label=LABEL):
     return {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
-            "properties": {"id": sid, "verdict": verdict, "conf": conf, "source": source, "label": LABEL}}
+            "properties": {"id": sid, "verdict": verdict, "conf": conf, "source": source, "label": label,
+                           "evidence": evidence, "s1_change": s1, "osnma": osnma, "frame_id": frame, "edge": None}}
 
 
 routes = {"type": "FeatureCollection", "features": [
-    seg("R1", [[28.036, 45.432], [28.040, 45.435]], "CLEAR", 0.91, "REPLAY"),
-    seg("R2", [[28.031, 45.442], [28.038, 45.439]], "BLOCKED", 0.86, "REPLAY"),
-    seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY"),
+    seg("R1", [[28.036, 45.432], [28.040, 45.435]], "CLEAR", 0.91, "REPLAY", "DRONE", 0.12, True, "10781", "SIMULATED"),
+    seg("R2", [[28.031, 45.442], [28.038, 45.439]], "BLOCKED", 0.86, "REPLAY", "EMS", 0.71, None, None),
+    seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY", "S1", 0.55, None, None),
 ]}
 
 def square(lon, lat, d=0.004):
@@ -96,12 +101,27 @@ for f in places:
     assert PLACE_KEYS <= p.keys(), p["id"]
     assert p["freshness"] in {"LIVE", "ESTIMATED", "STALE"}
     assert p["status"] in {"ok", "degraded", "unusable"}
-    assert p["status_source"] in {"LIVE HW", "REPLAY", "SCENARIO"}
+    assert p["status_source"] in {"LIVE HW", "REPLAY", "SIMULATED", "SCENARIO"}
     assert p["status"] == "ok" or p["status_reason"], p["id"]
     assert p["status"] != "unusable" or p["margin_h_high"] == 0, p["id"]
-assert all(r["properties"]["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} for r in routes["features"])
+for r in routes["features"]:
+    rp = r["properties"]
+    assert rp["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} and rp["evidence"] in {"EMS", "DRONE", "S1"}, rp
+    assert rp["label"] in {"SCENARIO", "SIMULATED", "REAL DATA"} and rp["osnma"] in {True, False, None}, rp
+    assert rp["verdict"] == "UNSURE" or rp["conf"] >= 0.7, rp  # 0.7 rule
+    assert rp["evidence"] != "DRONE" or rp["frame_id"], rp
+    assert rp["evidence"] != "DRONE" or rp["osnma"] or rp["verdict"] == "UNSURE", rp  # Galileo cap
 unusable = {f["properties"]["id"] for f in places if f["properties"]["status"] == "unusable"}
 assert not any(fl["place"] in unusable for fl in assignment["flows"]), "flow into unusable place"
+route_id_set = {r["properties"]["id"] for r in routes["features"]}
+for fl in assignment["flows"]:
+    assert {"path", "path_edges", "route_ids"} <= fl.keys(), fl
+    if fl["place"] is None:
+        assert fl["path"] is None and fl["path_edges"] is None and fl["route_ids"] == [], fl
+    else:
+        assert isinstance(fl["path"], list) and len(fl["path"]) >= 2, fl
+        assert isinstance(fl["path_edges"], list), fl
+        assert set(fl["route_ids"]) <= route_id_set, fl
 assert all(isinstance(b["properties"]["pop"], int) for b in blocks["features"])
 assert {"source", "label", "issued_at"} <= hazard["features"][0]["properties"].keys()
 

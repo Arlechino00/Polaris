@@ -1,0 +1,147 @@
+{
+ "label": "SCENARIO",
+ "edge_map": {
+  "label": "SCENARIO",
+  "nodes": {
+   "R7": {
+    "900001,900002,0": "R7",
+    "900002,900003,0": "R4"
+   }
+  }
+ },
+ "segments": [
+  {
+   "id": "R1",
+   "edge": [
+    111260429,
+    115031335
+   ],
+   "frame_id": "16231",
+   "galileo_fix": {
+    "lon": 28.042597,
+    "lat": 45.4341693,
+    "time": "2026-11-29T09:30:00Z",
+    "osnma": true
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R2",
+   "edge": [
+    302215874,
+    302215875
+   ],
+   "frame_id": "15118",
+   "galileo_fix": {
+    "lon": 28.0504754,
+    "lat": 45.42945965,
+    "time": "2026-11-29T09:30:05Z",
+    "osnma": true
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R3",
+   "edge": [
+    9880339869,
+    12810970548
+   ],
+   "frame_id": "15386",
+   "galileo_fix": {
+    "lon": 28.03293675,
+    "lat": 45.4408021,
+    "time": "2026-11-29T09:30:10Z",
+    "osnma": true
+   },
+   "ems": {
+    "verdict": "BLOCKED",
+    "conf": 0.95,
+    "label": "SCENARIO"
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R4",
+   "edge": [
+    113457073,
+    298831177
+   ],
+   "frame_id": null,
+   "galileo_fix": {
+    "lon": 28.06179605,
+    "lat": 45.4384208,
+    "time": "2026-11-29T09:30:15Z",
+    "osnma": null
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R5",
+   "edge": [
+    567168334,
+    567168336
+   ],
+   "frame_id": "11553",
+   "galileo_fix": {
+    "lon": 28.0442084,
+    "lat": 45.4446878,
+    "time": "2026-11-29T09:30:20Z",
+    "osnma": false
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R6",
+   "edge": [
+    113833745,
+    444722067
+   ],
+   "frame_id": "12327",
+   "galileo_fix": {
+    "lon": 28.03645825,
+    "lat": 45.4364593,
+    "time": "2026-11-29T09:30:25Z",
+    "osnma": false
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R7",
+   "edge": [
+    576406031,
+    576406032
+   ],
+   "frame_id": "11392",
+   "galileo_fix": {
+    "lon": 28.055618,
+    "lat": 45.44068355,
+    "time": "2026-11-29T09:30:30Z",
+    "osnma": true
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  },
+  {
+   "id": "R8",
+   "edge": [
+    13886021630,
+    13886021632
+   ],
+   "frame_id": "13048",
+   "galileo_fix": {
+    "lon": 28.0672221,
+    "lat": 45.4348734,
+    "time": "2026-11-29T09:30:35Z",
+    "osnma": true
+   },
+   "s1_change": 0.0,
+   "s1_label": "REAL DATA"
+  }
+ ]
+}

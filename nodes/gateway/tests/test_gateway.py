@@ -149,3 +149,19 @@ def test_provision_refuses_repo_and_sets_0600(tmp_path, monkeypatch):
     assert p.read_text() == "secret" and (p.stat().st_mode & 0o777) == 0o600
     with pytest.raises(SystemExit):
         provision.write_secret(p, "again", force=False)
+
+
+def test_committed_sample_is_current_and_well_formed(tmp_path):
+    """data/node_events.sample.jsonl is consumed by ENGINE-1/ROUTE-1/UI-1: keep it valid."""
+    from gateway import REPO
+
+    events = [json.loads(x) for x in (REPO / "data" / "node_events.sample.jsonl").read_text().splitlines()]
+    types = {e["type"] for e in events}
+    assert {"shelter_env", "shelter_status", "road_blocked", "passage_confirmed",
+            "gnss_interference", "node_silent", "node_back", "heartbeat"} <= types
+    for e in events:
+        assert e["auth"] in ("ok", "gateway") and e["rx_ts"].endswith("Z")
+        if e["type"] in ("road_blocked", "passage_confirmed"):
+            assert set(e["edge"]) == {"u", "v", "key"}
+    assert [e["node"] for e in events if e["type"] == "node_silent"] == ["R7"]
+    assert [e["rx_ts"] for e in events] == sorted(e["rx_ts"] for e in events)

@@ -26,6 +26,9 @@ WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
 CO_WARN, CO_ALARM = 35, 50           # ppm, placeholders (verify)
 CO2_WARN = 1500                      # ppm, placeholder (verify)
 CONFIRM_S = 120                      # a second signal within this window confirms an alarm
+# truth label from how the event arrived (gabi200 #19); an unknown link never reads as live
+LINK_SOURCE = {"serial": "LIVE HW", "ble": "LIVE HW", "sim": "REPLAY", "meshsim": "SIMULATED"}
+CERTIFIED = {"gas_alarm"}            # certified detector: one trip makes the shelter unusable (officer still approves evacuation)
 STALE_S = 90                         # no frame for this long -> STALE (matches gateway silence)
 UNASSIGNED_COST = 10_000
 
@@ -73,17 +76,96 @@ def walk_model():
     return "OSM walk graph + Tobler (DEM)" if _load_graph() else "STUB straight line x1.3"
 
 
-def walk_min(a, b):
+def walk_min(a, b, *, graph=None, dist=None):
     """Walking minutes from a to b; b is a place, so its Dijkstra tree is cached across solves."""
-    G = _load_graph()
-    if not G:
+    if graph is None:
+        graph, dist = _load_graph(), _dist
+    if not graph:
         return line_min(a, b) * DETOUR
     na, ma = _snap(a["lon"], a["lat"])
     nb, mb = _snap(b["lon"], b["lat"])
-    if nb not in _dist:
-        _dist[nb] = nx.single_source_dijkstra_path_length(G, nb, cutoff=120, weight="min")
-    d = _dist[nb].get(na)
+    if nb not in dist:
+        dist[nb] = nx.single_source_dijkstra_path_length(graph, nb, cutoff=120, weight="min")
+    d = dist[nb].get(na)
     return math.inf if d is None else d + ma + mb
+
+
+def walk_path(a, b, *, graph=None):
+    """Shortest walking path (coords, edges) from a to b on the active walk graph."""
+    if graph is None:
+        graph = _load_graph()
+    start = [round(a["lon"], 6), round(a["lat"], 6)]
+    end = [round(b["lon"], 6), round(b["lat"], 6)]
+    if not graph:
+        return [start, end], []
+    na, _ = _snap(a["lon"], a["lat"])
+    nb, _ = _snap(b["lon"], b["lat"])
+    try:
+        _, nodes = nx.bidirectional_dijkstra(graph, na, nb, weight="min")
+    except nx.NetworkXNoPath:
+        return None, None
+    coords = [start]
+    for n in nodes:
+        pt = [round(graph.nodes[n]["x"], 6), round(graph.nodes[n]["y"], 6)]
+        if pt != coords[-1]:
+            coords.append(pt)
+    if end != coords[-1]:
+        coords.append(end)
+    edges = [[nodes[i], nodes[i + 1]] for i in range(len(nodes) - 1)]
+    return coords, edges
+
+
+def _route_edge_map(features):
+    """Map undirected walk-graph edge (min(u,v), max(u,v)) -> route segment IDs."""
+    out = {}
+    for feature in features:
+        props = feature.get("properties") or {}
+        edge, rid = props.get("edge"), props.get("id")
+        if rid and isinstance(edge, (list, tuple)) and len(edge) == 2:
+            u, v = edge
+            key = (u, v) if u <= v else (v, u)
+            out.setdefault(key, []).append(rid)
+    return out
+
+
+def _match_route_ids(edges, route_edges):
+    if not edges or not route_edges:
+        return []
+    seen, out = set(), []
+    for u, v in edges:
+        for rid in route_edges.get((u, v) if u <= v else (v, u), ()):
+            if rid not in seen:
+                seen.add(rid)
+                out.append(rid)
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _walk_with_verdicts(graph, blocked, unsure):
+    working = graph.copy()
+    for u, v in unsure:
+        working[u][v]["min"] = 2 * graph[u][v]["min"]
+    working.remove_edges_from(blocked)
+    return functools.partial(walk_min, graph=working, dist={})
+
+
+def _route_walk(features):
+    graph = _load_graph()
+    if not graph:
+        return walk_min, 0, len(features)
+    blocked, unsure = set(), set()
+    missing = 0
+    for feature in features:
+        props = feature["properties"]
+        edge = props.get("edge")
+        if edge is None or not graph.has_edge(*edge):
+            missing += 1
+        elif props["verdict"] == "BLOCKED":
+            blocked.add(tuple(edge))
+        elif props["verdict"] == "UNSURE":
+            unsure.add(tuple(edge))
+    walk = _walk_with_verdicts(graph, frozenset(blocked), frozenset(unsure)) if blocked or unsure else walk_min
+    return walk, len(blocked) + len(unsure), missing  # applied = edges changed; CLEAR changes nothing
 
 
 def read_events(path):
@@ -125,8 +207,9 @@ def node_states(events, now):
         if e.get("auth") not in ("ok", "gateway"):
             continue
         n = st.setdefault(e["node"], {"space_left": None, "capacity": None, "status": "ok",
-                                      "reason": None, "last_rx": None, "silent": False, "last_bad": None})
+                                      "reason": None, "last_rx": None, "silent": False, "last_bad": None, "link": None})
         ts = parse_ts(e["rx_ts"])
+        n["link"] = e.get("link") or n["link"]
         t = e["type"]
         if t == "node_silent":
             n["silent"] = True
@@ -140,7 +223,8 @@ def node_states(events, now):
         elif t == "shelter_env" and n["status"] != "unusable":  # unusable latches until an officer clears it
             level, reason = env_level(e)
             recent_bad = n["last_bad"] and (ts - n["last_bad"]).total_seconds() <= CONFIRM_S
-            if level == "alarm" and recent_bad:
+            # a certified gas detector trip stands alone (team decision); cheap sensors need a second signal
+            if level == "alarm" and (recent_bad or reason in CERTIFIED):
                 n["status"], n["reason"] = "unusable", reason
             elif level == "alarm":
                 n["status"], n["reason"] = "degraded", f"suspect_fault:{reason}"  # single spike, unconfirmed
@@ -181,13 +265,14 @@ def build_places(scn, states):
                                          "margin_h_low": round(lo, 2), "margin_h_high": round(hi, 2),
                                          "confidence": conf, "freshness": fresh, "status": status,
                                          "status_reason": reason,
-                                         "status_source": "LIVE HW" if n else scn["label"]}}
+                                         "status_source": LINK_SOURCE.get(n["link"], scn["label"]) if n else scn["label"]}}
     return feats
 
 
-def assign(scn, places):
+def assign(scn, places, walk=walk_min, route_edges=None):
     """Capacity-limited min-cost flow: blocks + evacuees of unusable shelters -> usable shelters."""
     limit, buf = scn["walk_limit_min"], scn["buffer_people"]
+    active_graph = walk.keywords.get("graph") if isinstance(walk, functools.partial) else None
     G = nx.DiGraph()
     G.add_node("sink", demand=0)
     sources = [(b["id"], b, b["pop"]) for b in scn["blocks"]]
@@ -207,7 +292,7 @@ def assign(scn, places):
             if pr["kind"] != "shelter" or pr["status"] == "unusable" or pr["freshness"] == "STALE":
                 continue
             ploc = {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}
-            m = walk_min(loc, ploc)
+            m = walk(loc, ploc)
             if m <= limit and m <= pr["margin_h_low"] * 60:
                 G.add_edge(sid, pid, capacity=people, weight=round(m * 10))
     for pid, f in places.items():
@@ -224,13 +309,34 @@ def assign(scn, places):
                 continue
             if dst == "sink":
                 flows.append({"block": sid, "place": None, "people": q, "walk_min": None,
-                              "reason": "unassigned: no usable place with space within the time limit"})
+                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit),
+                              "path": None, "path_edges": None, "route_ids": []})
             else:
                 f = places[dst]
-                m = walk_min(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]})
+                ploc = {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}
+                m = walk(loc, ploc)
+                coords, edges = walk_path(loc, ploc, graph=active_graph)
                 flows.append({"block": sid, "place": dst, "people": q, "walk_min": round(m, 1),
-                              "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space"})
+                              "reason": "evacuating unusable shelter" if sid.startswith("evac:") else "lowest walk time with space",
+                              "path": coords, "path_edges": edges,
+                              "route_ids": _match_route_ids(edges, route_edges)})
     return flows
+
+
+def _unassigned_reason(G, sid, loc, places, walk, limit):
+    """Say why people are left over: places in reach are full, or every usable shelter is too far."""
+    if any(n != "sink" for n in G.successors(sid)):
+        return "unassigned: shelters within reach are full"
+    times = [(walk(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}), pid)
+             for pid, f in places.items()
+             if f["properties"]["kind"] == "shelter" and f["properties"]["status"] != "unusable"
+             and f["properties"]["freshness"] != "STALE"]
+    if not times:
+        return "unassigned: no usable shelter"
+    m, pid = min(times)
+    if m > limit:
+        return f"unassigned: beyond the {limit} min walk limit (nearest usable {pid}, {m:.1f} min)"
+    return f"unassigned: nearest usable {pid} ({m:.1f} min) runs out of time margin first"
 
 
 def block_square(b, d=0.004):
@@ -246,7 +352,7 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def run_once(events_path, scenario_path, out_dir, now=None):
+def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None):
     t0 = time.perf_counter()
     with open(scenario_path, encoding="utf-8") as fh:
         scn = json.load(fh)
@@ -254,21 +360,28 @@ def run_once(events_path, scenario_path, out_dir, now=None):
     if now is None:  # replay files: use the newest event as 'now' so results are reproducible
         stamps = [parse_ts(e["rx_ts"]) for e in events if "rx_ts" in e]
         now = max(stamps) if stamps else datetime.now(timezone.utc)
+    walk = walk_min
+    if routes_path is not None:
+        with open(routes_path, encoding="utf-8") as fh:
+            routes = json.load(fh)
+        walk, routes_applied, routes_missing = _route_walk(routes["features"])
+    else:
+        features = [{"type": "Feature", "geometry": e["geometry"],
+                     "properties": {"id": e.get("segment", e["node"]), "verdict": e["verdict"], "conf": e.get("conf"),
+                                    "source": e.get("source", "REPLAY"), "label": e.get("label", "REPLAY")}}
+                    for e in events if e.get("type") == "route_verdict" and "geometry" in e]
+        routes = {"type": "FeatureCollection", "features": features}
     places = build_places(scn, node_states(events, now))
-    flows = assign(scn, places)
+    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]))
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}
             for pid, f in places.items() if f["properties"]["status"] == "unusable"]
-    routes = [{"type": "Feature", "geometry": e["geometry"],
-               "properties": {"id": e.get("segment", e["node"]), "verdict": e["verdict"], "conf": e.get("conf"),
-                              "source": e.get("source", "REPLAY"), "label": e.get("label", "REPLAY")}}
-              for e in events if e.get("type") == "route_verdict" and "geometry" in e]
     lbl = scn["label"]
     files = {
         "places.geojson": {"type": "FeatureCollection", "features": list(places.values())},
         "assignment.json": {"generated_at": gen, "label": lbl, "solver": "networkx min_cost_flow",
                             "walk_model": walk_model(), "flows": flows, "evacuation_requests": evac},
-        "routes.geojson": {"type": "FeatureCollection", "features": routes},
+        "routes.geojson": routes,
         "blocks.geojson": {"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [block_square(b)]},
              "properties": {"id": b["id"], "pop": b["pop"], "label": lbl}} for b in scn["blocks"]]},
@@ -280,9 +393,11 @@ def run_once(events_path, scenario_path, out_dir, now=None):
     for name, obj in files.items():
         write_atomic(os.path.join(out_dir, name), obj)
     ms = round((time.perf_counter() - t0) * 1000, 1)
-    write_atomic(os.path.join(out_dir, "manifest.json"),
-                 {"generated_at": gen, "iface": "IFACE-3", "version": 1, "label": lbl,
-                  "files": sorted(files), "solve_ms": ms, "events_read": len(events), "walk_model": walk_model()})
+    manifest = {"generated_at": gen, "iface": "IFACE-3", "version": 1, "label": lbl,
+                "files": sorted(files), "solve_ms": ms, "events_read": len(events), "walk_model": walk_model()}
+    if routes_path is not None:
+        manifest.update(routes_applied=routes_applied, routes_missing=routes_missing)
+    write_atomic(os.path.join(out_dir, "manifest.json"), manifest)
     return ms
 
 
@@ -291,17 +406,19 @@ def main():
     ap.add_argument("--events", required=True)
     ap.add_argument("--scenario", default=DEFAULT_SCENARIO)
     ap.add_argument("--out", default=os.path.join("data", "out"))
+    ap.add_argument("--routes", help="precomputed route verdict GeoJSON")
     ap.add_argument("--watch", action="store_true", help="re-solve whenever the events file changes")
     a = ap.parse_args()
     if not a.watch:
-        print(f"solved in {run_once(a.events, a.scenario, a.out)} ms -> {a.out}")
+        print(f"solved in {run_once(a.events, a.scenario, a.out, routes_path=a.routes)} ms -> {a.out}")
         return
     last = None
     while True:
         m = os.path.getmtime(a.events) if os.path.exists(a.events) else None
         if m != last:
             last = m
-            print(f"solved in {run_once(a.events, a.scenario, a.out, now=datetime.now(timezone.utc))} ms")
+            ms = run_once(a.events, a.scenario, a.out, now=datetime.now(timezone.utc), routes_path=a.routes)
+            print(f"solved in {ms} ms")
         time.sleep(0.25)
 
 

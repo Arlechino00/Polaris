@@ -23,7 +23,7 @@
     "freshness": "LIVE",
     "status": "ok",
     "status_reason": null,
-    "status_source": "LIVE HW"
+    "status_source": "SCENARIO"
    }
   },
   {
@@ -48,7 +48,7 @@
     "freshness": "LIVE",
     "status": "degraded",
     "status_reason": "co2_ppm",
-    "status_source": "LIVE HW"
+    "status_source": "SCENARIO"
    }
   },
   {
@@ -73,7 +73,7 @@
     "freshness": "LIVE",
     "status": "unusable",
     "status_reason": "gas",
-    "status_source": "LIVE HW"
+    "status_source": "SCENARIO"
    }
   },
   {
