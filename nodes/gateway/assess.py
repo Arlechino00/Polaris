@@ -194,18 +194,18 @@ class Assessor:
         if t in ("road_blocked", "debris"):
             # Severity 3, so no escalation: avoiding a road is the safe direction, and
             # routing should act on it at once rather than wait for the officer.
-            return self._out("real_event", 3, 0.8, [f"{t} reported by route node {ev['node']}"])
+            return self._out("real_event", 3, 0.8, [f"{t.replace('_', ' ')}, reported by {ev['node']}"])
         if t == "passage_confirmed":
             return self._out("real_event", 1, 0.8, [f"passage confirmed at {ev['node']}"])
         if t == "gnss_interference":
-            return self._out("real_event", 3, 0.7, ["GNSS signal drop: positions here are not trusted"])
+            return self._out("real_event", 3, 0.7, ["GNSS signal drop"])
         if t == "shelter_status":
             full = ev.get("space_left") == 0
             return self._out("real_event" if full else "normal", 3 if full else 1, 0.9,
                              ["shelter full"] if full else [f"{ev.get('space_left')} places left"])
         if t == "node_silent":
             sev = 3 if kind == "shelter" else 2
-            return self._out("unknown", sev, 0.5, [f"no frames for {ev.get('silent_s')} s: lost, out of power or destroyed"])
+            return self._out("unknown", sev, 0.5, [f"silent for {ev.get('silent_s')} s"])
         if t == "node_back":
             return self._out("normal", 1, 0.9, ["node reporting again"])
         if t == "heartbeat":
@@ -222,28 +222,34 @@ class Assessor:
         conf = float(probs[label])
         co, pm = ev.get("co_ppm"), ev.get("pm25")
         sig = signals(co, ev.get("gas"), ev.get("gas_alarm"), pm)
-        reasons = [f"signals: {', '.join(sig) or 'none'}"]
         co_rate = x[1]
 
-        # Guards: explicit rules the model cannot override.
+        # Guards: explicit rules the model cannot override. Each names the signal it rests on,
+        # so the reasons lead with it and list only the other signals after ("also ...").
+        lead, named = None, None
         if ev.get("gas_alarm"):
             label, conf = "real_event", max(conf if label == "real_event" else 0.0, 0.9)
-            reasons.append("certified gas detector tripped")
+            lead, named = "certified gas detector tripped", "certified detector"
         elif sig == ["MQ-5"]:
             label, conf = "sensor_fault", max(conf if label == "sensor_fault" else 0.0, 0.75)
-            reasons.append("MQ-5 alone: suspected fault until a second signal agrees")
+            lead, named = "MQ-5 alone: suspected fault until a second signal agrees", "MQ-5"
         elif co_rate > CO_MAX_RATE and len(sig) <= 1:
             label, conf = "sensor_fault", max(conf if label == "sensor_fault" else 0.0, 0.8)
-            reasons.append(f"CO jumped {co_rate:.0f} ppm/min with nothing else: implausible")
+            lead, named = f"CO jumped {co_rate:.0f} ppm/min with nothing else: implausible", "CO"
         elif sig == ["CO"] and co_rate <= CO_MAX_RATE:
             # The electrochemical cell is the trusted signal: a plausible CO reading counts
             # on its own (the second-signal rule is for the drift-prone MQ-5).
             label, conf = "real_event", max(conf if label == "real_event" else 0.0, 0.75)
-            reasons.append("electrochemical CO above warning level, plausible rate")
+            lead, named = "electrochemical CO above warning level", "CO"
         elif conf < self.UNKNOWN_BELOW:
             label = "unknown"
-            reasons.append("model unsure")
+            lead = "model unsure"
 
+        others = [x_ for x_ in sig if x_ != named]
+        if lead:
+            reasons = [lead] + ([f"also {', '.join(others)}"] if others else [])
+        else:
+            reasons = [" + ".join(sig) if sig else "no hazard signals"]
         sev = self._severity(ev, sig) if label == "real_event" else (2 if label == "sensor_fault" else 1)
         if label == "real_event" and co is not None and co_rate > 0 and co >= CO_WARN:
             reasons.append(f"CO rising {co_rate:.1f} ppm/min")

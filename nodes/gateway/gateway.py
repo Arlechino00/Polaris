@@ -152,7 +152,8 @@ class Gateway:
         if queue:
             from escalation import esc_id
 
-            event["esc_id"] = esc_id(event)  # tells consumers: wait for the officer's decision
+            # One open escalation per node, type and label: a repeat updates it rather than adding a card.
+            event["esc_id"] = self.escalations.open_for(event) or esc_id(event)  # consumers wait for the officer
         append_line(self.events, event)
         if queue:
             self.escalations.add(event, feats)
