@@ -1,0 +1,36 @@
+{
+ "ems": "EMSR758 AOI03 Pechea DEL v1",
+ "aoi_pixels": 946310,
+ "flood_share": 0.014723504982511017,
+ "mean_flooded": 0.35834047198295593,
+ "mean_dry": 0.1607804298400879,
+ "auc": 0.692,
+ "full_db": 6.0,
+ "thresholds": {
+  "0.3": {
+   "precision": 0.03,
+   "recall": 0.476,
+   "iou": 0.029
+  },
+  "0.5": {
+   "precision": 0.039,
+   "recall": 0.301,
+   "iou": 0.036
+  },
+  "0.7": {
+   "precision": 0.071,
+   "recall": 0.195,
+   "iou": 0.055
+  }
+ },
+ "mode": "water",
+ "fitted_drop_db": null,
+ "drop_thresholds_db": {},
+ "sigma0_water_test": {
+  "threshold_db": -15.0,
+  "flooded_pixels": 13933,
+  "flooded_share_below": 0.5170458623412043,
+  "dry_pixels": 932377,
+  "dry_share_below": 0.2022282831944589
+ }
+}

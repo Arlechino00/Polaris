@@ -1,0 +1,38 @@
+{
+  "model": "MITLL/LADI-v2-classifier-small",
+  "model_revision": null,
+  "device": "cuda",
+  "hardware": "NVIDIA RTX 2000 Ada Generation Laptop GPU",
+  "image_count": 449,
+  "accuracy": 0.33407572383073497,
+  "correct": 150,
+  "confusion_matrix_rows_actual_columns_predicted": {
+    "CLEAR": {
+      "CLEAR": 8,
+      "BLOCKED": 25,
+      "UNSURE": 199
+    },
+    "BLOCKED": {
+      "CLEAR": 0,
+      "BLOCKED": 11,
+      "UNSURE": 43
+    },
+    "UNSURE": {
+      "CLEAR": 0,
+      "BLOCKED": 32,
+      "UNSURE": 131
+    }
+  },
+  "mapping": {
+    "blocked_probability": "max(roads_damage, 0.5 * roads_any * max(debris_any, flooding_any))",
+    "clear_conf": "min(roads_any, 1 - blocked_probability)",
+    "minimum_confidence": 0.7
+  },
+  "timing_seconds": {
+    "model_load": 9.846757599998455,
+    "image_decode_and_inference": 84.86819310000101,
+    "mask_scoring": 10.79059690000031,
+    "total_before_write": 105.50900570000158
+  },
+  "note": "Per-frame predictions omitted for compact git archive; regenerate full data/build/ladi_score.json via verdict/score_ladi.py."
+}
