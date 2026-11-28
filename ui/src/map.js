@@ -6,7 +6,60 @@ import { createDrone } from './drone.js'
 
 const INK = '#12324A'
 const MAG = '#B0257D'
+const SEPIA = '#8A5A2B' // contours and their figures
+const COND = '"Barlow Condensed", "Arial Narrow", Arial, sans-serif'
 const EMPTY = { type: 'FeatureCollection', features: [] }
+
+// A map image drawn at 2x for sharp patterns on retina screens; `url` is the same tile for the map key swatch.
+function tile(w, fill, draw, h = w) {
+  const c = Object.assign(document.createElement('canvas'), { width: w * 2, height: h * 2 })
+  const g = c.getContext('2d')
+  g.scale(2, 2)
+  if (fill) {
+    g.fillStyle = fill
+    g.fillRect(0, 0, w, h)
+  }
+  draw?.(g, w, h)
+  return { img: g.getImageData(0, 0, w * 2, h * 2), url: c.toDataURL() }
+}
+const dots = (color, r, at) => (g) => {
+  g.fillStyle = color
+  for (const [x, y] of at) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+}
+const strokes = (color, width, segs) => (g) => {
+  g.strokeStyle = color
+  g.lineWidth = width
+  g.beginPath()
+  for (const [x1, y1, x2, y2] of segs) { g.moveTo(x1, y1); g.lineTo(x2, y2) }
+  g.stroke()
+}
+// A contour height figure with a land-coloured halo that breaks the line under it.
+function figure(text, bold) {
+  const font = `${bold ? 700 : 600} ${bold ? 13 : 12}px ${COND}`
+  const m = document.createElement('canvas').getContext('2d')
+  m.font = font
+  const w = Math.ceil(m.measureText(text).width) + 6
+  return tile(w, null, (g) => {
+    g.font = font
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineJoin = 'round'
+    g.lineWidth = 3
+    g.strokeStyle = '#ECE8DE'
+    g.strokeText(text, w / 2, 8.5)
+    g.fillStyle = SEPIA
+    g.fillText(text, w / 2, 8.5)
+  }, 16)
+}
+// Land cover on the Terrain background (kinds from ui/tools/build_landcover.py; sand and `other` stay unpainted).
+const COVER = [
+  { id: 'forest', name: 'Woods', kinds: ['forest'], size: 8, tile: tile(8, '#B6D5B0', dots('#456F46', 0.85, [[2, 2], [6, 6]])) },
+  { id: 'scrub', name: 'Scrub', kinds: ['scrub'], size: 12, tile: tile(12, '#CDDFBC', dots('#618658', 0.8, [[3, 3], [9, 9]])) },
+  { id: 'park', name: 'Park · grass', kinds: ['park', 'grass'], size: 8, tile: tile(8, '#D8E8C5') },
+  { id: 'wetland', name: 'Wetland · reeds', kinds: ['wetland'], size: 12, tile: tile(12, '#C1E2E6', strokes('rgba(18,50,74,.5)', 1, [[1, 3.5, 5.5, 3.5], [7, 9.5, 11.5, 9.5]])) },
+  { id: 'farm', name: 'Farmland · orchards', kinds: ['farmland', 'orchard', 'vineyard'], size: 8, tile: tile(8, '#EBE6C4') },
+  { id: 'cemetery', name: 'Cemetery', kinds: ['cemetery'], size: 10, tile: tile(10, '#C9DECF', strokes('rgba(18,50,74,.45)', 1, [[5, 2.5, 5, 7.5], [3, 4, 7, 4]])) },
+]
 
 const STYLE = {
   version: 8,
@@ -134,24 +187,44 @@ export function createChart(el, { onSelect, onSite }) {
     map.addLayer({ id: 'sat', type: 'raster', source: 'sat', ...hide, paint: { 'raster-opacity': 0.92 } }, 'water')
     Object.assign(layers.sat, { ok: true, short: `${m.year} mosaic · not live · can't show damage` })
   })
-  Promise.all([ready, fetch('/terrain/terrain.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, t]) => {
+  Promise.all([ready, fetch('/terrain/terrain.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), document.fonts.load(`600 12px ${COND}`).catch(() => null), document.fonts.load(`700 13px ${COND}`).catch(() => null)]).then(([, t]) => {
     if (!t) return Object.assign(layers.terrain, { ok: false, short: 'not built' })
     // a diagonal hatch, the chart convention for ground liable to flood
-    const c = document.createElement('canvas')
-    c.width = c.height = 10
-    const g = c.getContext('2d')
-    g.strokeStyle = 'rgba(18,50,74,.42)'
-    g.lineWidth = 1.2
-    g.beginPath(); g.moveTo(0, 10); g.lineTo(10, 0); g.moveTo(-5, 5); g.lineTo(5, -5); g.moveTo(5, 15); g.lineTo(15, 5); g.stroke()
-    map.addImage('hatch', g.getImageData(0, 0, 10, 10))
+    const hatch = tile(10, null, (g) => {
+      g.strokeStyle = 'rgba(18,50,74,.42)'
+      g.lineWidth = 1.2
+      g.beginPath(); g.moveTo(0, 10); g.lineTo(10, 0); g.moveTo(-5, 5); g.lineTo(5, -5); g.moveTo(5, 15); g.lineTo(15, 5); g.stroke()
+    })
+    map.addImage('hatch', hatch.img, { pixelRatio: 2 })
+    // land cover under everything: a pale tint per kind, and a texture wherever colour alone would carry the meaning
+    for (const k of COVER) map.addImage(`lc-${k.id}`, k.tile.img, { pixelRatio: 2 })
+    map.addSource('landcover', { type: 'geojson', data: '/basemap/landcover.geojson', attribution: '© OpenStreetMap contributors (ODbL)' })
+    map.addLayer({ id: 'landcover', type: 'fill', source: 'landcover', ...hide, filter: ['in', ['get', 'kind'], ['literal', COVER.flatMap((k) => k.kinds)]],
+      paint: { 'fill-pattern': ['match', ['get', 'kind'], ...COVER.flatMap((k) => k.kinds.flatMap((kind) => [kind, `lc-${k.id}`])), 'lc-park'] } }, 'water')
+    // hill shading from the opened, smoothed GLO-30 grid: ink on slopes facing away from the north-west light, white on the rest
+    if (t.relief) {
+      const [w, s, e, n] = t.bbox
+      map.addSource('relief', { type: 'image', url: `/terrain/${t.relief.file}`, coordinates: [[w, n], [e, n], [e, s], [w, s]] })
+      map.addLayer({ id: 'relief', type: 'raster', source: 'relief', ...hide, paint: { 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13, 1, 16, 0.7] } }, 'water')
+    }
     map.addSource('lowground', { type: 'geojson', data: '/terrain/lowground.geojson' })
     map.addLayer({ id: 'lowground', type: 'fill', source: 'lowground', ...hide, paint: { 'fill-pattern': 'hatch' } }, below)
     map.addLayer({ id: 'lowground-edge', type: 'line', source: 'lowground', ...hide, paint: { 'line-color': 'rgba(18,50,74,.35)', 'line-width': 0.8 } }, below)
-    // contours in sepia, the topographic convention, so they never read as streets
-    map.addSource('contours', { type: 'geojson', data: '/terrain/contours.geojson' })
+    // contours in sepia, the topographic convention, so they never read as streets; every 50 m is an index contour
+    const index = ['==', ['%', ['get', 'elev'], 50], 0]
+    map.addSource('contours', { type: 'geojson', data: '/terrain/contours.geojson', attribution: 'Copernicus DEM GLO-30 © DLR e.V. 2010-2014, © Airbus DS 2014-2018' }) // full credit in terrain.json
     map.addLayer({ id: 'contours', type: 'line', source: 'contours', ...hide, layout: { visibility: 'none', 'line-join': 'round' },
-      paint: { 'line-color': '#8A5A2B', 'line-opacity': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 0.75, 0.5], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 1.6, 0.9] } }, below)
-    Object.assign(layers.terrain, { ok: true, short: `${t.step_m} m contours · hatch = under ${t.low_m} m above the Danube`, river: t.river_m })
+      paint: { 'line-color': SEPIA, 'line-opacity': ['case', index, 0.95, 0.6], 'line-width': ['case', index, 2.4, 1] } }, below)
+    // height figures along the lines: drawn to images, since the style has no glyph server; index lines at every zoom
+    for (let m = t.step_m; m <= t.elev_m[1]; m += t.step_m) map.addImage(`elev-${m}`, figure(String(m), m % 50 === 0).img, { pixelRatio: 2 })
+    const lbl = (id, filter, minzoom) => map.addLayer({ id, type: 'symbol', source: 'contours', filter, minzoom,
+      layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 420, 'icon-image': ['concat', 'elev-', ['to-string', ['get', 'elev']]],
+        'icon-rotation-alignment': 'map', 'icon-keep-upright': true, 'icon-padding': 6 } }, 'blocks')
+    lbl('contour-index-labels', index, 0)
+    lbl('contour-labels', ['!', index], 14)
+    Object.assign(layers.terrain, { ok: true, short: `Hill shading · ${t.step_m} m contours · land cover`, river: t.river_m, low: t.low_m, step: t.step_m,
+      hatch: hatch.url, cover: COVER.map((k) => ({ name: k.name, url: k.tile.url, size: k.size })) })
+    if (layers.bg === 'terrain') setBackground('terrain') // picked before the terrain files arrived
   })
   Promise.all([ready, fetch('/basemap/facilities.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, f]) => {
     if (!f) return Object.assign(layers.fac, { ok: false, short: 'not built' })
@@ -189,7 +262,7 @@ export function createChart(el, { onSelect, onSite }) {
     layers.bg = bg
     vis('sat', bg === 'sat')
     map.setPaintProperty('water', 'fill-opacity', bg === 'sat' ? 0 : 1) // the imagery shows the river itself
-    for (const id of ['lowground', 'lowground-edge', 'contours']) vis(id, bg === 'terrain')
+    for (const id of ['landcover', 'relief', 'lowground', 'lowground-edge', 'contours', 'contour-index-labels', 'contour-labels']) vis(id, bg === 'terrain')
   }
   async function setOverlay(name, on) {
     await ready

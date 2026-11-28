@@ -166,7 +166,15 @@ function keyHtml() {
   const walk = String(state.manifest.walk_model || '')
   const L = chart?.layers || {}
   const bgBtn = (id, name) => `<button type="button" class="seg-b" data-bg="${id}" aria-pressed="${(L.bg || 'chart') === id}"${id !== 'chart' && L[id]?.ok === false ? ' disabled' : ''}>${name}</button>`
-  const bgNote = L.bg === 'sat' ? [L.sat.short, 'REAL DATA'] : L.bg === 'terrain' ? [L.terrain.short, 'ESTIMATED'] : ['OpenStreetMap', 'REAL DATA']
+  const bgNote = L.bg === 'sat' ? [L.sat.short, 'REAL DATA'] : L.bg === 'terrain' ? [L.terrain.short, 'REAL DATA'] : ['OpenStreetMap', 'REAL DATA']
+  const T = L.bg === 'terrain' && L.terrain?.ok ? L.terrain : null
+  const sw = (url, size) => `<i class="sw" style="background-image:url(${url});background-size:${size}px"></i>`
+  const terrainRows = T ? `<p class="lbl sub">Relief · GLO-30 <span class="tg">REAL DATA</span></p>
+  <div class="row"><i class="sw shade"></i>Hill shading · lit from NW</div>
+  <div class="row"><svg width="34" height="12" aria-hidden="true"><path d="M0 3.5H34" stroke="#8A5A2B" stroke-width="1"/><path d="M0 9H34" stroke="#8A5A2B" stroke-width="2.4"/></svg>Contours ${T.step} m · bold 50 m</div>
+  <div class="row">${sw(T.hatch, 10)}<span>Under ${T.low} m above the Danube <span class="tg sm">ESTIMATED</span></span></div>
+  <p class="lbl sub">Land cover · OSM <span class="tg">REAL DATA</span></p>
+  ${T.cover.map((k) => `<div class="row">${sw(k.url, k.size)}${esc(k.name)}</div>`).join('')}` : ''
   const ovl = (id, name, tag) => {
     const x = L[id] || {}
     return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.short || '')}</small></span></label>`
@@ -175,6 +183,7 @@ function keyHtml() {
   <p class="lbl sub">Background</p>
   <div class="seg" role="group" aria-label="Background">${bgBtn('chart', 'Chart')}${bgBtn('sat', 'Satellite')}${bgBtn('terrain', 'Terrain')}</div>
   <p class="bgnote">${esc(bgNote[0])} <span class="tg">${bgNote[1]}</span></p>
+  ${terrainRows}
   <p class="lbl sub">Overlays</p>
   ${ovl('fac', 'Facilities', 'REAL DATA')}
   ${state.source?.offline ? '' : ovl('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}

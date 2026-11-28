@@ -21,5 +21,19 @@
  "elev_m": [
   -1.8,
   91.1
- ]
+ ],
+ "relief": {
+  "file": "relief.png",
+  "size": [
+   1728,
+   972
+  ],
+  "exaggeration": 4.0,
+  "light": [
+   315,
+   45
+  ],
+  "method": "grey opening r=6 cells, gaussian 1.5 cells, x3 cubic upsample, ink/white alpha hillshade",
+  "label": "REAL DATA"
+ }
 }

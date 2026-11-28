@@ -566,6 +566,10 @@ button:disabled { cursor: progress; opacity: .6; }
 .seg-b:active { scale: 1; }
 .bgnote { margin-top: 6px; font: 500 12px/16px var(--sans); color: var(--ink-2); }
 .bgnote .tg { font-size: 11px; padding: 1px 5px; }
+/* terrain key: swatches are the map's own pattern tiles on land, so the key shows exactly what the chart draws */
+.key .sub .tg, .key .tg.sm { margin-left: 4px; font-size: 11px; padding: 1px 5px; vertical-align: 1px; }
+.key .sw { flex: none; width: 34px; height: 14px; border-radius: 3px; background-color: var(--land); box-shadow: inset 0 0 0 1px rgb(18 50 74 / .18); }
+.key .sw.shade { background-image: linear-gradient(135deg in oklab, rgb(255 255 255 / .8), rgb(255 255 255 / 0) 40% 55%, rgb(18 50 74 / .4)); }
 .fac { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 3px; background: var(--ink); color: var(--white); font: 700 12px/1 var(--cond); letter-spacing: .02em; box-shadow: 0 0 0 1.5px var(--white); }
 .fac-name { font-size: 12px; font-weight: 500; }
 .key .lyr small.src { margin-top: 2px; font: 600 11px/14px var(--cond); letter-spacing: .03em; text-transform: uppercase; }
