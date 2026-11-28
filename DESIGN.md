@@ -169,18 +169,21 @@ components:
 # Design System: Polaris officer console
 
 ## Brand
-**Name:** Polaris. **Mark:** taking the pole star's altitude. A horizon line, a sight line rising to a north star, and a graduated sextant arc between them. Navigators read their latitude from the height of Polaris above the horizon. The console reads how much margin a shelter has and how sure that reading is. The mark is a measurement with its own scale, drawn as a chart symbol.
-- **Ink only.** The mark and wordmark use navy chart ink (`currentColor` in the inline SVG) and white for the paper halves of the star. **Magenta and the status colours never appear in the brand** (the Overprint and Never-Colour-Alone rules).
-- **Star:** a four-point star with a long north ray, printed half ink and half paper, as a compass point is printed on a chart. **Not a compass rose in a ring:** that form is too close to the NATO emblem, so it was rejected.
-- **Wordmark:** POLARIS in Barlow Condensed 700, uppercase, 0.12em tracking. It's the same face as the section headings, slightly wider. In standalone files the letters are outlined, so no font is needed.
-- **In the console header:** the mark at 34px, the wordmark at 20px, then a hairline before the incident title. Below 900px the hairline drops and the brand stacks above the title.
+**Name:** Polaris. **Logo:** supplied by the team (@gabi200). It shows a four-point north star over a broken bearing ring with diagonal graduations, crossed by a magenta route that ends in a location pin, beside the POLARIS wordmark. It's traced from `docs/brand-source/polaris-logo-source.jpeg` into clean SVG with `ui/tools/trace_logo.py`. The source JPEG has its transparency checkerboard painted in, so never use it directly.
+- **Colours are snapped to the console tokens:** navy chart ink (`currentColor` in the mark and wordmark, `#12324A` in the lockups) and magenta overprint `#B0257D` for the route and pin.
+- **The brand is the one allowed use of magenta outside chart notices** (an exception to the Overprint Rule). The logo never goes on the chart, so it can't be mistaken for a cordon or alert notice.
+- **In the console header:** the mark at 34px and the wordmark at 17px, then a hairline before the incident title.
+  - From 901 to 1500px wide only the mark shows, which keeps the header on one row on 1280–1440px projectors.
+  - Below 900px the brand stacks above the title, without the hairline.
 - **Files** (`ui/public/brand/`):
-  - `polaris-mark.svg` (currentColor);
-  - `polaris-lockup.svg` (ink on light);
+  - `polaris-mark.svg` (currentColor + magenta);
+  - `polaris-wordmark.svg` (currentColor);
+  - `polaris-lockup.svg` (on light);
   - `polaris-lockup-paper.svg` (on chart paper, for docs and slides);
-  - `polaris-lockup-reverse.svg` (white on navy);
-  - `ui/public/favicon.svg` (simplified: bolder strokes, solid star, for 16–32px).
-- **Clear space:** at least the star's height around the lockup. Never recolour it, add effects, or set it on the map.
+  - `polaris-lockup-reverse.svg` (white + magenta on navy);
+  - `ui/public/favicon.svg` (simplified for 16–32px: the navy star and the magenta pin).
+- **Note:** a four-point star in a ring reads close to the NATO emblem. The magenta route and pin set it apart. Keep them whenever the mark is used.
+- **Clear space:** at least the pin's height around the lockup. Never recolour it, add effects, or set it on the map.
 
 ## Overview
 
