@@ -125,6 +125,20 @@ with tempfile.TemporaryDirectory() as d:
               json.load(open(os.path.join(d, "places.geojson"), encoding="utf-8"))["features"]}
     assert "P-0001" not in pl_ret, pl_ret
 
+    # #38 review: a malformed create is skipped, and a bind to an unknown place must not hide a node's alarm.
+    with open(reg_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"op": "create", "id": "P-0002", "kind": "shelter", "data": {"lat": 45.45, "capacity": 5}}) + "\n")
+        fh.write(json.dumps({"op": "bind", "id": "N-3", "node_id": 3, "place": "S9"}) + "\n")
+    ev_bad = os.path.join(d, "events_badbind.jsonl")
+    with open(ev_bad, "w", encoding="utf-8") as fh:
+        for e in base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", node_id=3, co_ppm=61)]:
+            fh.write(json.dumps(e) + "\n")
+    engine.run_once(ev_bad, engine.DEFAULT_SCENARIO, d, registry_path=reg_path)
+    pl_bad = {f["properties"]["id"]: f["properties"] for f in
+              json.load(open(os.path.join(d, "places.geojson"), encoding="utf-8"))["features"]}
+    assert "P-0002" not in pl_bad, "malformed create should be skipped"
+    assert pl_bad["S3"]["status"] != "ok", ("bind to unknown S9 hid S3's CO reading", pl_bad["S3"])
+
     print(f"all ENGINE-1 + REG-1 checks passed (confirmed-alarm solve {ms} ms on sample)")
 
     if not os.path.isfile(engine.WALK_GRAPH):

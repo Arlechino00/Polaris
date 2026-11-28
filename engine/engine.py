@@ -14,6 +14,7 @@ import functools
 import json
 import math
 import os
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -205,17 +206,21 @@ def point_in_polygon(lon, lat, poly):
 def fold_registry(path, scn):
     """Fold append-only data/ui/registry.jsonl into (extra_places, node_id->place binds)."""
     places, binds, bind_ids = {}, {}, {}
+    skipped = 0
     min_lo = min(p["margin_h"][0] for p in scn["places"])
     min_hi = min(p["margin_h"][1] for p in scn["places"])
     for rec in read_jsonl(path):
         op = rec.get("op")
         if op == "create" and rec.get("kind") == "shelter" and rec.get("id") and isinstance(rec.get("data"), dict):
             d = rec["data"]
-            places[rec["id"]] = {
-                "id": rec["id"], "name": d.get("name") or rec["id"], "kind": "shelter",
-                "lon": float(d["lon"]), "lat": float(d["lat"]), "capacity": int(d["capacity"]),
-                "margin_h": [min_lo, min_hi], "label": rec.get("label") or "OFFICER ENTRY",
-            }
+            try:
+                places[rec["id"]] = {
+                    "id": rec["id"], "name": d.get("name") or rec["id"], "kind": "shelter",
+                    "lon": float(d["lon"]), "lat": float(d["lat"]), "capacity": int(d["capacity"]),
+                    "margin_h": [min_lo, min_hi], "label": rec.get("label") or "OFFICER ENTRY",
+                }
+            except (KeyError, TypeError, ValueError):
+                skipped += 1  # one bad console line must not stop the engine
         elif op == "bind" and rec.get("node_id") is not None and rec.get("place"):
             nid = rec["node_id"]
             binds[nid] = rec["place"]
@@ -227,6 +232,12 @@ def fold_registry(path, scn):
             if rid in bind_ids:
                 binds.pop(bind_ids.pop(rid), None)
             binds = {nid: pid for nid, pid in binds.items() if pid != rid}
+    # a bind to an unknown place would re-key a node's alarms away from its real shelter
+    known = {p["id"] for p in scn["places"]} | set(places)
+    dropped = {nid for nid, pid in binds.items() if pid not in known}
+    binds = {nid: pid for nid, pid in binds.items() if nid not in dropped}
+    if skipped or dropped:
+        print(f"registry: skipped {skipped} malformed create, {len(dropped)} bind(s) to unknown place", file=sys.stderr)
     return list(places.values()), binds
 
 
