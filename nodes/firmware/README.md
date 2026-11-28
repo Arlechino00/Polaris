@@ -23,6 +23,7 @@ Outputs: RGB LED (GPIO21/47/48), buzzer (GPIO39). The optional OLED isn't used y
 | OK | green | nothing below |
 | Warning | amber | MQ-5 alone, CO ≥ 30 ppm, PM2.5 ≥ 150, or the CO or PMS sensor gone silent |
 | Danger | red flash + beep | the certified detector, CO ≥ 100 ppm, or MQ-5 **and** CO ≥ 30 ppm |
+| Radio stopped | fast blue blink | a counter fault (below). Danger still shows over it, so staff keep the alarm |
 
 - One cheap signal only warns. Danger needs the certified detector or two signals that agree.
 - **Thresholds are placeholders, not medical guidance.** The official `ok`/`degraded`/`unusable` status is decided at the gateway or engine, and a human approves any evacuation.
@@ -55,9 +56,11 @@ Outputs: RGB LED (GPIO21/47/48), buzzer (GPIO39). The optional OLED isn't used y
 
 Run the gateway on one link at a time. If both feed it, the second copy is rejected as a replay.
 
-**Crypto:**
+**Crypto and nonce safety:**
 - ChaCha20-Poly1305 (Monocypher 4.0.2, unmodified, BSD-2/CC0), with the nonce derived from the header.
-- The frame counter is reserved 256 ahead in NVS under a namespace per key ID, so a reboot never reuses a nonce.
+- The frame counter (`src/counter.c`) is reserved 256 ahead in NVS under a namespace per key ID, so a reboot never reuses a nonce.
+- **Any NVS failure latches a counter fault, and the node never transmits again until it's reflashed with a new key ID.** That covers NVS not opening, a reservation not saving, a read-back mismatch, or the counter space running out. It never falls back to counter 0.
+- **`build.sh` flashes each (node ID, key ID) once.** Successful uploads are recorded in `~/.config/cassini/flashed.txt`, and a repeat is refused with the provision command for the next key ID. A second board with the same secrets, or a reflash after `erase_flash`, would otherwise restart the counter under the same key. `ALLOW_SAME_KEY=1` overrides, but only for reflashing the same board with its NVS intact.
 
 ## Build and flash
 
@@ -76,12 +79,14 @@ nodes/gateway/.venv/bin/python nodes/gateway/gateway.py --link serial --port /de
 
 - `build.sh` uses the Arduino IDE's bundled `arduino-cli` with ESP32 core 3.3.11. The FQBN is `esp32:esp32:esp32s3:CDCOnBoot=cdc,USBMode=hwcdc`.
 - Set `EXT_GAS_PRESENT 0` in `config.h` for bench work without the household detector. Otherwise its open contact is a permanent alarm.
-- Re-provisioning: always use a **new `--key-id`**, then rebuild and reflash.
+- Re-provisioning: always use a **new `--key-id`**, then rebuild and reflash. `build.sh` enforces this for uploads.
 
 ## Verified so far, and what isn't
 
-- ✅ Compiles with zero sketch warnings (`--warnings all`): 619 KB flash (47%), 28 KB RAM.
+- ✅ Compiles with zero sketch warnings (`--warnings all`): 621 KB flash (47%), 28 KB RAM.
 - ✅ `hosttest/`: the same `frame.c` + Monocypher passes the RFC 8439 §2.8.2 vector on the host. `nodes/gateway/tests/test_firmware_interop.py` opens C-built frames in the Python gateway.
+- ✅ `hosttest/countertest`: reboots never reuse a counter, and every storage-failure path stops sending, with the fault latched. Mutation-checked: removing the write check or the open check makes the test fail.
+- ✅ `nodes/gateway/tests/test_flash_guard.py`: a second upload of the same (node, key) is refused. Compile-only and failed uploads aren't recorded.
 - ❌ **Not yet run on the kit.** The sensor parsers (ZE03 decimals, LD2410 frame layout, PMS5003T word order) follow the public protocol descriptions and need checking against the real modules.
 - ❌ BLE has not been tested against `gateway.py --link ble`.
 - ⚠️ Check that the MQ-5 module's analog output stays ≤ 3.3 V at GPIO10. Divide it if the module runs at 5 V.
