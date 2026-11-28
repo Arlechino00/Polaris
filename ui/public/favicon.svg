@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#F3F6F5"/><rect x="9" y="4" width="8" height="24" fill="#fff" stroke="#12324A" stroke-width="2"/><path d="M9 9h8M9 15h8M9 21h8" stroke="#12324A" stroke-width="3"/><path d="M20 12h7v8h-7z" fill="#B0257D"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><!-- Polaris, simplified for 16-32 px -->
+  <rect width="40" height="40" rx="7" fill="#F3F6F5"/>
+  <g fill="none" stroke="#12324A" stroke-linecap="round" stroke-width="3">
+    <path d="M4.50 34.50H36"/><path d="M4.50 34.50L16.88 20.75"/>
+    <path d="M17.50 34.50A13 13 0 0 0 13.20 24.84"/>
+  </g>
+  <path d="M22.50 5.68L24.50 13.18L28.10 15.18L24.50 17.18L22.50 20.78L20.50 17.18L16.90 15.18L20.50 13.18Z" fill="#12324A"/>
+</svg>

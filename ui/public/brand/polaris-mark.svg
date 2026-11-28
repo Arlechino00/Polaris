@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Polaris">
+  <title>Polaris</title>
+  <!-- Polaris: taking the pole star's altitude. A horizon line, a sight line up to the north star
+     and a graduated sextant arc between them: a measured margin with its own scale.
+     Navy chart ink only; magenta and the status colours are reserved in the console (DESIGN.md). -->
+  <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6">
+    <path d="M4.50 34.50H37"/>
+    <path d="M4.50 34.50L17.08 20.53"/>
+    <path d="M19.50 34.50A15 15 0 0 0 14.54 23.35"/>
+    <path d="M19.35 32.41L21.04 32.18 M18.92 30.37L20.55 29.90 M18.20 28.40L20.76 27.26 M17.22 26.55L18.66 25.65 M15.99 24.86L17.29 23.77" stroke-width="1.2"/>
+  </g>
+  <path d="M23.07 5.54L24.77 13.04L28.47 14.74L24.77 16.44L23.07 20.14L21.37 16.44L17.67 14.74L21.37 13.04Z" fill="#fff" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M23.07 5.54V14.74L21.37 13.04Z M28.47 14.74H23.07L24.77 13.04Z M23.07 20.14V14.74L24.77 16.44Z M17.67 14.74H23.07L21.37 16.44Z" fill="currentColor"/>
+</svg>
