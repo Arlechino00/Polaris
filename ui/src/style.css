@@ -740,5 +740,5 @@ figcaption .src { display: block; font: 500 12px/16px var(--sans); font-style: n
 .schip.s-off { border-color: var(--red); }
 .schip.s-off span { color: var(--red); text-decoration: line-through; }
 .schip.s-unk { border-style: dashed; border-color: var(--ink-3); }
-.schip.alarm { border-color: var(--red); box-shadow: inset 4px 0 0 var(--red); }
+.schip.alarm { border: 2.5px solid var(--red); padding: 7px 9px; }
 .schip.alarm span { color: var(--red); }
