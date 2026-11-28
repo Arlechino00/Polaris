@@ -1,29 +1,5 @@
 [
   {
-    "id": "MP1",
-    "name": "Medical point MP1 (fictional)",
-    "kind": "medpoint",
-    "lon": 28.046,
-    "lat": 45.446,
-    "label": "SCENARIO"
-  },
-  {
-    "id": "MP2",
-    "name": "Medical point MP2 (fictional)",
-    "kind": "medpoint",
-    "lon": 28.035,
-    "lat": 45.434,
-    "label": "SCENARIO"
-  },
-  {
-    "id": "H1",
-    "name": "Hospital H1 (fictional)",
-    "kind": "hospital",
-    "lon": 28.055,
-    "lat": 45.438,
-    "label": "SCENARIO"
-  },
-  {
     "id": "D1",
     "name": "Supply depot D1 (fictional)",
     "kind": "depot",

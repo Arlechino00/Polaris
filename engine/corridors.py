@@ -11,6 +11,9 @@ import functools
 import json
 import math
 import os
+import sys
+import time
+from pathlib import Path
 
 try:
     from . import engine
@@ -18,13 +21,17 @@ except ImportError:
     import engine
 
 UNSURE_FACTOR = 2  # SCENARIO exposure multiplier (matches engine._walk_with_verdicts)
-FROM_KINDS = {"medpoint"}
+FROM_KINDS = {"medpoint", "medical_tent"}
 TO_KINDS = {"hospital", "depot"}
 ALL_KINDS = FROM_KINDS | TO_KINDS
+ROOT = Path(__file__).resolve().parent.parent
+SAMPLE_PLACES = ROOT / "data" / "out" / "sample" / "places.geojson"
+SAMPLE_ENDPOINTS = ROOT / "engine" / "corridor_endpoints.sample.json"
+FACILITIES_PATH = ROOT / "ui" / "public" / "basemap" / "facilities.geojson"
 
 
 def load_endpoints(places_path=None, endpoints_path=None):
-    """Collect medpoint, hospital, and depot endpoints from places GeoJSON and/or JSON list."""
+    """Collect medical points, hospitals, and depots from places, scenario, and OSM data."""
     by_id = {}
     if places_path:
         with open(places_path, encoding="utf-8") as fh:
@@ -39,6 +46,8 @@ def load_endpoints(places_path=None, endpoints_path=None):
                     "lon": coords[0],
                     "lat": coords[1],
                 }
+    if endpoints_path is None and places_path and Path(places_path).resolve() == SAMPLE_PLACES:
+        endpoints_path = SAMPLE_ENDPOINTS
     if endpoints_path:
         with open(endpoints_path, encoding="utf-8") as fh:
             items = json.load(fh)
@@ -49,7 +58,28 @@ def load_endpoints(places_path=None, endpoints_path=None):
                     "kind": item["kind"],
                     "lon": item["lon"],
                     "lat": item["lat"],
+                    "name": item.get("name"),
+                    "label": item.get("label"),
                 }
+    if FACILITIES_PATH.is_file():
+        with FACILITIES_PATH.open(encoding="utf-8") as fh:
+            facilities = json.load(fh)
+        for feat in facilities.get("features", []):
+            props = feat.get("properties") or {}
+            geom = feat.get("geometry") or {}
+            if geom.get("type") != "Point" or "hospital" not in (props.get("amenity"), props.get("kind")):
+                continue
+            lon, lat = geom["coordinates"][:2]
+            hospital_id = str(props.get("id") or feat.get("id") or f"OSM-hospital-{lon},{lat}")
+            by_id[hospital_id] = {
+                "id": hospital_id,
+                "kind": "hospital",
+                "lon": lon,
+                "lat": lat,
+                "name": props.get("name"),
+                "label": "REAL DATA",
+                "attribution": "\u00a9 OpenStreetMap contributors, ODbL",
+            }
     return list(by_id.values())
 
 
@@ -107,7 +137,7 @@ def plan_corridors(endpoints, route_features=(), *, graph=None):
                     "type": "Feature",
                     "geometry": None,
                     "properties": {
-                        "id": f"C-{src['id']}",
+                        "id": f"K-{src['id']}",
                         "from": src["id"],
                         "to": None,
                         "minutes": None,
@@ -122,13 +152,18 @@ def plan_corridors(endpoints, route_features=(), *, graph=None):
                 })
             else:
                 rids = engine._match_route_ids(edges, route_edges)
+                destination_metadata = {
+                    f"to_{key}": dst[key] for key in ("name", "label", "attribution")
+                    if dst.get(key) is not None
+                }
                 features.append({
                     "type": "Feature",
                     "geometry": {"type": "LineString", "coordinates": coords},
                     "properties": {
-                        "id": f"C-{src['id']}",
+                        "id": f"K-{src['id']}",
                         "from": src["id"],
                         "to": dst["id"],
+                        **destination_metadata,
                         "minutes": round(cost, 1),
                         "route_ids": rids,
                         "unsure_segments": sum(1 for rid in rids if rid in unsure_ids),
@@ -156,19 +191,41 @@ def run(places_path=None, routes_path=None, endpoints_path=None, out_path=None):
     fc = plan_corridors(endpoints, route_features)
     if out_path:
         os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-        engine.write_atomic(out_path, fc)
+        engine.write_atomic(os.fspath(out_path), fc)
     return fc
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--places", help="places.geojson with medpoint/hospital/depot features")
+    ap.add_argument("--places", help="places.geojson with medical_tent/medpoint/hospital/depot features")
     ap.add_argument("--routes", help="routes.geojson with route verdicts")
     ap.add_argument("--endpoints", help="JSON list of SCENARIO endpoints")
     ap.add_argument("--out", default=os.path.join("data", "out", "sample", "corridors.geojson"))
+    ap.add_argument("--watch", action="store_true", help="Replan when an input file changes")
     a = ap.parse_args()
-    fc = run(a.places, a.routes, a.endpoints, a.out)
-    print(f"wrote {len(fc['features'])} corridors -> {a.out}")
+
+    def replan():
+        fc = run(a.places, a.routes, a.endpoints, a.out)
+        print(f"wrote {len(fc['features'])} corridors -> {a.out}", flush=True)
+
+    if not a.watch:
+        replan()
+        return
+
+    inputs = [Path(path) for path in (a.places, a.routes, a.endpoints) if path]
+    previous = None
+    try:
+        while True:
+            try:
+                mtimes = tuple(path.stat().st_mtime_ns for path in inputs)
+                if mtimes != previous:
+                    replan()
+                    previous = mtimes
+            except (FileNotFoundError, json.JSONDecodeError) as exc:
+                print(f"waiting for corridor inputs: {exc}", file=sys.stderr)
+            time.sleep(1)
+    except KeyboardInterrupt:
+        return
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@ import json
 import os
 import sys
 import tempfile
+from pathlib import Path
+from unittest.mock import patch
 
 import networkx as nx
 
@@ -47,6 +49,7 @@ f_clear = fc_clear["features"][0]
 p_clear = f_clear["properties"]
 assert f_clear["geometry"]["type"] == "LineString", f_clear
 assert p_clear["status"] == "OPEN", p_clear
+assert p_clear["id"] == "K-MP1", p_clear
 assert p_clear["from"] == "MP1" and p_clear["to"] == "H1", p_clear
 assert p_clear["minutes"] == 5.0, p_clear
 assert p_clear["route_ids"] == ["R1"] and p_clear["unsure_segments"] == 0, p_clear
@@ -80,20 +83,71 @@ fc_none = corridors.plan_corridors(
 f_none = fc_none["features"][0]
 p_none = f_none["properties"]
 assert f_none["geometry"] is None, f_none
+assert p_none["id"] == "K-MP1", p_none
 assert p_none["status"] == "NO_CORRIDOR" and p_none["to"] is None and p_none["minutes"] is None, p_none
 assert p_none["route_ids"] == [] and p_none["unsure_segments"] == 0, p_none
 assert p_none["role"] == "courier" and p_none["visibility"] == "officer" and p_none["label"] == "SCENARIO", p_none
 
-# 5. End-to-end run with sample files (works with walk_galati.pkl or STUB fallback).
+# 5. IFACE-3 emits a medical_tent, which must produce a corridor without extra arguments.
+sample_fc = corridors.run(SAMPLE_PLACES, SAMPLE_ROUTES)
+assert any(
+    f["properties"]["id"] == "K-M1" and f["properties"]["from"] == "M1"
+    and f["properties"]["status"] == "OPEN"
+    for f in sample_fc["features"]
+), sample_fc
+
 with tempfile.TemporaryDirectory() as d:
     out_path = os.path.join(d, "corridors.geojson")
-    corridors.run(SAMPLE_PLACES, SAMPLE_ROUTES, SAMPLE_ENDPOINTS, out_path)
+    sample_fc = corridors.run(SAMPLE_PLACES, SAMPLE_ROUTES, SAMPLE_ENDPOINTS, out_path)
     with open(out_path, encoding="utf-8") as fh:
-        sample_fc = json.load(fh)
-    assert sample_fc["type"] == "FeatureCollection" and len(sample_fc["features"]) == 2, sample_fc
-    for feat in sample_fc["features"]:
-        pr = feat["properties"]
-        assert pr["visibility"] == "officer" and pr["role"] == "courier" and pr["label"] == "SCENARIO", pr
-        assert pr["status"] in ("OPEN", "NO_CORRIDOR"), pr
+        assert json.load(fh) == sample_fc
+    pr = sample_fc["features"][0]["properties"]
+    assert [f["properties"]["id"] for f in sample_fc["features"]] == ["K-M1"], sample_fc
+    assert pr["visibility"] == "officer" and pr["role"] == "courier" and pr["label"] == "SCENARIO", pr
 
-print("all CORRIDOR-1 checks passed (CLEAR, UNSURE penalty, BLOCKED detour, NO_CORRIDOR, officer visibility)")
+# 6. Rewriting routes between runs changes the published path.
+with tempfile.TemporaryDirectory() as d:
+    endpoints_path = Path(d) / "endpoints.json"
+    routes_path = Path(d) / "routes.geojson"
+    out_path = os.path.join(d, "corridors.geojson")
+    endpoints_path.write_text(json.dumps(endpoints), encoding="utf-8")
+    routes = {"type": "FeatureCollection", "features": [route_feat("R1", (1, 2), "CLEAR")]}
+    routes_path.write_text(json.dumps(routes), encoding="utf-8")
+    with patch.object(corridors.engine, "_load_graph", return_value=G), \
+         patch.object(corridors.engine, "_graph", G), patch.object(corridors.engine, "_dist", {}), \
+         patch.object(corridors, "FACILITIES_PATH", Path(d) / "missing.geojson"):
+        first = corridors.run(routes_path=routes_path, endpoints_path=endpoints_path, out_path=out_path)
+        routes["features"][0]["properties"]["verdict"] = "BLOCKED"
+        routes_path.write_text(json.dumps(routes), encoding="utf-8")
+        second = corridors.run(routes_path=routes_path, endpoints_path=endpoints_path, out_path=out_path)
+    corridors.engine._snap.cache_clear()
+    corridors.engine._walk_with_verdicts.cache_clear()
+    assert first == fc_clear and second == fc_blocked, (first, second)
+    with open(out_path, encoding="utf-8") as fh:
+        assert json.load(fh) == second
+
+# 7. The OSM point layer uses kind and name but has no feature IDs.
+with tempfile.TemporaryDirectory() as d:
+    facilities_path = Path(d) / "facilities.geojson"
+    facilities = []
+    for props, lon in [
+        ({"kind": "hospital", "name": "Example Hospital"}, 28.050),
+        ({"amenity": "hospital", "name": "Other Hospital"}, 28.045),
+        ({"kind": "fuel"}, 28.040),
+    ]:
+        facilities.append({
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [lon, 45.44]},
+            "properties": props,
+        })
+    facilities_path.write_text(json.dumps({"features": facilities}), encoding="utf-8")
+    with patch.object(corridors, "FACILITIES_PATH", facilities_path):
+        loaded = corridors.load_endpoints()
+    assert {e["name"] for e in loaded} == {"Example Hospital", "Other Hospital"}, loaded
+    assert all(e["kind"] == "hospital" and e["label"] == "REAL DATA" for e in loaded), loaded
+    hospital_fc = corridors.plan_corridors([endpoints[0], *loaded], graph=G)
+    hospital = hospital_fc["features"][0]["properties"]
+    assert hospital["to_label"] == "REAL DATA", hospital
+    assert hospital["to_attribution"] == "\u00a9 OpenStreetMap contributors, ODbL", hospital
+
+print("all CORRIDOR-1 checks passed (verdicts, M1, route rewrite, OSM hospitals, officer visibility)")
