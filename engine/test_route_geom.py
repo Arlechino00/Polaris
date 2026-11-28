@@ -35,6 +35,22 @@ def test_sample_routes_match_geometry_when_edge_is_null():
     assert bad_applied == 0 and bad_missing == 1
 
 
+
+def test_two_point_route_falls_back_to_snapped_shortest_path():
+    # #57 review: a 2-point segment whose ends are not graph vertices (e.g. sample routes on an OSMnx graph)
+    # takes the 150 m snap fallback; it raised NameError before _nearest existed.
+    graph = engine._load_graph()
+    if not graph:
+        return
+    near = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[28.0361, 45.4321], [28.0402, 45.4352]]},
+            "properties": {"id": "R-2PT", "verdict": "BLOCKED", "edge": None}}
+    far = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[27.0, 44.0], [27.001, 44.001]]},
+           "properties": {"id": "R-FAR", "verdict": "BLOCKED", "edge": None}}
+    assert engine._feature_edges(near, graph), "a segment near the streets should resolve to graph edges"
+    assert engine._feature_edges(far, graph) == [], "ends more than 150 m from the graph must not match"
+
+
 if __name__ == "__main__":
     test_sample_routes_match_geometry_when_edge_is_null()
+    test_two_point_route_falls_back_to_snapped_shortest_path()
     print("route geometry edge matching tests passed")

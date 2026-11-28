@@ -167,6 +167,11 @@ def walk_path(a, b, *, graph=None):
     return coords, edges
 
 
+def _nearest(graph, pt):
+    """Nearest walk-graph node to {lon, lat} on the given graph (linear scan; routes.geojson has few features)."""
+    return min(graph.nodes, key=lambda n: (graph.nodes[n]["x"] - pt["lon"]) ** 2 + (graph.nodes[n]["y"] - pt["lat"]) ** 2)
+
+
 @functools.lru_cache(maxsize=2)
 def _graph_coord_index(graph):
     return {(round(d["x"], 5), round(d["y"], 5)): n for n, d in graph.nodes(data=True)}
