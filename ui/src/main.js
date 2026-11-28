@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
 import { droneSvg } from './drone.js'
+import { openChartFull } from './chartfull.js'
 import { initSplit } from './split.js'
 import { can, role, session } from './auth.js'
 import { addButton, addForm, bindForm, sitesTab, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
@@ -212,6 +213,7 @@ function auditHtml() {
 let chart
 let lastKey = ''
 const TABS = ['decide', 'shelters', 'sites', 'nodes']
+let shownSeries = { place: null, list: [] }
 
 function render() {
   renderFeed()
@@ -267,6 +269,7 @@ function render() {
       const det = shelterDetail(v, state.sel)
       $('p-shelters').innerHTML = det.html
       drawCharts($('p-shelters'), det.series)
+      shownSeries = { place: state.sel, list: det.series } // for the full-screen view
     } else $('p-shelters').innerHTML = addButton(v) + shelterList(v) + registryList(v)
   }
 
@@ -466,6 +469,12 @@ document.addEventListener('click', (e) => {
     return render()
   }
   if (e.target.closest('[data-add-cancel]')) return stopAdding()
+  const full = e.target.closest('[data-chart-full]')
+  if (full) {
+    const s = shownSeries.list.find((x) => x.id === full.dataset.chartFull)
+    if (s) openChartFull(s, { place: shownSeries.place })
+    return
+  }
   const so = e.target.closest('[data-site-ovr]')
   if (so) {
     state.siteOvr = state.siteOvr === so.dataset.siteOvr ? null : so.dataset.siteOvr

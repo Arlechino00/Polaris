@@ -1,6 +1,7 @@
 // Right rail, in three tabs: Decide (what waits for the officer), Shelters (list, then one shelter's
 // analysis with its sensor charts) and Nodes (what needs a technician, then every node's health).
 import { droneSvg } from './drone.js'
+import { levelOf } from './chartfull.js'
 import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
 
 const STATUS = {
@@ -212,9 +213,14 @@ function nodeEventLine(e, v) {
   return `<li><span class="t">${hmz(e.rx_ts)}</span><span><b>${esc(what)}</b>${esc(read + officer)}${a.reasons?.length ? `<small>${esc(a.reasons.join(' · '))}</small>` : ''}</span></li>`
 }
 
+const EXPAND = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+// A chart card. Over its alarm line: red border and ALARM; over warn: yellow border and WARN (never colour alone).
 function chartFig(s) {
   const last = s.points[s.points.length - 1]
-  return `<figure class="ch"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b><small>${hmz(last.ev.rx_ts)}</small></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
+  const lvl = levelOf(s)
+  const word = lvl === 'crit' ? '<em class="lvl crit">ALARM</em>' : lvl === 'warn' ? '<em class="lvl warn">WARN</em>' : ''
+  return `<figure class="ch${lvl ? ` ${lvl}` : ''}"><figcaption>${esc(s.title)}${s.src ? `<i class="src">${esc(s.src)}</i>` : ''} <b>${esc(last.y)}${s.unit ? ` ${esc(s.unit)}` : ''}</b>${word}<small>${hmz(last.ev.rx_ts)}</small>
+    <button type="button" class="ch-x" data-chart-full="${esc(s.id)}" aria-label="Open ${esc(s.title)} full screen" title="Full screen">${EXPAND}</button></figcaption><div class="cw"><canvas data-series="${s.id}" role="img" aria-label="${esc(s.title)} over time, last ${esc(last.y)} ${esc(s.unit)}"></canvas></div></figure>`
 }
 
 export function shelterDetail(v, id) {

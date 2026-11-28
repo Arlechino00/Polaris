@@ -757,3 +757,46 @@ select { -webkit-appearance: none; appearance: none; padding-right: 30px !import
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2312324A' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .card.add input, .card.add select { height: 38px; box-sizing: border-box; }
 .ovrf select, .ovrf input, .utab select { height: 36px; box-sizing: border-box; }
+
+/* chart cards: a critical one is red (border + ALARM), a warning one yellow (border + WARN) */
+.ch { position: relative; }
+.ch.crit { border: 2px solid var(--red) !important; }
+.ch.warn { border: 2px solid var(--amb) !important; }
+figcaption .lvl { margin-left: 8px; padding: 1px 6px; border-radius: 4px; font: 700 12px/16px var(--cond); font-style: normal; letter-spacing: .08em; vertical-align: 2px; }
+figcaption .lvl.crit { background: var(--red); color: var(--white); }
+figcaption .lvl.warn { background: var(--amb); color: var(--ink); }
+.ch-x { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); }
+.ch-x::before { content: ""; position: absolute; inset: -6px; } /* a bigger hit area than the icon */
+.ch-x:hover { background: var(--paper); }
+.ch figcaption { padding-right: 40px; }
+
+/* full-screen chart */
+dialog.cfull { width: min(1200px, calc(100vw - 32px)); height: calc(100vh - 32px); height: calc(100dvh - 32px); max-width: none; max-height: none; margin: auto;
+  padding: 20px 24px; border: 2px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: var(--lift);
+  display: grid; grid-template-rows: auto auto minmax(240px, 1fr) auto auto; gap: 14px; overflow: auto; }
+dialog.cfull::backdrop { background: rgb(18 50 74 / .45); }
+dialog.cfull.crit { border-color: var(--red); }
+dialog.cfull.warn { border-color: var(--amb); }
+.cf-head { display: flex; align-items: flex-start; gap: 12px; }
+.cf-head > div { flex: 1; }
+.cf-head h2 { font: 700 26px/30px var(--cond); letter-spacing: .02em; }
+.cf-head p { font: 500 14px/20px var(--sans); color: var(--ink-2); }
+.cf-lvl { padding: 3px 10px; border-radius: 6px; font: 700 15px/20px var(--cond); letter-spacing: .08em; }
+.cf-lvl.crit { background: var(--red); color: var(--white); }
+.cf-lvl.warn { background: var(--amb); color: var(--ink); }
+.cf-close { display: grid; place-items: center; width: 44px; height: 44px; min-height: 0; padding: 0; }
+.cf-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
+.cf-ranges button { min-height: 36px; padding: 0 14px; font-size: 14px; }
+.cf-ranges button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.cf-plot { position: relative; min-height: 240px; }
+.cf-none { align-self: center; justify-self: center; font: 500 16px/22px var(--sans); color: var(--ink-2); }
+.cf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; }
+.cf-stats div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.cf-stats dt { font: 700 12px/16px var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.cf-stats dd { margin: 2px 0 0; font: 600 20px/26px var(--sans); }
+.cf-stats dd small { display: block; font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.cf-tbl summary { min-height: 40px; display: flex; align-items: center; gap: 8px; cursor: pointer; font: 700 14px/20px var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.cf-tbl table { width: 100%; border-collapse: collapse; font: 500 14px/20px var(--sans); }
+.cf-tbl th, .cf-tbl td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); }
+@media (max-width: 700px) { dialog.cfull { padding: 14px 16px; width: calc(100vw - 16px); } }

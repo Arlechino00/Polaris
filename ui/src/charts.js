@@ -53,7 +53,7 @@ let live = []
 // Text goes in with textContent: values and reasons come from node data.
 function external(s) {
   return ({ chart, tooltip }) => {
-    const fig = chart.canvas.closest('.ch')
+    const fig = chart.canvas.closest('.ch, .cf-plot')
     let tip = fig.querySelector('.ctip')
     if (!tip) {
       tip = document.createElement('div')
@@ -91,76 +91,84 @@ export function destroyCharts() {
   live = []
 }
 
+// Threshold bands under the line in the full-screen view: a faint tint above warn and above alarm.
+const bands = {
+  id: 'bands',
+  beforeDatasetsDraw(c) {
+    const lines = c.options.plugins.bands?.lines || []
+    if (!lines.length) return
+    const { ctx, chartArea: ca, scales } = c
+    ctx.save()
+    const ls = lines.filter((l) => l.kind === 'warn' || l.kind === 'alarm').sort((p, q) => p.y - q.y)
+    const py = (v) => Math.max(ca.top, Math.min(ca.bottom, scales.y.getPixelForValue(v)))
+    ls.forEach((l, i) => { // each band runs from its line up to the next line (or the top), so they never overlap
+      const top = i + 1 < ls.length ? py(ls[i + 1].y) : ca.top
+      ctx.fillStyle = l.kind === 'alarm' ? 'rgba(200,16,46,.08)' : 'rgba(217,164,0,.10)'
+      ctx.fillRect(ca.left, top, ca.right - ca.left, py(l.y) - top)
+    })
+    ctx.restore()
+  },
+}
+
+// One chart. big: the full-screen view (more ticks, seconds on short ranges, threshold bands, an x range).
+export function makeChart(canvas, s, { big = false, from, to } = {}) {
+  const pts = s.points.filter((p) => (from == null || p.t >= from) && (to == null || p.t <= to))
+  const ys = pts.map((p) => p.y).concat(s.lines.map((l) => l.y))
+  const x0 = from ?? Math.min(...pts.map((p) => p.t))
+  const x1 = to ?? Math.max(...pts.map((p) => p.t))
+  const span = x1 - x0
+  const tick = (v) => {
+    const iso = new Date(v).toISOString()
+    return span <= 15 * 60e3 ? new Date(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : hmz(iso).split(' ')[0]
+  }
+  const datasets = [{
+    data: pts.map((p) => ({ x: p.t, y: p.y })),
+    borderColor: INK,
+    borderWidth: big ? 2.5 : 2,
+    tension: 0,
+    stepped: s.stepped || false,
+    // only on gas charts: a reading the node assessed as a real event is red, a sensor fault hollow
+    pointBackgroundColor: pts.map((p) => (s.mark && hot(p) ? STATUS.alarm : s.mark && p.ev?.assess?.label === 'sensor_fault' ? '#fff' : INK)),
+    pointBorderColor: pts.map((p) => (s.mark && hot(p) ? STATUS.alarm : INK)),
+    pointBorderWidth: 1.5,
+    pointRadius: big ? (pts.length > 120 ? 0 : 4) : 3.5,
+    pointHoverRadius: 6,
+    pointHitRadius: 14,
+  }]
+  for (const l of s.lines) {
+    datasets.push({ data: [{ x: x0, y: l.y }, { x: x1, y: l.y }], borderColor: STATUS[l.kind] || STATUS.info, borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, pointHitRadius: 0, isThreshold: true })
+  }
+  const font = big ? { ...FONT, size: 14 } : FONT
+  return new Chart(canvas, {
+    type: 'line',
+    data: { datasets },
+    plugins: big ? [bands, thresholdLabels, crosshair] : [thresholdLabels, crosshair],
+    options: {
+      animation: false,
+      maintainAspectRatio: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      layout: { padding: { top: 6, right: big ? 12 : 4 } },
+      scales: {
+        x: { type: 'linear', min: x0, max: x1, grid: { color: GRID, drawTicks: false }, border: { color: GRID },
+          ticks: { color: INK2, font, maxTicksLimit: big ? 8 : 4, maxRotation: 0, padding: 6, callback: tick } },
+        y: { min: s.min ?? undefined, suggestedMax: Math.max(...ys) * 1.1, grid: { color: GRID, drawTicks: false }, border: { display: false },
+          ticks: { color: INK2, font, maxTicksLimit: big ? 7 : 4, padding: 6 } },
+      },
+      plugins: {
+        legend: { display: false },
+        thresholdLabels: { lines: s.lines },
+        bands: { lines: s.lines },
+        tooltip: { enabled: false, external: external({ ...s, points: pts }), filter: (item) => !item.dataset.isThreshold },
+      },
+    },
+  })
+}
+
 // series: { id, unit, points: [{t, y, ev}], lines: [{y, label, kind}], min }
 export function drawCharts(root, seriesList) {
   destroyCharts()
   for (const s of seriesList) {
     const canvas = root.querySelector(`canvas[data-series="${s.id}"]`)
-    if (!canvas) continue
-    const ys = s.points.map((p) => p.y).concat(s.lines.map((l) => l.y))
-    const xs = s.points.map((p) => p.t)
-    const datasets = [{
-      data: s.points.map((p) => ({ x: p.t, y: p.y })),
-      borderColor: INK,
-      borderWidth: 2,
-      tension: 0,
-      stepped: s.stepped || false,
-      // a reading the node assessed as a real event is drawn red; a sensor fault hollow
-      // only on gas charts: a reading the node assessed as a real event is red, a sensor fault hollow
-      pointBackgroundColor: s.points.map((p) => (s.mark && hot(p) ? STATUS.alarm : s.mark && p.ev?.assess?.label === 'sensor_fault' ? '#fff' : INK)),
-      pointBorderColor: s.points.map((p) => (s.mark && hot(p) ? STATUS.alarm : INK)),
-      pointBorderWidth: 1.5,
-      pointRadius: 3.5,
-      pointHoverRadius: 6,
-      pointHitRadius: 14,
-    }]
-    for (const l of s.lines) {
-      datasets.push({
-        data: [{ x: Math.min(...xs), y: l.y }, { x: Math.max(...xs), y: l.y }],
-        borderColor: STATUS[l.kind] || STATUS.info,
-        borderWidth: 1.5,
-        borderDash: [6, 4],
-        pointRadius: 0,
-        pointHitRadius: 0,
-        isThreshold: true,
-      })
-    }
-    live.push(new Chart(canvas, {
-      type: 'line',
-      data: { datasets },
-      plugins: [thresholdLabels, crosshair],
-      options: {
-        animation: false,
-        maintainAspectRatio: false,
-        interaction: { mode: 'nearest', axis: 'x', intersect: false },
-        layout: { padding: { top: 6, right: 4 } },
-        scales: {
-          x: {
-            type: 'linear',
-            min: Math.min(...xs),
-            max: Math.max(...xs),
-            grid: { color: GRID, drawTicks: false },
-            border: { color: GRID },
-            ticks: { color: INK2, font: FONT, maxTicksLimit: 4, maxRotation: 0, padding: 6, callback: (v) => hmz(new Date(v).toISOString()).split(' ')[0] },
-          },
-          y: {
-            min: s.min ?? undefined,
-            suggestedMax: Math.max(...ys) * 1.1,
-            grid: { color: GRID, drawTicks: false },
-            border: { display: false },
-            ticks: { color: INK2, font: FONT, maxTicksLimit: 4, padding: 6 },
-          },
-        },
-        plugins: {
-          legend: { display: false },
-          thresholdLabels: { lines: s.lines },
-          tooltip: {
-            enabled: false,
-            external: external(s),
-            filter: (item) => !item.dataset.isThreshold,
-          },
-        },
-      },
-    }))
+    if (canvas) live.push(makeChart(canvas, s))
   }
 }
