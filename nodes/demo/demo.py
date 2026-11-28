@@ -60,17 +60,19 @@ def say(t0: float | None, msg: str) -> None:
     print(f"[demo {stamp}] {msg}", flush=True)
 
 
-def archive() -> Path | None:
-    files = [BUILD / f for f in RUN_FILES if (BUILD / f).exists()]
-    extra = [p for p in (OUT, REPO / "data" / "ui") if p.exists()]
-    if not files and not extra:
+def archive(build: Path = BUILD, out: Path = OUT, ui_dir: Path = REPO / "data" / "ui") -> Path | None:
+    """Move the last run's runtime files aside. Only plain files directly inside data/out and
+    data/ui move: data/out/sample/ is the committed IFACE-3 sample and must never be touched."""
+    moves = [(build / f, "") for f in RUN_FILES if (build / f).exists()]
+    for d, sub in ((out, "out"), (ui_dir, "ui")):
+        if d.exists():
+            moves += [(f, sub) for f in d.iterdir() if f.is_file()]
+    if not moves:
         return None
-    dest = BUILD / "archive" / datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest.mkdir(parents=True)
-    for f in files:
-        shutil.move(str(f), dest / f.name)
-    for p in extra:
-        shutil.move(str(p), dest / p.name)
+    dest = build / "archive" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    for f, sub in moves:
+        (dest / sub).mkdir(parents=True, exist_ok=True)
+        shutil.move(str(f), dest / sub / f.name)
     return dest
 
 
