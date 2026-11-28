@@ -1,0 +1,64 @@
+"""ENGINE-1 acceptance checks (PR #3 row). Run: python engine/test_engine.py"""
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import engine  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SAMPLE = os.path.join(ROOT, "data", "node_events.sample.jsonl")
+
+
+def ev(node, typ, ts, **kw):
+    return {"v": 1, "node": node, "type": typ, "rx_ts": ts, "auth": "ok", **kw}
+
+
+def run(events, out):
+    path = os.path.join(out, "events.jsonl")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(json.dumps(e) for e in events) + "\n")
+    ms = engine.run_once(path, engine.DEFAULT_SCENARIO, out)
+    load = lambda n: json.load(open(os.path.join(out, n), encoding="utf-8"))
+    places = {f["properties"]["id"]: f["properties"] for f in load("places.geojson")["features"]}
+    return ms, places, load("assignment.json")
+
+
+with tempfile.TemporaryDirectory() as d:
+    base = [ev("S3", "shelter_status", "2026-11-29T10:00:00Z", space_left=100, capacity=150),
+            ev("S1", "shelter_status", "2026-11-29T10:00:00Z", space_left=90, capacity=120),
+            ev("S2", "shelter_status", "2026-11-29T10:00:00Z", space_left=60, capacity=80),
+            ev("S4", "shelter_status", "2026-11-29T10:00:00Z", space_left=50, capacity=60)]
+
+    # 1. A single gas alarm is only a suspect fault, not an evacuation.
+    _, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", gas_alarm=True)], d)
+    assert p["S3"]["status"] == "degraded" and p["S3"]["status_reason"].startswith("suspect_fault"), p["S3"]
+    assert not a["evacuation_requests"]
+
+    # 2. Acceptance: a confirmed alarm makes S3 unusable within 1 s, evacuees and arrivals go elsewhere.
+    ms, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", gas=True),
+                           ev("S3", "shelter_env", "2026-11-29T10:00:50Z", gas_alarm=True, co_ppm=61)], d)
+    assert ms < 1000, ms
+    assert p["S3"]["status"] == "unusable" and p["S3"]["margin_h_high"] == 0, p["S3"]
+    assert not any(f["place"] == "S3" for f in a["flows"]), "flow into unusable shelter"
+    assert any(f["block"] == "evac:S3" and f["place"] for f in a["flows"]), "evacuees not reassigned"
+    assert a["evacuation_requests"][0]["status"] == "awaiting_officer_approval"
+    for pid, pr in p.items():  # capacity respected
+        got = sum(f["people"] for f in a["flows"] if f["place"] == pid)
+        assert got <= pr["capacity"] - (pr["occupancy"] or 0), (pid, got)
+
+    # 3. A stale feed widens margins and stops new arrivals there, but does not fail.
+    _, fresh, _ = run(base, d)
+    _, p, a = run(base + [ev("S1", "heartbeat", "2026-11-29T10:05:00Z")], d)  # others now 300 s old
+    assert p["S2"]["freshness"] == "STALE"
+    assert p["S2"]["margin_h_low"] < fresh["S2"]["margin_h_low"] and p["S2"]["margin_h_high"] > fresh["S2"]["margin_h_high"]
+    assert not any(f["place"] == "S2" for f in a["flows"])
+
+    # 4. Gabi's IFACE-2 sample runs end to end.
+    out = os.path.join(d, "sample")
+    ms = engine.run_once(SAMPLE, engine.DEFAULT_SCENARIO, out)
+    s1 = {f["properties"]["id"]: f["properties"] for f in
+          json.load(open(os.path.join(out, "places.geojson"), encoding="utf-8"))["features"]}["S1"]
+    assert s1["status"] == "unusable" and s1["status_reason"] in ("gas_alarm", "co_ppm"), s1
+    print(f"all ENGINE-1 checks passed (confirmed-alarm solve {ms} ms on sample)")
