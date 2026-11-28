@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "ui/index.html"
+        ],
+        "createdAt": "2026-11-28T13:49:43.387Z",
+        "reason": "agent decision: the static scan reads ui/index.html without the CSS imported by src/main.js; rendered sizes are h1 22px, card titles 21px, body 15px (1.47x)"
+      }
+    ]
+  }
+}

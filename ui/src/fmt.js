@@ -4,6 +4,10 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c])
 const HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Bucharest', hour: '2-digit', minute: '2-digit', hour12: false })
 export const hm = (iso) => (iso ? HM.format(new Date(iso)) : '–')
 
+// A layer's truth label wins over a per-feature source: a SCENARIO sample never reads as LIVE HW.
+const NOT_LIVE = new Set(['SCENARIO', 'REPLAY', 'SIMULATED', 'STUB'])
+export const truthOf = (p) => (NOT_LIVE.has(p.label) ? p.label : p.status_source || p.label)
+
 export const hours = (h) => (h === 0 ? '0 h' : `${+h.toFixed(1)} h`)
 export const margin = (lo, hi) => (lo === hi ? hours(lo) : `${+lo.toFixed(1)}–${hours(hi)}`)
 

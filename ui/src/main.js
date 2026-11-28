@@ -9,7 +9,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
 import { decisionCards, maintenance, minutesBetween, shelterRows, unassignedRows } from './rail.js'
-import { esc, hm } from './fmt.js'
+import { esc, hm, truthOf } from './fmt.js'
 
 const POLL_MS = 2000
 const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
@@ -88,8 +88,9 @@ function viewModel() {
 function truthLabels() {
   const f = state.files
   const s = new Set(['REAL DATA']) // the OSM basemap
-  for (const fc of [f.places, f.routes, f.blocks, f.hazard]) {
-    for (const x of fc.features || []) for (const k of ['label', 'source', 'status_source']) if (TRUTH_ORDER.includes(x.properties[k])) s.add(x.properties[k])
+  for (const x of f.places.features || []) s.add(truthOf(x.properties))
+  for (const fc of [f.routes, f.blocks, f.hazard]) {
+    for (const x of fc.features || []) for (const k of ['label', 'source']) if (TRUTH_ORDER.includes(x.properties[k])) s.add(x.properties[k])
   }
   if (TRUTH_ORDER.includes(f.assignment.label)) s.add(f.assignment.label)
   if (String(state.manifest.walk_model || '').includes('STUB')) s.add('STUB')
@@ -143,8 +144,14 @@ function render() {
   const focusKey = document.activeElement?.dataset?.k
   const v = viewModel()
   const hz = state.files.hazard.features?.[0]?.properties
-  $('incident').textContent = hz ? `${hz.source} · issued ${hm(hz.issued_at)}` : ''
-  $('truth-tags').innerHTML = truthLabels().map((t) => `<span class="tg on">${esc(t)}</span>`).join('')
+  const what = hz?.source ? hz.source[0].toUpperCase() + hz.source.slice(1) : 'No active cordon'
+  $('title').textContent = `Galați · ${what}`
+  $('incident').textContent = hz ? `Officer console · issued ${hm(hz.issued_at)}` : 'Officer console'
+  const truths = truthLabels()
+  const scn = $('scn')
+  scn.hidden = !truths.includes('SCENARIO')
+  scn.innerHTML = '<span class="tg on">SCENARIO</span>All figures fictional'
+  $('truth-tags').innerHTML = truths.map((t) => `<span class="tg on">${esc(t)}</span>`).join('')
   $('key').innerHTML = keyHtml()
   $('audit').innerHTML = auditHtml()
 

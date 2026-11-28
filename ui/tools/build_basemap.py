@@ -5,9 +5,14 @@ Fetch (bbox 45.39,27.96,45.48,28.12), save the responses, then run:
   water_rel.json: [out:json];(rel["natural"="water"](bbox);rel["waterway"="riverbank"](bbox););(._;>;);out body;
   ways.json:      [out:json];(way["natural"="water"](bbox);way["highway"~"^(motorway|trunk|primary|secondary|tertiary|
                   residential|unclassified|living_street|pedestrian)$"](bbox);way["railway"="rail"](bbox););out geom tags;
-  python3 ui/tools/build_basemap.py water_rel.json ways.json ui/public/basemap/galati.geojson
+  river.json:     [out:json];way["waterway"="river"](bbox);out geom tags;
+  python3 ui/tools/build_basemap.py water_rel.json ways.json river.json ui/public/basemap
+Writes galati.geojson (water, roads, rail, the Danube fairway line with 1 km hairline ticks) and labels.json.
+OSM carries no Danube river-km markers here, so the ticks are unlabelled distance marks, not official river-km.
 """
 import json
+import math
+import os
 import sys
 
 MAJOR = {"motorway", "trunk", "primary", "secondary", "tertiary"}
@@ -83,15 +88,55 @@ def ways_features(dump):
     return out
 
 
-def main(rel_path, ways_path, out_path):
+def km(a, b):
+    k = math.cos(math.radians((a[1] + b[1]) / 2))
+    return math.hypot((b[0] - a[0]) * 111.32 * k, (b[1] - a[1]) * 110.57)
+
+
+def fairway(dump, name="Dunărea", every_km=1.0, tick_km=0.06):
+    """The named river centreline, plus a short perpendicular tick every `every_km` along it."""
+    line = []
+    for w in dump["elements"]:
+        if w["type"] == "way" and w.get("tags", {}).get("name") == name and "geometry" in w:
+            seg = [(g["lon"], g["lat"]) for g in w["geometry"]]
+            line = seg if not line else line + (seg[1:] if seg[0] == line[-1] else seg)
+    if len(line) < 2:
+        return [], None
+    feats = [{"type": "Feature", "geometry": {"type": "LineString", "coordinates": [r5(c) for c in line]}, "properties": {"kind": "fairway"}}]
+    total, nxt, mid = 0.0, every_km, None
+    length = sum(km(a, b) for a, b in zip(line, line[1:]))
+    for a, b in zip(line, line[1:]):
+        d = km(a, b)
+        while d and total + d >= nxt:
+            t = (nxt - total) / d
+            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            k = math.cos(math.radians(y))
+            nx, ny = -(b[1] - a[1]) * 110.57, (b[0] - a[0]) * 111.32 * k  # perpendicular, in km
+            n = math.hypot(nx, ny) or 1
+            dx, dy = nx / n * tick_km / (111.32 * k), ny / n * tick_km / 110.57
+            feats.append({"type": "Feature", "geometry": {"type": "LineString", "coordinates": [r5((x - dx, y - dy)), r5((x + dx, y + dy))]},
+                          "properties": {"kind": "tick"}})
+            nxt += every_km
+        if mid is None and total + d >= length / 2:
+            mid = r5(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+        total += d
+    return feats, {"name": name, "lnglat": mid, "line": [r5(c) for c in line]}
+
+
+def main(rel_path, ways_path, river_path, out_dir):
     with open(rel_path, encoding="utf-8") as fh:
         water = water_relations(json.load(fh))
     with open(ways_path, encoding="utf-8") as fh:
         lines = ways_features(json.load(fh))
+    with open(river_path, encoding="utf-8") as fh:
+        fair, label = fairway(json.load(fh))
     fc = {"type": "FeatureCollection", "attribution": "(c) OpenStreetMap contributors, ODbL", "label": "REAL DATA",
-          "features": water + lines}
+          "features": water + lines + fair}
+    out_path = os.path.join(out_dir, "galati.geojson")
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(fc, fh, separators=(",", ":"))
+    with open(os.path.join(out_dir, "labels.json"), "w", encoding="utf-8") as fh:
+        json.dump({"water": [label] if label else []}, fh, ensure_ascii=False)
     kinds = {}
     for f in fc["features"]:
         kinds[f["properties"]["kind"]] = kinds.get(f["properties"]["kind"], 0) + 1
@@ -102,4 +147,5 @@ if __name__ == "__main__":
     # self-check: two half-rings stitch into one closed ring, and the point test works
     sq = stitch([[(0, 0), (1, 0), (1, 1)], [(0, 0), (0, 1), (1, 1)]])
     assert len(sq) == 1 and sq[0][0] == sq[0][-1] and inside((0.5, 0.5), sq[0]) and not inside((2, 2), sq[0])
-    main(*sys.argv[1:4])
+    assert abs(km((28.0, 45.0), (28.0, 45.01)) - 1.1057) < 1e-3
+    main(*sys.argv[1:5])

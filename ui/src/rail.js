@@ -1,5 +1,5 @@
 // Right rail: the decision waiting, the shelter rows (gauge staff + capacity budget), unassigned people, maintenance.
-import { esc, hm, hours, margin, reasonText, readingText } from './fmt.js'
+import { esc, hm, hours, margin, reasonText, readingText, truthOf } from './fmt.js'
 
 const STATUS = {
   ok: { c: 'var(--ok)', t: 'OK' },
@@ -29,14 +29,14 @@ export function decisionCards(v) {
       `${esc(r.place)} → ${esc(p.status || 'unusable')}`,
       esc(reasonText(r.reason, p)),
       reading && `${esc(reading)}, ${hm(env.rx_ts)}`,
-      esc(p.status_source || p.label || ''),
+      esc(truthOf(p) || ''),
     ].filter(Boolean).join(' · ')
     let foot
     if (last?.action === 'approve') {
-      foot = `<p class="done">Approved ${hm(last.ts)} · logged<small>Send the order through ISU channels. This console sends nothing.</small></p>`
+      foot = `<p class="done">Approved · logged ${hm(last.ts)} console clock<small>On data from ${hm(last.engine_generated_at)}. Send the order through ISU channels; this console sends nothing.</small></p>`
     } else {
       if (!last) waiting++
-      const held = last?.action === 'hold' ? `<p class="done">Held ${hm(last.ts)} · logged<small>You can still approve.</small></p>` : ''
+      const held = last?.action === 'hold' ? `<p class="done">Held · logged ${hm(last.ts)} console clock<small>On data from ${hm(last.engine_generated_at)}. You can still approve.</small></p>` : ''
       const err = v.decisionError?.place === r.place ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
       const busy = v.pending === r.place ? ' disabled' : ''
       foot = `${held}${err}<div class="btns">
@@ -97,7 +97,7 @@ function shelterRow(p, v) {
   const asg = flows.map((f) => `<div class="as"><p>${esc(who(f.block))} → ${esc(p.id)} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min` : ''}</p><small>${esc(f.reason || '')}</small></div>`).join('')
   return `<div class="row-s${v.sel === p.id ? ' sel' : ''}" role="button" tabindex="0" data-sel="${esc(p.id)}" data-k="row:${esc(p.id)}" aria-pressed="${v.sel === p.id}">
     ${gauge(p)}<div>
-    <div class="rh"><b>${esc(p.id)}</b>${chips.join('')}<span class="tg">${esc(p.status_source || p.label)}</span><span class="mg">${margin(p.margin_h_low, p.margin_h_high)}${conf}</span></div>
+    <div class="rh"><b>${esc(p.id)}</b>${chips.join('')}<span class="tg">${esc(truthOf(p))}</span><span class="mg">${margin(p.margin_h_low, p.margin_h_high)}${conf}</span></div>
     ${budget(p, assigned)}
     ${notes.length ? `<p class="note${pend ? ' warn' : ''}">${esc(notes.join(' · '))}</p>` : ''}
     ${asg}</div></div>`

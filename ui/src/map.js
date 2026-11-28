@@ -22,6 +22,10 @@ const STYLE = {
       paint: { 'line-color': 'rgba(18,50,74,.34)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 3.5] } },
     { id: 'rail', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'rail'],
       paint: { 'line-color': 'rgba(18,50,74,.2)', 'line-width': 0.8, 'line-dasharray': [3, 3] } },
+    // the Danube fairway with a hairline tick every kilometre (unlabelled: OSM has no official river-km here)
+    { id: 'fairway', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'fairway'],
+      paint: { 'line-color': 'rgba(18,50,74,.3)', 'line-width': 1, 'line-dasharray': [8, 4] } },
+    { id: 'ticks', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'tick'], paint: { 'line-color': 'rgba(18,50,74,.55)', 'line-width': 1.2 } },
   ],
 }
 
@@ -35,6 +39,12 @@ const DATA_LAYERS = [
     paint: { 'line-color': INK, 'line-width': 3.5 } },
   { id: 'routes-dashed', type: 'line', source: 'routes', filter: ['==', ['get', 'verdict'], 'UNSURE'],
     paint: { 'line-color': INK, 'line-width': 3.5, 'line-dasharray': [2.5, 2] } },
+]
+// Opacity of each data layer at rest and when a shelter is selected (everything else steps back one tone).
+const STEP_BACK = [
+  ['blocks', 'line-opacity', 1, 0.4], ['hazard-fill', 'fill-opacity', 0.07, 0.03], ['hazard-line', 'line-opacity', 1, 0.45],
+  ['ellipse', 'line-opacity', 1, 0.45], ['routes-case', 'line-opacity', 1, 0.5], ['routes-solid', 'line-opacity', 1, 0.4],
+  ['routes-dashed', 'line-opacity', 1, 0.4],
 ]
 
 const fc = (features) => ({ type: 'FeatureCollection', features })
@@ -62,6 +72,12 @@ function placeClass(p) {
 }
 const STATUS_COLOR = { ok: 'var(--ok)', degraded: 'var(--amb)', unusable: 'var(--red)' }
 
+// Label placements tried in order, as offsets from the anchor point given the label's own size.
+const AROUND = (gap) => (w, h) => [[w / 2 + gap, 0], [-(w / 2 + gap), 0], [0, -(h / 2 + gap)], [0, h / 2 + gap]]
+const BELOW = (gap) => (w, h) => [[0, h / 2 + gap], [0, -(h / 2 + gap)], [w / 2 + gap, 0], [-(w / 2 + gap), 0]]
+const ABOVE = (w, h) => [[0, -(h / 2 + 4)], [0, h / 2 + 4]]
+const AT = () => [[0, 0], [0, -16], [0, 16]]
+
 export function createChart(el, { onSelect }) {
   const map = new maplibregl.Map({
     container: el,
@@ -87,6 +103,9 @@ export function createChart(el, { onSelect }) {
 
   let markers = []
   let fitted = false
+  let water = []
+  let nameMarker = null
+  fetch('/basemap/labels.json').then((r) => (r.ok ? r.json() : { water: [] })).then((j) => { water = j.water || []; placeName() }).catch(() => {})
 
   function add(lngLat, html, opts = {}) {
     const node = document.createElement(opts.tag || 'div')
@@ -95,13 +114,60 @@ export function createChart(el, { onSelect }) {
     if (opts.label) node.setAttribute('aria-label', opts.label)
     if (opts.onClick) node.addEventListener('click', opts.onClick)
     if (opts.rotate != null) node.style.rotate = `${opts.rotate}deg`
+    if (opts.pri != null) node.dataset.pri = opts.pri
     // MapLibre positions the outer element with `transform`; scale/rotate live on the inner node so they never move it.
     const wrap = document.createElement('div')
     wrap.className = 'mk'
     wrap.append(node)
-    markers.push(new maplibregl.Marker({ element: wrap, anchor: opts.anchor || 'center', offset: opts.offset }).setLngLat(lngLat).addTo(map))
+    const m = new maplibregl.Marker({ element: wrap, anchor: 'center' }).setLngLat(lngLat).addTo(map)
+    m.place = opts.place
+    markers.push(m)
     return node
   }
+
+  // Greedy declutter: markers first, then labels by priority; each label takes its first free placement.
+  function declutter() {
+    const kept = [...el.parentElement.querySelectorAll('.ov:not([hidden])')].map((o) => o.getBoundingClientRect()) // overlays are obstacles
+    const hit = (r) => kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top)
+    const pad = (r) => ({ left: r.left - 3, right: r.right + 3, top: r.top - 2, bottom: r.bottom + 2 })
+    const ordered = markers.filter((m) => m.getElement().firstChild.dataset.pri != null)
+      .sort((a, b) => a.getElement().firstChild.dataset.pri - b.getElement().firstChild.dataset.pri)
+    for (const m of ordered) {
+      const n = m.getElement().firstChild
+      n.style.visibility = ''
+      if (!m.place) {
+        kept.push(pad(n.getBoundingClientRect()))
+        continue
+      }
+      const { width: w, height: h } = n.getBoundingClientRect()
+      const spot = m.place(w, h).find((off) => {
+        m.setOffset(off)
+        return !hit(pad(n.getBoundingClientRect()))
+      })
+      if (spot) kept.push(pad(n.getBoundingClientRect()))
+      else n.style.visibility = 'hidden' // no free spot at this zoom; zoom in to see it
+    }
+  }
+  map.on('moveend', declutter)
+
+  // Name the river at the fairway vertex nearest the middle of the view.
+  function placeName() {
+    if (!water.length) return
+    const c = map.getCenter()
+    const b = map.getBounds()
+    for (const w of water) {
+      const pts = (w.line || []).filter((p) => b.contains(p))
+      if (!pts.length) continue
+      const p = pts.reduce((a, q) => (Math.hypot(q[0] - c.lng, q[1] - c.lat) < Math.hypot(a[0] - c.lng, a[1] - c.lat) ? q : a))
+      if (!nameMarker) {
+        const n = document.createElement('div')
+        n.className = 'water-name'
+        n.textContent = w.name
+        nameMarker = new maplibregl.Marker({ element: n, anchor: 'center' }).setLngLat(p).addTo(map)
+      } else nameMarker.setLngLat(p)
+    }
+  }
+  map.on('moveend', placeName)
 
   async function update(view) {
     await ready
@@ -110,22 +176,33 @@ export function createChart(el, { onSelect }) {
     map.getSource('hazard').setData(hazard || EMPTY)
     map.getSource('routes').setData(routes || EMPTY)
     map.getSource('ellipse').setData(ellipse?.ring ? fc([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ellipse.ring] }, properties: {} }]) : EMPTY)
+    for (const [id, prop, rest, back] of STEP_BACK) map.setPaintProperty(id, prop, sel ? back : rest)
 
     for (const m of markers) m.remove()
     markers = []
     el.classList.toggle('has-sel', !!sel)
 
-    for (const f of hazard?.features || []) {
-      add(north(coords(f.geometry)), `CORDON · ${esc(f.properties.label)}`, { cls: 'tag-map n', anchor: 'bottom', offset: [0, -4] })
-    }
-    if (ellipse?.ring) add(north(ellipse.ring), `GALILEO ALERT · ${esc(ellipse.ellipse_km2)} km²`, { cls: 'tag-map n', anchor: 'bottom', offset: [0, -4] })
-
-    for (const f of blocks?.features || []) {
-      const b = f.properties
-      const un = !assigned.has(b.id)
-      add(centre(coords(f.geometry)), `<span class="blk ${un ? 'un-a' : ''}"><i></i>${esc(b.id)}${un ? ' · unassigned' : ''}</span>`, {
-        cls: `tag-map${related.has(b.id) ? ' rel' : ''}`,
+    for (const f of places?.features || []) {
+      const p = f.properties
+      const node = add(f.geometry.coordinates, `<span>${esc(p.id)}</span>`, {
+        tag: 'button',
+        pri: 0,
+        cls: `pm ${placeClass(p)}${sel === p.id ? ' sel' : ''}`,
+        label: `${p.id}, ${p.kind === 'medical_tent' ? 'medical tent' : p.status}, ${p.freshness}, margin ${margin(p.margin_h_low, p.margin_h_high)}`,
+        onClick: () => onSelect(p.id),
       })
+      node.style.setProperty('--c', STATUS_COLOR[p.status] || INK)
+      node.type = 'button'
+      node.dataset.k = `pm:${p.id}`
+      const own = sel === p.id ? ' rel' : ''
+      if (p.kind === 'medical_tent') {
+        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { pri: 1, place: AROUND(22), cls: `tag-map${own}` })
+      } else if (p.status !== 'ok' || p.freshness === 'STALE' || p.occupancy >= p.capacity) {
+        // status is never colour alone: every non-ok marker carries its word
+        const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
+          : [p.occupancy >= p.capacity ? 'FULL' : p.status.toUpperCase(), p.freshness === 'STALE' && 'STALE'].filter(Boolean).join(' · ')
+        add(f.geometry.coordinates, esc(note), { pri: 1, place: BELOW(22), cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${own}` })
+      }
     }
 
     for (const f of routes?.features || []) {
@@ -134,29 +211,21 @@ export function createChart(el, { onSelect }) {
       const mid = midpoint(line)
       if (r.verdict === 'BLOCKED') add(mid, '', { cls: 'strike', rotate: angle(line) + 90 })
       add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}</small>`, {
-        cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`, anchor: 'left', offset: [14, 0],
+        pri: 2, place: AROUND(14), cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`,
       })
     }
 
-    for (const f of places?.features || []) {
-      const p = f.properties
-      const node = add(f.geometry.coordinates, `<span>${esc(p.id)}</span>`, {
-        tag: 'button',
-        cls: `pm ${placeClass(p)}${sel === p.id ? ' sel' : ''}`,
-        label: `${p.id}, ${p.kind === 'medical_tent' ? 'medical tent' : p.status}, ${p.freshness}, margin ${margin(p.margin_h_low, p.margin_h_high)}`,
-        onClick: () => onSelect(p.id),
+    for (const f of hazard?.features || []) {
+      add(north(coords(f.geometry)), `CORDON · ${esc(f.properties.label)}`, { pri: 3, place: ABOVE, cls: 'tag-map n' })
+    }
+    if (ellipse?.ring) add(north(ellipse.ring), `GALILEO ALERT · ${esc(ellipse.ellipse_km2)} km²`, { pri: 3, place: ABOVE, cls: 'tag-map n' })
+
+    for (const f of blocks?.features || []) {
+      const b = f.properties
+      const un = !assigned.has(b.id)
+      add(centre(coords(f.geometry)), `<span class="blk ${un ? 'un-a' : ''}"><i></i>${esc(b.id)}${un ? ' · unassigned' : ''}</span>`, {
+        pri: 4, place: AT, cls: `tag-map${related.has(b.id) ? ' rel' : ''}`,
       })
-      node.style.setProperty('--c', STATUS_COLOR[p.status] || INK)
-      node.type = 'button'
-      node.dataset.k = `pm:${p.id}`
-      if (p.kind === 'medical_tent') {
-        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { anchor: 'left', offset: [22, 0] })
-      } else if (p.status !== 'ok' || p.freshness === 'STALE' || p.occupancy >= p.capacity) {
-        // status is never colour alone: every non-ok marker carries its word
-        const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
-          : [p.occupancy >= p.capacity ? 'FULL' : p.status.toUpperCase(), p.freshness === 'STALE' && 'STALE'].filter(Boolean).join(' · ')
-        add(f.geometry.coordinates, esc(note), { cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${sel === p.id ? ' rel' : ''}`, anchor: 'top', offset: [0, 22] })
-      }
     }
 
     if (!fitted && places?.features?.length) {
@@ -166,7 +235,9 @@ export function createChart(el, { onSelect }) {
       const wide = el.clientWidth > 700 // the key overlays the top right on wide screens
       map.fitBounds(b, { padding: wide ? { top: 70, bottom: 40, left: 40, right: 270 } : 36, maxZoom: 15, duration: 0 })
       fitted = true
+      placeName()
     }
+    declutter()
   }
 
   function focus(id, places) {
