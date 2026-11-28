@@ -14,6 +14,7 @@ import functools
 import json
 import math
 import os
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -23,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_SCENARIO = os.path.join(HERE, "scenario_galati.json")
 
 WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
-CO_WARN, CO_ALARM = 35, 50           # ppm, placeholders (verify)
+CO_WARN, CO_ALARM = 30, 50           # ppm (CO_WARN = WHO 1 h, matches firmware/console)
 CO2_WARN = 1500                      # ppm, placeholder (verify)
 CONFIRM_S = 120                      # a second signal within this window confirms an alarm
 # truth label from how the event arrived (gabi200 #19); an unknown link never reads as live
@@ -168,9 +169,9 @@ def _route_walk(features):
     return walk, len(blocked) + len(unsure), missing  # applied = edges changed; CLEAR changes nothing
 
 
-def read_events(path):
+def read_jsonl(path):
     out = []
-    if not os.path.exists(path):
+    if not path or not os.path.exists(path):
         return out
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -180,6 +181,76 @@ def read_events(path):
                     out.append(json.loads(line))
                 except json.JSONDecodeError:
                     pass  # a half-written last line; the writer appends whole lines, so it lands next poll
+    return out
+
+
+read_events = read_jsonl
+
+
+def point_in_polygon(lon, lat, poly):
+    """Ray-casting point-in-polygon test on [[lon, lat], ...]."""
+    inside = False
+    n = len(poly)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def fold_registry(path, scn):
+    """Fold append-only data/ui/registry.jsonl into (extra_places, node_id->place binds)."""
+    places, binds, bind_ids = {}, {}, {}
+    skipped = 0
+    min_lo = min(p["margin_h"][0] for p in scn["places"])
+    min_hi = min(p["margin_h"][1] for p in scn["places"])
+    for rec in read_jsonl(path):
+        op = rec.get("op")
+        if op == "create" and rec.get("kind") == "shelter" and rec.get("id") and isinstance(rec.get("data"), dict):
+            d = rec["data"]
+            try:
+                places[rec["id"]] = {
+                    "id": rec["id"], "name": d.get("name") or rec["id"], "kind": "shelter",
+                    "lon": float(d["lon"]), "lat": float(d["lat"]), "capacity": int(d["capacity"]),
+                    "margin_h": [min_lo, min_hi], "label": rec.get("label") or "OFFICER ENTRY",
+                }
+            except (KeyError, TypeError, ValueError):
+                skipped += 1  # one bad console line must not stop the engine
+        elif op == "bind" and rec.get("node_id") is not None and rec.get("place"):
+            nid = rec["node_id"]
+            binds[nid] = rec["place"]
+            if rec.get("id"):
+                bind_ids[rec["id"]] = nid
+        elif op == "retire" and rec.get("id"):
+            rid = rec["id"]
+            places.pop(rid, None)
+            if rid in bind_ids:
+                binds.pop(bind_ids.pop(rid), None)
+            binds = {nid: pid for nid, pid in binds.items() if pid != rid}
+    # a bind to an unknown place would re-key a node's alarms away from its real shelter
+    known = {p["id"] for p in scn["places"]} | set(places)
+    dropped = {nid for nid, pid in binds.items() if pid not in known}
+    binds = {nid: pid for nid, pid in binds.items() if nid not in dropped}
+    if skipped or dropped:
+        print(f"registry: skipped {skipped} malformed create, {len(dropped)} bind(s) to unknown place", file=sys.stderr)
+    return list(places.values()), binds
+
+
+def live_l3_overrides(path, now):
+    """Return place IDs with an unexpired L3 (hazard-polygon) officer override."""
+    out = set()
+    for rec in read_jsonl(path):
+        if rec.get("rule") == "L3" and rec.get("place") and rec.get("expires"):
+            try:
+                if parse_ts(rec["expires"]) > now:
+                    out.add(rec["place"])
+            except ValueError:
+                pass
     return out
 
 
@@ -200,14 +271,21 @@ def env_level(e):
     return "ok", None
 
 
-def node_states(events, now):
+def node_states(events, now, binds=None):
     """Fold events into per-node state: occupancy, status, freshness."""
     st = {}
     for e in sorted(events, key=lambda e: e.get("rx_ts", "")):
         if e.get("auth") not in ("ok", "gateway"):
             continue
-        n = st.setdefault(e["node"], {"space_left": None, "capacity": None, "status": "ok",
-                                      "reason": None, "last_rx": None, "silent": False, "last_bad": None, "link": None})
+        nid = e.get("node_id")
+        target = e["node"]
+        if binds and nid is not None:
+            if nid in binds:
+                target = binds[nid]
+            elif str(nid) in binds:
+                target = binds[str(nid)]
+        n = st.setdefault(target, {"space_left": None, "capacity": None, "status": "ok",
+                                   "reason": None, "last_rx": None, "silent": False, "last_bad": None, "link": None})
         ts = parse_ts(e["rx_ts"])
         n["link"] = e.get("link") or n["link"]
         t = e["type"]
@@ -240,10 +318,11 @@ def node_states(events, now):
     return st
 
 
-def build_places(scn, states):
+def build_places(scn, states, extra_places=()):
     feats = {}
-    for p in scn["places"]:
+    for p in list(scn["places"]) + list(extra_places):
         n = states.get(p["id"])
+        plabel = p.get("label", scn["label"])
         lo, hi = p["margin_h"]
         cap = (n and n["capacity"]) or p["capacity"]
         occ = cap - n["space_left"] if n and n["space_left"] is not None else None
@@ -260,18 +339,26 @@ def build_places(scn, states):
             lo = hi = 0.0
         conf = "low" if fresh != "LIVE" or (reason or "").startswith("suspect") else "medium"
         feats[p["id"]] = {"type": "Feature", "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]},
-                          "properties": {"id": p["id"], "name": p["name"], "kind": p["kind"], "label": scn["label"],
+                          "properties": {"id": p["id"], "name": p["name"], "kind": p["kind"], "label": plabel,
                                          "capacity": cap, "occupancy": occ,
                                          "margin_h_low": round(lo, 2), "margin_h_high": round(hi, 2),
                                          "confidence": conf, "freshness": fresh, "status": status,
                                          "status_reason": reason,
-                                         "status_source": LINK_SOURCE.get(n["link"], scn["label"]) if n else scn["label"]}}
+                                         "status_source": LINK_SOURCE.get(n["link"], plabel) if n else plabel}}
     return feats
 
 
-def assign(scn, places, walk=walk_min, route_edges=None):
+def _hazard_blocked(pid, f, poly, l3_overrides):
+    if not poly or (l3_overrides and pid in l3_overrides):
+        return False
+    lon, lat = f["geometry"]["coordinates"]
+    return point_in_polygon(lon, lat, poly)
+
+
+def assign(scn, places, walk=walk_min, route_edges=None, l3_overrides=None):
     """Capacity-limited min-cost flow: blocks + evacuees of unusable shelters -> usable shelters."""
     limit, buf = scn["walk_limit_min"], scn["buffer_people"]
+    poly = (scn.get("hazard") or {}).get("polygon")
     active_graph = walk.keywords.get("graph") if isinstance(walk, functools.partial) else None
     G = nx.DiGraph()
     G.add_node("sink", demand=0)
@@ -288,8 +375,9 @@ def assign(scn, places, walk=walk_min, route_edges=None):
         G.add_edge(sid, "sink", capacity=people, weight=UNASSIGNED_COST)  # overflow: never infeasible
         for pid, f in places.items():
             pr = f["properties"]
-            # medical tents take critical cases only; stale shelters count as full for new arrivals
-            if pr["kind"] != "shelter" or pr["status"] == "unusable" or pr["freshness"] == "STALE":
+            # medical tents take critical cases only; stale or hazard-polygon shelters take no new arrivals
+            if (pr["kind"] != "shelter" or pr["status"] == "unusable" or pr["freshness"] == "STALE"
+                    or _hazard_blocked(pid, f, poly, l3_overrides)):
                 continue
             ploc = {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}
             m = walk(loc, ploc)
@@ -309,7 +397,7 @@ def assign(scn, places, walk=walk_min, route_edges=None):
                 continue
             if dst == "sink":
                 flows.append({"block": sid, "place": None, "people": q, "walk_min": None,
-                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit),
+                              "reason": _unassigned_reason(G, sid, loc, places, walk, limit, poly, l3_overrides),
                               "path": None, "path_edges": None, "route_ids": []})
             else:
                 f = places[dst]
@@ -323,14 +411,15 @@ def assign(scn, places, walk=walk_min, route_edges=None):
     return flows
 
 
-def _unassigned_reason(G, sid, loc, places, walk, limit):
+def _unassigned_reason(G, sid, loc, places, walk, limit, poly=None, l3_overrides=None):
     """Say why people are left over: places in reach are full, or every usable shelter is too far."""
     if any(n != "sink" for n in G.successors(sid)):
         return "unassigned: shelters within reach are full"
     times = [(walk(loc, {"lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}), pid)
              for pid, f in places.items()
              if f["properties"]["kind"] == "shelter" and f["properties"]["status"] != "unusable"
-             and f["properties"]["freshness"] != "STALE"]
+             and f["properties"]["freshness"] != "STALE"
+             and not _hazard_blocked(pid, f, poly, l3_overrides)]
     if not times:
         return "unassigned: no usable shelter"
     m, pid = min(times)
@@ -352,7 +441,7 @@ def write_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None):
+def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None, registry_path=None, overrides_path=None):
     t0 = time.perf_counter()
     with open(scenario_path, encoding="utf-8") as fh:
         scn = json.load(fh)
@@ -371,8 +460,10 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None):
                                     "source": e.get("source", "REPLAY"), "label": e.get("label", "REPLAY")}}
                     for e in events if e.get("type") == "route_verdict" and "geometry" in e]
         routes = {"type": "FeatureCollection", "features": features}
-    places = build_places(scn, node_states(events, now))
-    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]))
+    extra_places, binds = fold_registry(registry_path, scn) if registry_path else ([], {})
+    l3_overrides = live_l3_overrides(overrides_path, now) if overrides_path else set()
+    places = build_places(scn, node_states(events, now, binds=binds), extra_places=extra_places)
+    flows = assign(scn, places, walk, route_edges=_route_edge_map(routes["features"]), l3_overrides=l3_overrides)
     gen = iso(now)
     evac = [{"place": pid, "reason": f["properties"]["status_reason"], "status": "awaiting_officer_approval"}
             for pid, f in places.items() if f["properties"]["status"] == "unusable"]
@@ -401,23 +492,33 @@ def run_once(events_path, scenario_path, out_dir, now=None, routes_path=None):
     return ms
 
 
+def _watch_key(paths):
+    return tuple(os.path.getmtime(p) if p and os.path.exists(p) else None for p in paths)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--events", required=True)
     ap.add_argument("--scenario", default=DEFAULT_SCENARIO)
     ap.add_argument("--out", default=os.path.join("data", "out"))
     ap.add_argument("--routes", help="precomputed route verdict GeoJSON")
-    ap.add_argument("--watch", action="store_true", help="re-solve whenever the events file changes")
+    ap.add_argument("--registry", help="officer place/node register JSONL (data/ui/registry.jsonl)")
+    ap.add_argument("--overrides", help="officer location-check overrides JSONL (data/ui/overrides.jsonl)")
+    ap.add_argument("--watch", action="store_true", help="re-solve whenever events, routes, registry or overrides change")
     a = ap.parse_args()
     if not a.watch:
-        print(f"solved in {run_once(a.events, a.scenario, a.out, routes_path=a.routes)} ms -> {a.out}")
+        ms = run_once(a.events, a.scenario, a.out, routes_path=a.routes,
+                      registry_path=a.registry, overrides_path=a.overrides)
+        print(f"solved in {ms} ms -> {a.out}")
         return
+    watched = (a.events, a.routes, a.registry, a.overrides)
     last = None
     while True:
-        m = os.path.getmtime(a.events) if os.path.exists(a.events) else None
-        if m != last:
-            last = m
-            ms = run_once(a.events, a.scenario, a.out, now=datetime.now(timezone.utc), routes_path=a.routes)
+        key = _watch_key(watched)
+        if key != last:
+            last = key
+            ms = run_once(a.events, a.scenario, a.out, now=datetime.now(timezone.utc),
+                          routes_path=a.routes, registry_path=a.registry, overrides_path=a.overrides)
             print(f"solved in {ms} ms")
         time.sleep(0.25)
 

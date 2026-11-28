@@ -77,7 +77,69 @@ with tempfile.TemporaryDirectory() as d:
     s1 = {f["properties"]["id"]: f["properties"] for f in
           json.load(open(os.path.join(out, "places.geojson"), encoding="utf-8"))["features"]}["S1"]
     assert s1["status"] == "unusable" and s1["status_reason"] in ("gas_alarm", "co_ppm"), s1
-    print(f"all ENGINE-1 checks passed (confirmed-alarm solve {ms} ms on sample)")
+
+    # 5. REG-1: CO_WARN = 30 (WHO 1 h), registry create/bind/retire, hazard exclusion + L3 override.
+    _, p, _ = run(base + [ev("S1", "shelter_env", "2026-11-29T10:00:30Z", co_ppm=29),
+                          ev("S2", "shelter_env", "2026-11-29T10:00:30Z", co_ppm=30)], d)
+    assert p["S1"]["status"] == "ok" and p["S2"]["status"] == "degraded" and p["S2"]["status_reason"] == "co_ppm", p
+
+    # S3 lies inside scenario_galati.json hazard polygon -> excluded from new arrivals without live L3 override.
+    _, _, a_haz = run(base, d)
+    assert not any(f["place"] == "S3" for f in a_haz["flows"]), a_haz["flows"]
+    ovr_path = os.path.join(d, "overrides.jsonl")
+    with open(ovr_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"place": "S3", "rule": "L3", "code": "checked_on_site",
+                             "expires": "2026-11-29T09:59:59Z"}) + "\n")
+    engine.run_once(os.path.join(d, "events.jsonl"), engine.DEFAULT_SCENARIO, d, overrides_path=ovr_path)
+    a_exp = json.load(open(os.path.join(d, "assignment.json"), encoding="utf-8"))
+    assert not any(f["place"] == "S3" for f in a_exp["flows"]), "expired L3 override must not allow S3"
+    with open(ovr_path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"place": "S3", "rule": "L3", "code": "checked_on_site",
+                             "expires": "2026-11-30T10:00:00Z"}) + "\n")
+    engine.run_once(os.path.join(d, "events.jsonl"), engine.DEFAULT_SCENARIO, d, overrides_path=ovr_path)
+    a_live = json.load(open(os.path.join(d, "assignment.json"), encoding="utf-8"))
+    assert any(f["place"] == "S3" for f in a_live["flows"]), "live L3 override should allow S3"
+
+    # Registry: create P-0001 near B04 (outside hazard), bind node_id 7, then retire P-0001.
+    reg_path = os.path.join(d, "registry.jsonl")
+    with open(reg_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"op": "create", "id": "P-0001", "kind": "shelter", "label": "OFFICER ENTRY",
+                             "data": {"name": "School gym", "lon": 28.070, "lat": 45.450, "capacity": 50}}) + "\n")
+        fh.write(json.dumps({"op": "bind", "id": "N-7", "node_id": 7, "place": "P-0001"}) + "\n")
+    ev_bound = os.path.join(d, "events_bound.jsonl")
+    with open(ev_bound, "w", encoding="utf-8") as fh:
+        for e in base + [ev("N7", "shelter_status", "2026-11-29T10:00:00Z", node_id=7, space_left=40, capacity=50, link="ble")]:
+            fh.write(json.dumps(e) + "\n")
+    engine.run_once(ev_bound, engine.DEFAULT_SCENARIO, d, registry_path=reg_path)
+    pl_reg = {f["properties"]["id"]: f["properties"] for f in
+              json.load(open(os.path.join(d, "places.geojson"), encoding="utf-8"))["features"]}
+    a_reg = json.load(open(os.path.join(d, "assignment.json"), encoding="utf-8"))
+    assert "P-0001" in pl_reg and pl_reg["P-0001"]["label"] == "OFFICER ENTRY", pl_reg.get("P-0001")
+    assert (pl_reg["P-0001"]["margin_h_low"], pl_reg["P-0001"]["margin_h_high"]) == (4.0, 8.0), pl_reg["P-0001"]
+    assert pl_reg["P-0001"]["occupancy"] == 10 and pl_reg["P-0001"]["status_source"] == "LIVE HW", pl_reg["P-0001"]
+    assert any(f["block"] == "B04" and f["place"] == "P-0001" for f in a_reg["flows"]), a_reg["flows"]
+    with open(reg_path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"op": "retire", "id": "P-0001", "reason": "closed"}) + "\n")
+    engine.run_once(ev_bound, engine.DEFAULT_SCENARIO, d, registry_path=reg_path)
+    pl_ret = {f["properties"]["id"] for f in
+              json.load(open(os.path.join(d, "places.geojson"), encoding="utf-8"))["features"]}
+    assert "P-0001" not in pl_ret, pl_ret
+
+    # #38 review: a malformed create is skipped, and a bind to an unknown place must not hide a node's alarm.
+    with open(reg_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps({"op": "create", "id": "P-0002", "kind": "shelter", "data": {"lat": 45.45, "capacity": 5}}) + "\n")
+        fh.write(json.dumps({"op": "bind", "id": "N-3", "node_id": 3, "place": "S9"}) + "\n")
+    ev_bad = os.path.join(d, "events_badbind.jsonl")
+    with open(ev_bad, "w", encoding="utf-8") as fh:
+        for e in base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", node_id=3, co_ppm=61)]:
+            fh.write(json.dumps(e) + "\n")
+    engine.run_once(ev_bad, engine.DEFAULT_SCENARIO, d, registry_path=reg_path)
+    pl_bad = {f["properties"]["id"]: f["properties"] for f in
+              json.load(open(os.path.join(d, "places.geojson"), encoding="utf-8"))["features"]}
+    assert "P-0002" not in pl_bad, "malformed create should be skipped"
+    assert pl_bad["S3"]["status"] != "ok", ("bind to unknown S9 hid S3's CO reading", pl_bad["S3"])
+
+    print(f"all ENGINE-1 + REG-1 checks passed (confirmed-alarm solve {ms} ms on sample)")
 
     if not os.path.isfile(engine.WALK_GRAPH):
         print("skipping ROUTE-1 checks: walk_galati.pkl is absent")
