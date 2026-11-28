@@ -73,7 +73,10 @@ function placeClass(p) {
 const STATUS_COLOR = { ok: 'var(--ok)', degraded: 'var(--amb)', unusable: 'var(--red)' }
 
 // Label placements tried in order, as offsets from the anchor point given the label's own size.
-const AROUND = (gap) => (w, h) => [[w / 2 + gap, 0], [-(w / 2 + gap), 0], [0, -(h / 2 + gap)], [0, h / 2 + gap]]
+const AROUND = (gap) => (w, h) => [
+  [w / 2 + gap, 0], [-(w / 2 + gap), 0], [0, -(h / 2 + gap)], [0, h / 2 + gap],
+  [w / 2 + gap, -(h / 2 + gap)], [w / 2 + gap, h / 2 + gap], [-(w / 2 + gap), -(h / 2 + gap)], [-(w / 2 + gap), h / 2 + gap],
+]
 const BELOW = (gap) => (w, h) => [[0, h / 2 + gap], [0, -(h / 2 + gap)], [w / 2 + gap, 0], [-(w / 2 + gap), 0]]
 const ABOVE = (w, h) => [[0, -(h / 2 + 4)], [0, h / 2 + 4]]
 const AT = () => [[0, 0], [0, -16], [0, 16]]
@@ -105,6 +108,8 @@ export function createChart(el, { onSelect }) {
   let fitted = false
   let water = []
   let nameMarker = null
+  const more = Object.assign(document.createElement('p'), { className: 'ov more', hidden: true })
+  el.append(more) // inside the map, so it never covers the audit strip
   fetch('/basemap/labels.json').then((r) => (r.ok ? r.json() : { water: [] })).then((j) => { water = j.water || []; placeName() }).catch(() => {})
 
   function add(lngLat, html, opts = {}) {
@@ -130,6 +135,7 @@ export function createChart(el, { onSelect }) {
     const kept = [...el.parentElement.querySelectorAll('.ov:not([hidden])')].map((o) => o.getBoundingClientRect()) // overlays are obstacles
     const hit = (r) => kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top)
     const pad = (r) => ({ left: r.left - 3, right: r.right + 3, top: r.top - 2, bottom: r.bottom + 2 })
+    let hidden = 0
     const ordered = markers.filter((m) => m.getElement().firstChild.dataset.pri != null)
       .sort((a, b) => a.getElement().firstChild.dataset.pri - b.getElement().firstChild.dataset.pri)
     for (const m of ordered) {
@@ -145,8 +151,13 @@ export function createChart(el, { onSelect }) {
         return !hit(pad(n.getBoundingClientRect()))
       })
       if (spot) kept.push(pad(n.getBoundingClientRect()))
-      else n.style.visibility = 'hidden' // no free spot at this zoom; zoom in to see it
+      else {
+        n.style.visibility = 'hidden' // no free spot at this zoom
+        hidden++
+      }
     }
+    more.hidden = !hidden
+    more.textContent = `${hidden} map ${hidden === 1 ? 'label' : 'labels'} hidden · zoom in`
   }
   map.on('moveend', declutter)
 
@@ -196,12 +207,12 @@ export function createChart(el, { onSelect }) {
       node.dataset.k = `pm:${p.id}`
       const own = sel === p.id ? ' rel' : ''
       if (p.kind === 'medical_tent') {
-        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { pri: 1, place: AROUND(22), cls: `tag-map${own}` })
+        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { pri: 3, place: AROUND(22), cls: `tag-map${own}` })
       } else if (p.status !== 'ok' || p.freshness === 'STALE' || p.occupancy >= p.capacity) {
         // status is never colour alone: every non-ok marker carries its word
         const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
           : [p.occupancy >= p.capacity ? 'FULL' : p.status.toUpperCase(), p.freshness === 'STALE' && 'STALE'].filter(Boolean).join(' · ')
-        add(f.geometry.coordinates, esc(note), { pri: 1, place: BELOW(22), cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${own}` })
+        add(f.geometry.coordinates, esc(note), { pri: own ? -1 : 1, place: BELOW(own ? 28 : 22), cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${own}` })
       }
     }
 
@@ -209,9 +220,9 @@ export function createChart(el, { onSelect }) {
       const r = f.properties
       const line = coords(f.geometry)
       const mid = midpoint(line)
-      if (r.verdict === 'BLOCKED') add(mid, '', { cls: 'strike', rotate: angle(line) + 90 })
+      if (r.verdict === 'BLOCKED') add(mid, '', { cls: 'strike', rotate: angle(line) + 90, pri: 0 })
       add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}</small>`, {
-        pri: 2, place: AROUND(14), cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`,
+        pri: r.verdict === 'BLOCKED' ? 1 : 2, place: AROUND(22), cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`,
       })
     }
 
