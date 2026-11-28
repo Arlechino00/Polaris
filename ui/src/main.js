@@ -10,7 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
 import { decisionCards, maintenance, minutesBetween, shelterRows, unassignedRows } from './rail.js'
-import { esc, hm, truthOf } from './fmt.js'
+import { dtg, esc, hm, local, truthOf } from './fmt.js'
 
 const POLL_MS = 2000
 const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
@@ -147,7 +147,7 @@ function render() {
   const hz = state.files.hazard.features?.[0]?.properties
   const what = hz?.source ? hz.source[0].toUpperCase() + hz.source.slice(1) : 'No active cordon'
   $('title').textContent = `Galați · ${what}`
-  $('incident').textContent = hz ? `Officer console · issued ${hm(hz.issued_at)}` : 'Officer console'
+  $('incident').textContent = hz ? `Officer console · issued ${dtg(hz.issued_at)} (${hm(hz.issued_at)} local)` : 'Officer console'
   const truths = truthLabels()
   const scn = $('scn')
   scn.hidden = !truths.includes('SCENARIO')
@@ -159,7 +159,7 @@ function render() {
   const d = decisionCards(v)
   $('decide').innerHTML = d.html
   $('decide-count').textContent = d.waiting ? `${d.waiting} waiting` : ''
-  $('shelter-key').innerHTML = 'Staff 0–12 h<i class="k o"></i>inside<i class="k a"></i>assigned<i class="k u"></i>unknown'
+  $('shelter-key').innerHTML = '<span style="white-space:nowrap">Staff 0–12 h</span><i class="k o"></i>inside<i class="k a"></i>assigned<i class="k u"></i>unknown'
   $('shelters').innerHTML = shelterRows(v)
   $('shelters').classList.toggle('has-sel', !!state.sel)
   $('unassigned').innerHTML = unassignedRows(v)
@@ -181,11 +181,13 @@ function renderFeed() {
     el.classList.toggle('bad', !!state.error)
     return
   }
-  const src = state.source?.iface3?.endsWith('sample') ? ' · committed sample' : ''
+  const src = state.source?.iface3?.endsWith('sample') ? 'committed sample' : 'local engine'
   el.classList.toggle('bad', !!state.error)
+  const g = state.manifest.generated_at
+  const clock = `<span class="clock"><b>${dtg(g)}</b><small>${local(g)}</small></span>`
   el.innerHTML = state.error
-    ? `Engine unreachable · showing data from<b>${hm(state.manifest.generated_at)}</b>`
-    : `Offline · local engine${esc(src)} · data from<b>${hm(state.manifest.generated_at)}</b>`
+    ? `<span class="fl">Engine unreachable<br>showing data from</span>${clock}`
+    : `<span class="fl">Offline · ${esc(src)}<br>data time</span>${clock}`
 }
 
 function select(id) {

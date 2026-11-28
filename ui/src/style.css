@@ -66,7 +66,12 @@ h1 { font: 600 22px/28px var(--sans); white-space: nowrap; }
 .truth { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .tags { display: flex; gap: 6px; }
 .feed { font: 500 14px/20px var(--sans); color: var(--ink-2); white-space: nowrap; }
-.feed b { font: 600 24px/1 var(--cond); color: var(--ink); margin-left: 6px; }
+.feed { display: flex; align-items: center; gap: 10px; }
+.fl { text-align: right; font: 500 13px/16px var(--sans); }
+.clock { display: grid; text-align: right; }
+.clock b { font: 600 24px/26px var(--cond); color: var(--ink); letter-spacing: .02em; }
+.clock small { font: 500 13px/16px var(--sans); color: var(--ink-2); }
+.feed.bad .clock b { color: var(--red); }
 .feed.bad { color: var(--red); }
 
 /* layout */
