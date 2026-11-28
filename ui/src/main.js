@@ -87,11 +87,13 @@ function viewModel() {
   for (const e of state.events) if (e.type === 'shelter_env') lastEnvBy[e.node] = e
   const alarm = Object.fromEntries(places.map((p) => [p.id, sensorAlarm(lastEnvBy[p.id])]))
   const escDecided = Object.fromEntries(state.escDecisions.map((d) => [d.id, d]))
+  // The gateway appends an update line under the same id while an escalation is open: one card per id, latest evidence.
+  const escalations = [...new Map(state.escalations.map((e) => [e.id, e])).values()]
   return {
     findings, alarm, ovrOpen: state.ovrOpen,
-    escalations: state.escalations,
+    escalations,
     escDecided,
-    escNodes: new Set(state.escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
+    escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
     places, byId, flowsTo, lastDecision, lastRx, staleMin,
     assignment: f.assignment,
     events: state.events,
@@ -161,7 +163,7 @@ function keyHtml() {
 
 function auditHtml() {
   const e = state.ellipse
-  if (!e) return '<span class="lbl">Galileo alert audit</span><span class="pending">Not computed yet for this cordon. No alert is sent from this console.</span>'
+  if (!e) return '<span class="lbl">Galileo alert audit</span><span class="pending">Not computed yet.</span>'
   return `<span class="lbl">Galileo alert audit</span>
     <svg width="30" height="16" aria-hidden="true"><ellipse cx="15" cy="8" rx="13" ry="6" fill="none" stroke="#B0257D" stroke-width="1.5"/></svg>
     <span>Alert ellipse <b>${esc(e.ellipse_km2)} km²</b> for a <b>${esc(e.cordon_km2)} km²</b> cordon${e.cordon_km2 > 0 ? ` (+${Math.round((e.ellipse_km2 / e.cordon_km2 - 1) * 100)} % area)` : ''} · <b>${esc(e.pop_alerted_outside)}</b> residents alerted outside · <b>${esc(e.blocks_missed)}</b> blocks missed</span>
@@ -183,7 +185,7 @@ function render() {
   const hz = state.files.hazard.features?.[0]?.properties
   const what = hz?.source ? hz.source[0].toUpperCase() + hz.source.slice(1) : 'No active cordon'
   $('title').textContent = `Galați · ${what}`
-  $('incident').textContent = hz ? `issued ${dtg(hz.issued_at)} (${hm(hz.issued_at)} local)` : '' // the Polaris lockup already names the console
+  $('incident').textContent = hz ? `Issued ${dtg(hz.issued_at)} · ${hm(hz.issued_at)} local` : '' // the Polaris lockup already names the console
   const truths = truthLabels()
   const scn = $('scn')
   scn.hidden = !truths.includes('SCENARIO')
@@ -239,13 +241,12 @@ function renderFeed() {
     el.classList.toggle('bad', !!state.error)
     return
   }
-  const src = state.source?.iface3?.endsWith('sample') ? 'committed sample' : 'local engine'
   el.classList.toggle('bad', !!state.error)
   const g = state.manifest.generated_at
   const clock = `<span class="clock"><b>${dtg(g)}</b><small>${local(g)}</small></span>`
   el.innerHTML = state.error
-    ? `<span class="fl">Engine unreachable<br>showing data from</span>${clock}`
-    : `<span class="fl">Offline · ${esc(src)}<br>data time</span>${clock}`
+    ? `<span class="fl">Engine unreachable</span>${clock}`
+    : clock
 }
 
 // Selecting a shelter (map marker, row or node) opens its analysis in the Shelters tab.
@@ -278,7 +279,7 @@ async function decideEscalation(btn) {
     if (!r.ok) throw new Error(body.error || `server answered ${r.status}`)
     state.escDecisions = [...state.escDecisions, body]
   } catch (err) {
-    state.decisionError = { place: id, msg: `Not logged: ${err.message}. Check that the console server is running, then try again.` }
+    state.decisionError = { place: id, msg: `Not saved: ${err.message}. Is the console server running?` }
   }
   state.pending = null
   render()
@@ -299,7 +300,7 @@ async function decide(btn) {
     if (!r.ok) throw new Error(body.error || `server answered ${r.status}`)
     state.decisions = [...state.decisions, body]
   } catch (e) {
-    state.decisionError = { place, msg: `Not logged: ${e.message}. Check that the console server is running, then try again.` }
+    state.decisionError = { place, msg: `Not saved: ${e.message}. Is the console server running?` }
   }
   state.pending = null
   render()

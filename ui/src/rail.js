@@ -19,7 +19,7 @@ function lastEnv(events, node) {
   return null
 }
 // The node's own reasons win over a reading of raw fields (a "gas high" the node judged a sensor fault is not proof).
-const proofOf = (ev) => (ev?.assess?.reasons?.length ? ev.assess.reasons.join(' + ') : readingText(ev))
+const proofOf = (ev) => (ev?.assess?.reasons?.length ? ev.assess.reasons.join(' · ') : readingText(ev))
 
 // ---------------------------------------------------------------- Decide tab
 export function decisionCards(v) {
@@ -30,18 +30,19 @@ export function decisionCards(v) {
     const last = v.lastDecision[r.place]
     const env = lastEnv(v.events, r.place)
     const reading = proofOf(env)
+    // The node's reasons, when present, already say why; the engine's reason word would repeat them.
     const proof = [
-      `${esc(r.place)} → ${esc(p.status || 'unusable')}`,
-      esc(reasonText(r.reason, p)),
-      reading && `${esc(reading)}, ${hmz(env.rx_ts)}`,
+      `${esc(r.place)} ${esc(p.status || 'unusable')}`,
+      reading ? esc(reading) : esc(reasonText(r.reason, p)),
+      env && hmz(env.rx_ts),
       esc(truthOf(p) || ''),
     ].filter(Boolean).join(' · ')
     let foot
     if (last?.action === 'approve') {
-      foot = `<p class="done">Approved · logged ${when(last.ts)}<small>Console clock. On data from ${when(last.engine_generated_at)}. Send the order through ISU channels; this console sends nothing.</small></p>`
+      foot = `<p class="done">Approved ${when(last.ts)}<small>Send the order through ISU channels.</small></p>`
     } else {
       if (!last) waiting++
-      const held = last?.action === 'hold' ? `<p class="done">Held · logged ${when(last.ts)}<small>Console clock. On data from ${when(last.engine_generated_at)}. You can still approve.</small></p>` : ''
+      const held = last?.action === 'hold' ? `<p class="done">Held ${when(last.ts)}<small>You can still approve.</small></p>` : ''
       const err = v.decisionError?.place === r.place ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
       const busy = v.pending === r.place ? ' disabled' : ''
       foot = `${held}${err}<div class="btns">
@@ -74,8 +75,8 @@ export function escalationCards(v) {
     const a = ev.assess || {}
     const busy = v.pending === e.id ? ' disabled' : ''
     const err = v.decisionError?.place === e.id ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
-    // assess.conf is the model's vote share, not a calibrated probability
-    const votes = a.conf != null ? ` · ${Math.round(a.conf * 100)} % of model votes` : ''
+    // assess.conf is the model's vote share for sensor readings only; other event types are judged by rule.
+    const votes = ev.type === 'shelter_env' && a.conf != null ? ` · ${Math.round(a.conf * 100)} % of model votes` : ''
     return `<div class="card esc"><div class="dt"><b>${esc(ev.node)} · ${esc(WHAT[ev.type] || String(ev.type).replaceAll('_', ' '))}</b><span>${hmz(e.rx_ts)}</span></div>
       <p class="model">Model reads <b>${esc(READS[a.label] || a.label || 'unknown')}</b> · severity ${esc(a.severity ?? '–')}/5${votes}</p>
       <p class="proof"><em>PROOF</em><span>${esc((a.reasons || []).join(' · ') || 'no reasons given')}</span></p>${err}
@@ -89,7 +90,7 @@ export function escalationCards(v) {
   const logHtml = log.length
     ? `<details class="olog"><summary>Officer log <span>${log.length}</span>${CHEV_DOWN}</summary>${log.slice(0, 8).map((d) => `<p><b>${esc(d.id.split('-')[0])}</b> ${esc(DONE[d.decision] || d.decision)}${d.overruled ? ' · overruled the model' : ''}<small>${when(d.ts)} · ${esc(d.officer || '')}</small></p>`).join('')}</details>`
     : ''
-  const foot = v.escalations.length ? '<p class="fine">Model readings come from the local node model, trained on synthetic data plus officer decisions.</p>' : ''
+  const foot = v.escalations.length ? '<p class="fine">Model trained on synthetic data and officer decisions.</p>' : ''
   return { html: cards + logHtml + foot, waiting: pending.length }
 }
 
@@ -243,7 +244,7 @@ export function shelterDetail(v, id) {
     ${flows.length ? `<h3>Assigned here</h3>${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small></div>`).join('')}` : ''}
     <h3>Sensors ${env ? `<small>latest ${hmz(env.rx_ts)}</small>` : ''}</h3>
     ${latest ? `<p class="kv">${esc(latest)}</p>` : ''}
-    ${charts || (ev.length ? '<p class="quiet">Not enough readings yet for a trend.</p>' : `<p class="quiet">No node readings from ${esc(p.id)} in this event log. Status comes from the engine's estimate (${esc(truthOf(p))}).</p>`)}
+    ${charts || (ev.length ? '<p class="quiet">Too few readings for a trend.</p>' : `<p class="quiet">No node readings. Engine estimate (${esc(truthOf(p))}).</p>`)}
     ${notable.length ? `<h3>Node events</h3><ul class="evl">${notable.map((e) => nodeEventLine(e, v)).join('')}</ul>` : ''}
     ${table}
     ${node ? `<h3>Node health</h3>${nodeRow(node, true)}` : ''}
@@ -307,11 +308,11 @@ export function nodeHealth(v) {
 
 function issues(n) {
   const out = []
-  if (n.silent) out.push({ icon: 'silent', b: `${n.id} node silent`, s: n.silent.last_rx_ts ? `Last packet ${hmz(n.silent.last_rx_ts)} · check power and radio` : 'Not heard since the gateway started · check power and radio' })
+  if (n.silent) out.push({ icon: 'silent', b: `${n.id} node silent`, s: n.silent.last_rx_ts ? `Last packet ${hmz(n.silent.last_rx_ts)}` : 'Not heard yet' })
   if (n.batt != null && n.batt < 25) out.push({ icon: 'batt', lvl: n.batt, b: `${n.id} battery ${n.batt} %`, s: 'Swap or charge' })
   if (n.sensors === 0 && n.kind === 'shelter') out.push({ icon: 'stale', b: `${n.id} no sensor reporting`, s: 'Check wiring and power to the sensors' })
-  else if (n.lost) out.push({ icon: 'stale', b: `${n.id} sensor stopped: ${bits(n.lost).join(', ')}`, s: 'It reported earlier, so check that sensor' })
-  if (BAD_RESET.has(n.reset)) out.push({ icon: 'stale', b: `${n.id} restarted after ${RESET[n.reset]}`, s: n.reset === 9 ? 'Check the battery or supply' : 'Firmware or hardware fault: needs a technician' })
+  else if (n.lost) out.push({ icon: 'stale', b: `${n.id} sensor stopped: ${bits(n.lost).join(', ')}`, s: '' })
+  if (BAD_RESET.has(n.reset)) out.push({ icon: 'stale', b: `${n.id} restarted after ${RESET[n.reset]}`, s: n.reset === 9 ? 'Check the battery or supply' : 'Needs a technician' })
   return out
 }
 
@@ -331,11 +332,11 @@ export function nodesTab(v) {
   for (const p of v.places) {
     if (p.freshness !== 'STALE' || nodes.find((n) => n.id === p.id)?.silent) continue
     const m = v.staleMin[p.id]
-    items.push({ id: p.id, place: p, icon: 'stale', b: `${p.id} feed stale${m != null ? ` · ${m} min` : ''}`, s: v.lastRx[p.id] ? `Last packet ${hmz(v.lastRx[p.id])}` : 'No packet from this shelter in the event log' })
+    items.push({ id: p.id, place: p, icon: 'stale', b: `${p.id} feed stale${m != null ? ` · ${m} min` : ''}`, s: v.lastRx[p.id] ? `Last packet ${hmz(v.lastRx[p.id])}` : 'No packets' })
   }
   const attention = items.length
     ? items.map((it) => `<button type="button" class="mt"${it.place ? ` data-sel="${esc(it.id)}"` : ''} data-k="mt:${esc(it.id)}:${esc(it.b)}">
-        <i class="${it.icon}"${it.lvl != null ? ` style="--lvl:${it.lvl}%"` : ''}></i><span class="mt-t"><b>${esc(it.b)}</b><small>${esc(it.s)}</small></span>${it.place ? '<span class="go">Open</span>' : ''}</button>`).join('')
+        <i class="${it.icon}"${it.lvl != null ? ` style="--lvl:${it.lvl}%"` : ''}></i><span class="mt-t"><b>${esc(it.b)}</b>${it.s ? `<small>${esc(it.s)}</small>` : ''}</span>${it.place ? '<span class="go">Open</span>' : ''}</button>`).join('')
     : '<p class="quiet">Nothing needs a technician.</p>'
   const table = nodes.length
     ? `<h3>All nodes <small>${nodes.length}</small></h3><div class="nhead"><span>Node</span><span>Kind</span><span>Last packet</span><span>Battery</span><span>Sensors</span><span>Last reset</span></div>${nodes.map((n) => nodeRow(n)).join('')}`
