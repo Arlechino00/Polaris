@@ -708,6 +708,9 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .dq li span { grid-column: 2; color: var(--ink-2); }
 .corr { margin-top: 6px; font: 500 15px/20px var(--sans); }
 .corr > span { display: block; font-size: 14px; color: var(--ink-2); }
+.wx { margin: 2px 0 4px; font: 500 14px/18px var(--cond); color: var(--ink-2); }
+.wx .tg { font-size: 11px; padding: 0 5px; margin-left: 2px; vertical-align: 1px; }
+.wx small { font-size: 12px; }
 /* route conditions under a walk or corridor: the level word carries the meaning, colour only repeats it */
 .cond { margin-top: 4px; }
 .cond-sum { font: 500 14px/18px var(--cond); color: var(--ink-2); }

@@ -27,6 +27,14 @@ const proofOf = (ev) => (ev?.assess?.reasons?.length ? ev.assess.reasons.join(' 
 // What a route is like on the ground (engine/route_profile.py), so whoever sends people or couriers knows first.
 // Danger and check flags are listed; notes fold away. The level is a word, never colour alone.
 const COND_LVL = { danger: 'DANGER', warn: 'CHECK', info: 'NOTE' }
+// The street weather the route flags used (WEATHER-1): a labelled replay or feed, never a shelter's inside air.
+function weatherLine(w) {
+  if (!w || !Number.isFinite(w.t_c)) return ''
+  const [label, data] = String(w.source || 'SCENARIO').split(/ \((.*)\)$/)
+  const rain = Number.isFinite(w.rain) ? (w.rain > 0 ? ` · rain ${w.rain} mm` : ' · no rain') : ''
+  return `<p class="wx">Street weather ${Math.round(w.t_c * 10) / 10} °C${Number.isFinite(w.rh) ? ` · ${Math.round(w.rh)} % RH` : ''}${rain}${w.ts ? ` · ${esc(dtg(w.ts))}` : ''} <span class="tg" title="${esc(w.source || '')}">${esc(label)}</span>${data ? ` <small>${esc(data)}</small>` : ''}</p>`
+}
+
 function condList(c) {
   if (!c) return ''
   const km = c.length_m >= 1000 ? `${(c.length_m / 1000).toFixed(1)} km` : `${Math.round(c.length_m)} m`
@@ -267,7 +275,7 @@ export function shelterDetail(v, id) {
     </div></div>
     ${locationChecks(p, v)}
     ${waits ? `<button type="button" class="jump" data-tab="decide">${waits} ${waits === 1 ? 'decision waits' : 'decisions wait'} in Decide</button>` : ''}
-    ${flows.length ? `<h3>Assigned here</h3>${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small>${condList(f.conditions)}</div>`).join('')}` : ''}
+    ${flows.length ? `<h3>Assigned here</h3>${weatherLine(v.assignment?.weather)}${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small>${condList(f.conditions)}</div>`).join('')}` : ''}
     <h3>Sensors ${env ? `<small>latest ${hmz(env.rx_ts)}</small>` : ''}</h3>
     ${latest ? `<p class="kv">${esc(latest)}</p>` : ''}
     ${charts || (ev.length ? '<p class="quiet">Too few readings for a trend.</p>' : `<p class="quiet">No node readings. Engine estimate (${esc(truthOf(p))}).</p>`)}
@@ -528,7 +536,7 @@ export function sitesTab(v) {
       <p class="fine">${esc(meta)} <span class="tg">${esc(p.label || 'SCENARIO')}</span>${p.visibility === 'officer' ? ' <span class="tg">OFFICERS ONLY</span>' : ''}</p>
       ${act}</div>`
   }).join('')
-  const cor = v.corridors.length ? `<p class="lbl sub">Supply corridors · couriers only</p>${v.corridors.map((x) => {
+  const cor = v.corridors.length ? `<p class="lbl sub">Supply corridors · couriers only</p>${weatherLine(v.corridorWeather || v.assignment?.weather)}${v.corridors.map((x) => {
     const c = x.properties
     return `<div class="corr"><p><b>${esc(c.id)}</b> ${esc(c.from)} → ${esc(c.to_name || c.to || 'none')}</p><span>${c.minutes != null ? `${Math.round(c.minutes)} min · ` : ''}${esc(c.status)}${c.unsure_segments ? ` · ${c.unsure_segments} unsure segment${c.unsure_segments > 1 ? 's' : ''}` : ''}</span>${condList(c.conditions)}</div>`
   }).join('')}` : ''
