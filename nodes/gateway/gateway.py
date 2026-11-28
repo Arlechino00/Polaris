@@ -73,7 +73,7 @@ class Registry:
 
 class Gateway:
     def __init__(self, registry: Registry, build_dir: Path = BUILD, clock=time.monotonic, wallclock=utc_now,
-                 assessor=None):
+                 assessor=None, escalations=None):
         self.reg = registry
         self.events = build_dir / "node_events.jsonl"
         self.rejects = build_dir / "node_rejects.log"
@@ -82,6 +82,7 @@ class Gateway:
         self.clock = clock
         self.wallclock = wallclock
         self.assessor = assessor  # assess.Assessor: adds the IFACE-2 `assess` object (#13)
+        self.escalations = escalations  # escalation.EscalationQueue: officer queue (#15)
         # Seeded for every registered node, so one that never speaks after startup is still
         # flagged node_silent (last_rx_ts None = not heard since the gateway started).
         start = self.clock()
@@ -138,9 +139,22 @@ class Gateway:
         return event
 
     def _write(self, event: dict, node: dict) -> None:
+        feats = None
         if self.assessor is not None:
-            event["assess"] = self.assessor.assess(event, kind=node.get("kind"))
+            try:
+                event["assess"] = self.assessor.assess(event, kind=node.get("kind"))
+                feats = self.assessor.last_features
+            except Exception as e:  # fail closed: a broken classifier costs an officer question, never an event
+                event["assess"] = {"label": "unknown", "severity": 2, "conf": 0.0, "escalate": True, "source": "error",
+                                   "model": None, "reasons": [f"assessor failed: {e.__class__.__name__}"]}
+        queue = self.escalations is not None and event.get("assess", {}).get("escalate")
+        if queue:
+            from escalation import esc_id
+
+            event["esc_id"] = esc_id(event)  # tells consumers: wait for the officer's decision
         append_line(self.events, event)
+        if queue:
+            self.escalations.add(event, feats)
 
     def _liveness(self, kind: str, node: dict, node_id: int, last_rx_ts: str, silent_s: float) -> dict:
         return {
@@ -235,13 +249,17 @@ async def liveness_loop(gw: Gateway) -> None:
 
 async def main_async(args) -> None:
     reg = Registry(HERE / "nodes.json", Path(args.keys), HERE / "edge_map.json")
-    assessor = None
+    assessor = escalations = None
     if not args.no_assess:
         from assess import Assessor  # needs scikit-learn
+        from escalation import EscalationQueue
 
-        assessor = Assessor.trained()
-        print(f"gateway: assessing events with {assessor.version} (trained on SCENARIO data)", file=sys.stderr)
-    gw = Gateway(reg, Path(args.build), assessor=assessor)
+        escalations = EscalationQueue(Path(args.build))
+        # Retrain at start on every recorded officer decision (#15 learning loop).
+        assessor = Assessor.trained(extra=escalations.training_data())
+        print(f"gateway: assessing events with {assessor.version} (synthetic SCENARIO data"
+              " + officer decisions)", file=sys.stderr)
+    gw = Gateway(reg, Path(args.build), assessor=assessor, escalations=escalations)
     tasks = [asyncio.create_task(liveness_loop(gw))]
     if args.link == "sim":
         tasks.append(asyncio.create_task(run_sim(gw, args.host, args.udp_port)))
