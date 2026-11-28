@@ -73,11 +73,15 @@ def _elevation(terrain_dir):
     return at
 
 
-def build_from_basemap(geojson, terrain_dir):
-    """Walk graph from the basemap's OSM road lines (kind major/minor), every vertex kept so paths follow curves.
+NOT_WALKABLE = {"motorway", "motorway_link", "trunk", "trunk_link"}
+STEPS_FACTOR = 3.0  # crowds with elderly, prams and stretchers: steps take ~3x the flat time, so only a long detour loses
 
-    Ways meet where they share a vertex (OSM intersections are shared nodes). Only the largest connected
-    piece is kept, so a block never snaps onto an isolated fragment.
+
+def build_from_basemap(geojson, terrain_dir, road_attrs=None):
+    """Walk graph from the basemap's OSM road lines plus walkable footways/steps from road_attrs.geojson.
+
+    Every vertex is kept so paths follow curves; ways meet where they share a vertex (OSM intersections are
+    shared nodes). Only the largest connected piece is kept, so a block never snaps onto an isolated fragment.
     """
     import networkx as nx
     z = _elevation(terrain_dir)
@@ -91,10 +95,8 @@ def build_from_basemap(geojson, terrain_dir):
             ids[k] = len(ids)
             G.add_node(ids[k], x=k[0], y=k[1])
         return ids[k]
-    for f in features:
-        if (f.get("properties") or {}).get("kind") not in ("major", "minor") or f["geometry"]["type"] != "LineString":
-            continue
-        cs = f["geometry"]["coordinates"]
+
+    def add_line(cs, factor=1.0):
         for a, b in zip(cs, cs[1:]):
             u, v = node(a), node(b)
             length = _haversine_m(a, b)
@@ -102,9 +104,28 @@ def build_from_basemap(geojson, terrain_dir):
                 continue
             za, zb = z(*a), z(*b)
             grade = max(-0.5, min(0.5, (zb - za) / length)) if za is not None and zb is not None else 0.0
-            m = length / 1000 / max(tobler_kmh(grade), tobler_kmh(-grade)) * 60  # undirected: the easier direction
+            m = length / 1000 / max(tobler_kmh(grade), tobler_kmh(-grade)) * 60 * factor  # undirected: the easier direction
             if not G.has_edge(u, v) or m < G[u][v]["min"]:
                 G.add_edge(u, v, min=m)
+
+    for f in features:
+        if (f.get("properties") or {}).get("kind") not in ("major", "minor") or f["geometry"]["type"] != "LineString":
+            continue
+        add_line(f["geometry"]["coordinates"])
+
+    if road_attrs is None:
+        candidate = os.path.join(os.path.dirname(os.path.abspath(geojson)), "road_attrs.geojson")
+        if os.path.isfile(candidate):
+            road_attrs = candidate
+    if road_attrs:
+        with open(road_attrs, encoding="utf-8") as fh:
+            attr_features = json.load(fh)["features"]
+        for f in attr_features:
+            hw = (f.get("properties") or {}).get("highway")
+            if not hw or hw in NOT_WALKABLE or f["geometry"]["type"] != "LineString":
+                continue
+            add_line(f["geometry"]["coordinates"], STEPS_FACTOR if hw == "steps" else 1.0)
+
     return G.subgraph(max(nx.connected_components(G), key=len)).copy()
 
 
@@ -113,12 +134,16 @@ if __name__ == "__main__":
     ap.add_argument("pbf", nargs="?")
     ap.add_argument("dems", nargs="*")
     ap.add_argument("--basemap", help="console road lines (ui/public/basemap/galati.geojson) instead of a .pbf")
+    ap.add_argument("--road-attrs", default=None,
+                    help="OSM highway attributes GeoJSON for footways/steps (auto-detected next to --basemap)")
+    ap.add_argument("--no-road-attrs", action="store_true", help="skip road_attrs.geojson footways/steps")
     ap.add_argument("--terrain", default=os.path.join("ui", "public", "terrain"), help="GLO-30 grid for --basemap")
     ap.add_argument("--out", default=os.path.join("data", "build", "walk_galati.pkl"))
     a = ap.parse_args()
     assert abs(tobler_kmh(0) - FLAT_KMH) < 1e-9 and tobler_kmh(0.2) < tobler_kmh(-0.05)
     if a.basemap:
-        H = build_from_basemap(a.basemap, a.terrain)
+        road_attrs = False if a.no_road_attrs else a.road_attrs
+        H = build_from_basemap(a.basemap, a.terrain, road_attrs=road_attrs)
     else:
         if not a.pbf or not a.dems:
             ap.error("give a .pbf and DEM tiles, or --basemap")
