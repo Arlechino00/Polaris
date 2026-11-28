@@ -167,15 +167,79 @@ def walk_path(a, b, *, graph=None):
     return coords, edges
 
 
+def _nearest(graph, pt):
+    """Nearest walk-graph node to {lon, lat} on the given graph (linear scan; routes.geojson has few features)."""
+    return min(graph.nodes, key=lambda n: (graph.nodes[n]["x"] - pt["lon"]) ** 2 + (graph.nodes[n]["y"] - pt["lat"]) ** 2)
+
+
+@functools.lru_cache(maxsize=2)
+def _graph_coord_index(graph):
+    return {(round(d["x"], 5), round(d["y"], 5)): n for n, d in graph.nodes(data=True)}
+
+
+def _feature_edges(feature, graph):
+    """Resolve a routes.geojson feature to walk-graph edges: explicit props['edge'] or LineString geometry."""
+    props = feature.get("properties") or {}
+    edge = props.get("edge")
+    if edge is not None:
+        if isinstance(edge, (list, tuple)) and len(edge) == 2 and graph.has_edge(*edge):
+            u, v = edge
+            return [(u, v) if u <= v else (v, u)]
+        return []
+    geom = feature.get("geometry") or {}
+    coords = geom.get("coordinates") if geom.get("type") == "LineString" else None
+    if not coords or len(coords) < 2:
+        return []
+    idx = _graph_coord_index(graph)
+    matched, seen = [], set()
+    for a, b in zip(coords, coords[1:]):
+        u = idx.get((round(a[0], 5), round(a[1], 5)))
+        v = idx.get((round(b[0], 5), round(b[1], 5)))
+        if u is not None and v is not None and u != v and graph.has_edge(u, v):
+            key = (u, v) if u <= v else (v, u)
+            if key not in seen:
+                seen.add(key)
+                matched.append(key)
+    if matched:
+        return matched
+    # Fallback for 2-point or differently-snapped geometries: snap endpoints within 150 m and take shortest path.
+    a0, b0 = {"lon": coords[0][0], "lat": coords[0][1]}, {"lon": coords[-1][0], "lat": coords[-1][1]}
+    u = _nearest(graph, a0)
+    v = _nearest(graph, b0)
+    if u == v:
+        return []
+    du = line_min(a0, {"lon": graph.nodes[u]["x"], "lat": graph.nodes[u]["y"]}) * WALK_KMH * 1000 / 60
+    dv = line_min(b0, {"lon": graph.nodes[v]["x"], "lat": graph.nodes[v]["y"]}) * WALK_KMH * 1000 / 60
+    if du > 150 or dv > 150:
+        return []
+    try:
+        nodes = nx.shortest_path(graph, u, v, weight="min")
+    except nx.NetworkXNoPath:
+        return []
+    for n0, n1 in zip(nodes, nodes[1:]):
+        key = (n0, n1) if n0 <= n1 else (n1, n0)
+        if key not in seen:
+            seen.add(key)
+            matched.append(key)
+    return matched
+
+
 def _route_edge_map(features):
     """Map undirected walk-graph edge (min(u,v), max(u,v)) -> route segment IDs."""
+    graph = _load_graph()
     out = {}
     for feature in features:
         props = feature.get("properties") or {}
-        edge, rid = props.get("edge"), props.get("id")
-        if rid and isinstance(edge, (list, tuple)) and len(edge) == 2:
-            u, v = edge
-            key = (u, v) if u <= v else (v, u)
+        rid = props.get("id")
+        if not rid:
+            continue
+        if graph:
+            edges = _feature_edges(feature, graph)
+        else:
+            edge = props.get("edge")
+            edges = [(edge[0], edge[1]) if edge[0] <= edge[1] else (edge[1], edge[0])] \
+                if isinstance(edge, (list, tuple)) and len(edge) == 2 else []
+        for key in edges:
             out.setdefault(key, []).append(rid)
     return out
 
@@ -209,13 +273,13 @@ def _route_walk(features):
     missing = 0
     for feature in features:
         props = feature["properties"]
-        edge = props.get("edge")
-        if edge is None or not graph.has_edge(*edge):
+        edges = _feature_edges(feature, graph)
+        if not edges:
             missing += 1
         elif props["verdict"] == "BLOCKED":
-            blocked.add(tuple(edge))
+            blocked.update(edges)
         elif props["verdict"] == "UNSURE":
-            unsure.add(tuple(edge))
+            unsure.update(edges)
     walk = _walk_with_verdicts(graph, frozenset(blocked), frozenset(unsure)) if blocked or unsure else walk_min
     return walk, len(blocked) + len(unsure), missing  # applied = edges changed; CLEAR changes nothing
 
