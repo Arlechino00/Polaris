@@ -279,7 +279,7 @@ function locationChecks(p, v) {
     return `<li class="${x.override ? 'done-o' : ''}"><b class="sev s-${x.sev.toLowerCase()}">${x.sev}${x.override ? ' · overridden' : ''}</b><span>${esc(x.text)}<small>${esc(x.source)}</small>${tail}</span></li>`
   }).join('')
   return `<h3>Location checks</h3>${rows ? `<ul class="chk">${rows}</ul>` : '<p class="quiet">No location rule fired. The map data may be incomplete.</p>'}
-    <p class="fine">Rules: map area, water, cordon, roads, duplicates, node position, slope for medical posts. Thresholds UNVERIFIED until ISU tunes them.</p>`
+    <p class="fine">Rules: map area, water, cordon, roads, duplicates, node position. Thresholds UNVERIFIED until ISU tunes them.</p>`
 }
 
 // ---------------------------------------------------------------- Nodes tab

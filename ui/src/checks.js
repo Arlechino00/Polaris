@@ -2,6 +2,7 @@
 // Transparent rules, never a learned score: each finding names its value, its limit and its source.
 // Severity: BLOCK (no new arrivals until the officer overrides with a reason), WARN, NOTE.
 // Thresholds come from the expert debate (docs in the PR); all are UNVERIFIED until ISU tunes them.
+// Cut by the debate: slope or height at the pin (the DEM includes buildings) and distance to infrastructure (a target list).
 
 export const AREA = [27.96, 45.39, 28.12, 45.48] // W, S, E, N: the mapped Galați area (basemap, terrain, imagery)
 const LIMITS = {
@@ -10,7 +11,6 @@ const LIMITS = {
   roadMedical: 50, // m: ambulances must reach a medical post
   duplicate: 25, // m between two places
   nodeOffset: 50, // m between a node's own fix and its shelter
-  slopeMedical: 15, // % at the pin, medical posts only (flat ground for stretchers)
 }
 const SEV_RANK = { BLOCK: 0, WARN: 1, NOTE: 2 }
 
@@ -108,10 +108,6 @@ export function checkPlace(place, world) {
   if (place.kind === 'node' && place.fix && place.shelterAt) {
     const d = Math.round(metres(place.fix, place.shelterAt))
     if (d > LIMITS.nodeOffset) f.push({ rule: 'L7', sev: 'WARN', text: `Node reports a position ${d} m from its shelter (limit ${LIMITS.nodeOffset} m). It may be bound to the wrong shelter.`, source: 'node GNSS fix' })
-  }
-  if (medical) {
-    const s = slopeAt(world.ctx.terrain, p)
-    if (s != null && s > LIMITS.slopeMedical) f.push({ rule: 'L8', sev: 'NOTE', text: `Ground slope about ${s} % at the pin (limit ${LIMITS.slopeMedical} %).`, source: 'Copernicus DEM · ESTIMATED, includes buildings' })
   }
   return f.sort((a, b) => SEV_RANK[a.sev] - SEV_RANK[b.sev])
 }

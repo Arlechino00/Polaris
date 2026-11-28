@@ -543,6 +543,15 @@ button:disabled { cursor: progress; opacity: .6; }
 .key .lyr .tg { margin-left: 4px; font-size: 11px; padding: 1px 5px; }
 .key .lyr small { display: block; font: 500 12px/16px var(--sans); color: var(--ink-2); }
 .key .lyr.off { cursor: default; color: var(--ink-2); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.seg-b { min-height: 34px; padding: 0 4px; font: 600 14px/1 var(--sans); border: 0; border-radius: 0; background: var(--white); }
+.seg-b + .seg-b { border-left: 1.5px solid var(--ink); }
+.seg-b[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.seg-b:active { scale: 1; }
+.bgnote { margin-top: 6px; font: 500 12px/16px var(--sans); color: var(--ink-2); }
+.bgnote .tg { font-size: 11px; padding: 1px 5px; }
+.fac { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 3px; background: var(--ink); color: var(--white); font: 700 12px/1 var(--cond); letter-spacing: .02em; box-shadow: 0 0 0 1.5px var(--white); }
+.fac-name { font-size: 12px; font-weight: 500; }
 .key .lyr small.src { margin-top: 2px; font: 600 11px/14px var(--cond); letter-spacing: .03em; text-transform: uppercase; }
 
 /* location checks */

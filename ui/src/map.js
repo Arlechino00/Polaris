@@ -112,57 +112,90 @@ export function createChart(el, { onSelect }) {
     for (const l of DATA_LAYERS) map.addLayer(l)
   })
 
-  // ---- opt-in context layers, all off by default and labelled with their truth and date
+  // ---- context: one background (chart, satellite or terrain) and two overlays (facilities, rain); all opt-in
   const layers = {
-    sat: { on: false, ok: null, msg: 'checking…' },
-    terrain: { on: false, ok: null, msg: 'checking…' },
-    rain: { on: false, ok: null, msg: 'Where it is raining now. Needs internet; switch on to fetch.' },
+    bg: 'chart',
+    sat: { ok: null, short: 'checking…' },
+    terrain: { ok: null, short: 'checking…' },
+    fac: { on: false, ok: null, short: 'checking…' },
+    rain: { on: false, ok: null, short: 'needs internet' },
   }
-  const below = 'minor' // context rasters sit under the road hairlines and every data layer
+  const below = 'minor' // context sits under the road hairlines and every data layer
+  const hide = { layout: { visibility: 'none' } }
   Promise.all([ready, fetch('/sat/imagery.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, m]) => {
-    if (!m) return Object.assign(layers.sat, { ok: false, msg: 'not downloaded: run ui/tools/fetch_imagery.py' })
+    if (!m) return Object.assign(layers.sat, { ok: false, short: 'not downloaded' })
     map.addSource('sat', { type: 'raster', tiles: ['/sat/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: m.bbox, attribution: m.attribution })
-    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.92 } }, 'water')
-    Object.assign(layers.sat, { ok: true, src: `${m.source}, ${m.kind}`, msg: 'What is around a pin: buildings, fields, water. An old photo: it cannot show damage, cars or people.' })
+    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', ...hide, paint: { 'raster-opacity': 0.92 } }, 'water')
+    Object.assign(layers.sat, { ok: true, short: `${m.year} mosaic · not live · can't show damage` })
   })
   Promise.all([ready, fetch('/terrain/terrain.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, t]) => {
-    if (!t) return Object.assign(layers.terrain, { ok: false, msg: 'not built: run ui/tools/build_terrain.py' })
-    const [w, s, e, n] = t.bbox
-    map.addSource('terrain', { type: 'image', url: '/terrain/hillshade.png', coordinates: [[w, n], [e, n], [e, s], [w, s]] })
-    map.addLayer({ id: 'terrain', type: 'raster', source: 'terrain', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } }, below)
-    Object.assign(layers.terrain, { ok: true, src: `Copernicus DEM, ${t.elev_m[0]}–${t.elev_m[1]} m`, msg: 'Hills and slopes, like the bluff above the Danube. Spot shelters on steep ground or low by the river. Heights include buildings.' })
+    if (!t) return Object.assign(layers.terrain, { ok: false, short: 'not built' })
+    // a diagonal hatch, the chart convention for ground liable to flood
+    const c = document.createElement('canvas')
+    c.width = c.height = 10
+    const g = c.getContext('2d')
+    g.strokeStyle = 'rgba(18,50,74,.42)'
+    g.lineWidth = 1.2
+    g.beginPath(); g.moveTo(0, 10); g.lineTo(10, 0); g.moveTo(-5, 5); g.lineTo(5, -5); g.moveTo(5, 15); g.lineTo(15, 5); g.stroke()
+    map.addImage('hatch', g.getImageData(0, 0, 10, 10))
+    map.addSource('lowground', { type: 'geojson', data: '/terrain/lowground.geojson' })
+    map.addLayer({ id: 'lowground', type: 'fill', source: 'lowground', ...hide, paint: { 'fill-pattern': 'hatch' } }, below)
+    map.addLayer({ id: 'lowground-edge', type: 'line', source: 'lowground', ...hide, paint: { 'line-color': 'rgba(18,50,74,.35)', 'line-width': 0.8 } }, below)
+    // contours in sepia, the topographic convention, so they never read as streets
+    map.addSource('contours', { type: 'geojson', data: '/terrain/contours.geojson' })
+    map.addLayer({ id: 'contours', type: 'line', source: 'contours', ...hide, layout: { visibility: 'none', 'line-join': 'round' },
+      paint: { 'line-color': '#8A5A2B', 'line-opacity': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 0.75, 0.5], 'line-width': ['case', ['==', ['%', ['get', 'elev'], 50], 0], 1.6, 0.9] } }, below)
+    Object.assign(layers.terrain, { ok: true, short: `${t.step_m} m contours · hatch = under ${t.low_m} m above the Danube`, river: t.river_m })
+  })
+  Promise.all([ready, fetch('/basemap/facilities.geojson').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, f]) => {
+    if (!f) return Object.assign(layers.fac, { ok: false, short: 'not built' })
+    map.addSource('fac', { type: 'geojson', data: f })
+    // fuel stations: a hollow ring with a dot (hazard, not a destination); the others are DOM badges in update()
+    map.addLayer({ id: 'fuel', type: 'circle', source: 'fac', filter: ['==', ['get', 'kind'], 'fuel'], ...hide,
+      paint: { 'circle-radius': 4.5, 'circle-color': '#fff', 'circle-stroke-color': INK, 'circle-stroke-width': 1.5 } })
+    layers.fac.data = f.features.filter((x) => x.properties.kind !== 'fuel')
+    const n = (k) => f.features.filter((x) => x.properties.kind === k).length
+    Object.assign(layers.fac, { ok: true, short: `${n('hospital')} hospitals · ISU · ambulance · ${n('fuel')} fuel` })
   })
 
-  // Rain radar is fetched only when switched on: one county-scale tile set (zoom 7 or less), never a point query.
+  // Rain radar is fetched only when switched on: county-scale tiles (zoom 7 or less), never a point query.
   async function loadRain() {
     try {
       const r = await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' })
       const j = await r.json()
       const frame = j.radar?.past?.[j.radar.past.length - 1]
       if (!frame) throw new Error('no radar frame')
-      const tiles = [`${j.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`]
       if (map.getLayer('rain')) map.removeLayer('rain')
       if (map.getSource('rain')) map.removeSource('rain')
-      map.addSource('rain', { type: 'raster', tiles, tileSize: 256, maxzoom: 7, attribution: 'Rain radar © RainViewer' })
+      map.addSource('rain', { type: 'raster', tiles: [`${j.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`], tileSize: 256, maxzoom: 7, attribution: 'Rain radar © RainViewer' })
       map.addLayer({ id: 'rain', type: 'raster', source: 'rain', paint: { 'raster-opacity': 0.6 } }, 'blocks')
-      const age = Math.round((Date.now() / 1000 - frame.time) / 60)
-      Object.assign(layers.rain, { ok: true, at: frame.time, src: `RainViewer radar, ${dtg(new Date(frame.time * 1000).toISOString())} (${hm(new Date(frame.time * 1000).toISOString())} local), ${age} min old${age > 180 ? ', STALE' : ''}`, msg: 'Where it is raining now. Heavy rain floods basement shelters and soaks people queuing outside.' })
+      const at = new Date(frame.time * 1000).toISOString()
+      const age = Math.round((Date.now() - Date.parse(at)) / 60000)
+      Object.assign(layers.rain, { ok: true, short: `${hm(at)} local (${dtg(at).slice(2, 7)}) · ${age} min old${age > 180 ? ' · STALE' : ''}` })
     } catch {
-      Object.assign(layers.rain, { ok: false, msg: 'no rain data: offline or the radar service did not answer' })
+      Object.assign(layers.rain, { ok: false, short: 'no data · offline?' })
     }
   }
 
-  async function setLayer(name, on) {
+  const vis = (id, on) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+  async function setBackground(bg) {
+    await ready
+    layers.bg = bg
+    vis('sat', bg === 'sat')
+    map.setPaintProperty('water', 'fill-opacity', bg === 'sat' ? 0 : 1) // the imagery shows the river itself
+    for (const id of ['lowground', 'lowground-edge', 'contours']) vis(id, bg === 'terrain')
+  }
+  async function setOverlay(name, on) {
     await ready
     layers[name].on = on
     if (name === 'rain') {
       if (on) await loadRain()
-      if (map.getLayer('rain')) map.setLayoutProperty('rain', 'visibility', on && layers.rain.ok ? 'visible' : 'none')
-    } else if (map.getLayer(name)) {
-      map.setLayoutProperty(name, 'visibility', on ? 'visible' : 'none')
-      if (name === 'sat') map.setPaintProperty('water', 'fill-opacity', on ? 0 : 1) // the imagery shows the river itself
+      vis('rain', on && layers.rain.ok)
     }
-    return layers[name]
+    if (name === 'fac') {
+      vis('fuel', on)
+      lastView && update(lastView)
+    }
   }
 
   let markers = []
@@ -245,8 +278,10 @@ export function createChart(el, { onSelect }) {
   }
   map.on('moveend', placeName)
 
+  let lastView = null
   async function update(view) {
     await ready
+    lastView = view
     const { places, routes, blocks, hazard, ellipse, assigned, sel, related, assignment } = view
     const flows = (assignment?.flows || []).filter((f) => f.place && f.path?.length >= 2)
     map.getSource('blocks').setData(blocks || EMPTY)
@@ -300,6 +335,15 @@ export function createChart(el, { onSelect }) {
       add(midpoint(f.path), `${esc(who)} · ${f.walk_min != null ? `${Math.round(f.walk_min)} min` : ''}`, { pri: 1, place: AROUND(10), cls: 'tag-map rel walk' })
     }
 
+    if (layers.fac.on) {
+      for (const f of layers.fac.data || []) {
+        const p = f.properties
+        const badge = { hospital: 'H', fire: 'ISU', ambulance: 'A' }[p.kind]
+        add(f.geometry.coordinates, badge, { pri: 0, cls: `fac fac-${p.kind}`, label: `${p.kind}: ${p.name}` })
+        add(f.geometry.coordinates, esc(p.name.split('"')[0].trim()), { pri: 5, place: AROUND(14), cls: 'tag-map fac-name' })
+      }
+    }
+
     for (const f of hazard?.features || []) {
       add(north(coords(f.geometry)), `CORDON · ${esc(f.properties.label)}`, { pri: 3, place: ABOVE, cls: 'tag-map n' })
     }
@@ -330,5 +374,5 @@ export function createChart(el, { onSelect }) {
     if (f && !map.getBounds().contains(f.geometry.coordinates)) map.easeTo({ center: f.geometry.coordinates, duration: 250 })
   }
 
-  return { update, focus, map, layers, setLayer }
+  return { update, focus, map, layers, setBackground, setOverlay }
 }

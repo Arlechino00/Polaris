@@ -124,15 +124,19 @@ function keyHtml() {
   const f = state.files
   const walk = String(state.manifest.walk_model || '')
   const L = chart?.layers || {}
-  const lyr = (id, name, tag) => {
+  const bgBtn = (id, name) => `<button type="button" class="seg-b" data-bg="${id}" aria-pressed="${(L.bg || 'chart') === id}"${id !== 'chart' && L[id]?.ok === false ? ' disabled' : ''}>${name}</button>`
+  const bgNote = L.bg === 'sat' ? [L.sat.short, 'REAL DATA'] : L.bg === 'terrain' ? [L.terrain.short, 'ESTIMATED'] : ['OpenStreetMap', 'REAL DATA']
+  const ovl = (id, name, tag) => {
     const x = L[id] || {}
-    return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.msg || '')}</small>${x.src ? `<small class="src">${esc(x.src)}</small>` : ''}</span></label>`
+    return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.short || '')}</small></span></label>`
   }
   return `<summary><span class="lbl">Map key</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-  <p class="lbl sub">Layers</p>
-  ${lyr('sat', 'Satellite', 'REAL DATA')}
-  ${lyr('terrain', 'Terrain shading', 'ESTIMATED')}
-  ${lyr('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}
+  <p class="lbl sub">Background</p>
+  <div class="seg" role="group" aria-label="Background">${bgBtn('chart', 'Chart')}${bgBtn('sat', 'Satellite')}${bgBtn('terrain', 'Terrain')}</div>
+  <p class="bgnote">${esc(bgNote[0])} <span class="tg">${bgNote[1]}</span></p>
+  <p class="lbl sub">Overlays</p>
+  ${ovl('fac', 'Facilities', 'REAL DATA')}
+  ${ovl('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}
   <p class="lbl sub">Line form</p>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3"/></svg>Live · route clear</div>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3" stroke-dasharray="7 5"/></svg>Estimated · unsure</div>
@@ -327,12 +331,17 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('change', async (e) => {
   const box = e.target.closest('[data-layer]')
   if (!box) return
-  await chart.setLayer(box.dataset.layer, box.checked)
+  await chart.setOverlay(box.dataset.layer, box.checked)
   state.layerTick++
   render()
 })
 
 document.addEventListener('click', (e) => {
+  const bg = e.target.closest('[data-bg]')
+  if (bg) {
+    chart.setBackground(bg.dataset.bg).then(() => { state.layerTick++; render() })
+    return
+  }
   const ovr = e.target.closest('[data-ovr]')
   if (ovr) {
     state.ovrOpen = ovr.dataset.ovr
@@ -375,6 +384,7 @@ document.addEventListener('keydown', (e) => {
 
 if (matchMedia('(max-width: 900px)').matches) $('key').open = false // the key would cover the small map
 chart = createChart($('map'), { onSelect: select })
+if (import.meta.env.DEV) window.__map = chart.map // debugging hook for Playwright; absent from builds
 
 // The location checks need the basemap (water, roads) and the terrain grid; loaded once, then every render reuses them.
 async function loadContext() {
