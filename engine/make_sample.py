@@ -1,0 +1,109 @@
+"""Write the IFACE-3 sample (engine -> UI) to data/out/sample/.
+
+All places, capacities, blocks and verdicts are fictional (SCENARIO), placed around Galati.
+Stdlib only, so UI-1 can regenerate it without the engine environment.
+Usage: python engine/make_sample.py [out_dir]
+"""
+import json
+import os
+import sys
+from datetime import datetime, timezone
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join("data", "out", "sample")
+NOW = datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
+LABEL = "SCENARIO"
+
+
+def point(lon, lat, props):
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": props}
+
+
+def place(pid, name, kind, lon, lat, capacity, occupancy, m_lo, m_hi, conf, fresh, status, reason, source):
+    return point(lon, lat, {
+        "id": pid, "name": name, "kind": kind, "label": LABEL,
+        "capacity": capacity, "occupancy": occupancy,
+        "margin_h_low": m_lo, "margin_h_high": m_hi, "confidence": conf,
+        "freshness": fresh, "status": status, "status_reason": reason, "status_source": source,
+    })
+
+
+# One of each status, one stale feed, one medical tent (coordinator build only).
+places = [
+    place("S1", "Shelter S1 (fictional)", "shelter", 28.040, 45.435, 120, 64, 6.0, 10.0, "medium", "LIVE", "ok", None, "LIVE HW"),
+    place("S2", "Shelter S2 (fictional)", "shelter", 28.052, 45.428, 80, 80, 2.0, 5.0, "low", "LIVE", "degraded", "co2_ppm", "LIVE HW"),
+    place("S3", "Shelter S3 (fictional)", "shelter", 28.031, 45.442, 150, 41, 0.0, 0.0, "high", "LIVE", "unusable", "gas", "LIVE HW"),
+    place("S4", "Shelter S4 (fictional)", "shelter", 28.060, 45.440, 60, None, 1.5, 7.0, "low", "STALE", "degraded", "stale_feed", LABEL),
+    place("M1", "Medical tent M1 (fictional)", "medical_tent", 28.046, 45.446, 20, 9, 4.0, 8.0, "medium", "ESTIMATED", "ok", None, LABEL),
+]
+
+# Block -> place flows. S3 is unusable, so its former blocks go to S1/S4; S2 is full.
+assignment = {
+    "generated_at": NOW, "label": LABEL, "solver": "sample (no solve)",
+    "flows": [
+        {"block": "B01", "place": "S1", "people": 30, "walk_min": 7, "reason": "nearest with space"},
+        {"block": "B02", "place": "S1", "people": 26, "walk_min": 9, "reason": "S3 unusable (gas)"},
+        {"block": "B03", "place": "S4", "people": 22, "walk_min": 11, "reason": "S2 full; S4 stale, buffer applied"},
+        {"block": "B04", "place": None, "people": 12, "walk_min": None, "reason": "unassigned: no place within time limit"},
+    ],
+    "evacuation_requests": [
+        {"place": "S3", "reason": "gas", "status": "awaiting_officer_approval"},
+    ],
+}
+
+
+def seg(sid, coords, verdict, conf, source):
+    return {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords},
+            "properties": {"id": sid, "verdict": verdict, "conf": conf, "source": source, "label": LABEL}}
+
+
+routes = {"type": "FeatureCollection", "features": [
+    seg("R1", [[28.036, 45.432], [28.040, 45.435]], "CLEAR", 0.91, "REPLAY"),
+    seg("R2", [[28.031, 45.442], [28.038, 45.439]], "BLOCKED", 0.86, "REPLAY"),
+    seg("R3", [[28.052, 45.428], [28.060, 45.440]], "UNSURE", 0.48, "REPLAY"),
+]}
+
+# Placeholder codes; owner of the real ellipse fit is open on the board (ENGINE-1 question).
+alert_ellipse = {
+    "generated_at": NOW, "label": LABEL,
+    "camf": {"centre_lat": 45.436, "centre_lon": 28.044, "semi_major_code": 10, "semi_minor_code": 7, "azimuth_code": 40},
+    "pop_alerted_outside": 3400, "blocks_missed": ["B04"],
+}
+
+files = {
+    "places.geojson": {"type": "FeatureCollection", "features": places},
+    "assignment.json": assignment,
+    "routes.geojson": routes,
+    "alert_ellipse.json": alert_ellipse,
+}
+
+# Self-check: required IFACE-3 fields and enums.
+PLACE_KEYS = {"capacity", "occupancy", "margin_h_low", "margin_h_high", "confidence",
+              "freshness", "status", "status_reason", "status_source"}
+for f in places:
+    p = f["properties"]
+    assert PLACE_KEYS <= p.keys(), p["id"]
+    assert p["freshness"] in {"LIVE", "ESTIMATED", "STALE"}
+    assert p["status"] in {"ok", "degraded", "unusable"}
+    assert p["status_source"] in {"LIVE HW", "REPLAY", "SCENARIO"}
+    assert p["status"] == "ok" or p["status_reason"], p["id"]
+    assert p["status"] != "unusable" or p["margin_h_high"] == 0, p["id"]
+assert all(r["properties"]["verdict"] in {"CLEAR", "BLOCKED", "UNSURE"} for r in routes["features"])
+unusable = {f["properties"]["id"] for f in places if f["properties"]["status"] == "unusable"}
+assert not any(fl["place"] in unusable for fl in assignment["flows"]), "flow into unusable place"
+
+os.makedirs(OUT, exist_ok=True)
+
+
+def write_atomic(name, obj):
+    path = os.path.join(OUT, name)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(obj, fh, indent=1, ensure_ascii=False)
+    os.replace(tmp, path)
+
+
+for name, obj in files.items():
+    write_atomic(name, obj)
+write_atomic("manifest.json", {"generated_at": NOW, "iface": "IFACE-3", "version": 1, "label": LABEL,
+                               "files": sorted(files)})
+print(f"wrote {len(files) + 1} files to {OUT}")

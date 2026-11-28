@@ -1,0 +1,74 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.036,
+      45.432
+     ],
+     [
+      28.04,
+      45.435
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R1",
+    "verdict": "CLEAR",
+    "conf": 0.91,
+    "source": "REPLAY",
+    "label": "SCENARIO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.031,
+      45.442
+     ],
+     [
+      28.038,
+      45.439
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R2",
+    "verdict": "BLOCKED",
+    "conf": 0.86,
+    "source": "REPLAY",
+    "label": "SCENARIO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.052,
+      45.428
+     ],
+     [
+      28.06,
+      45.44
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R3",
+    "verdict": "UNSURE",
+    "conf": 0.48,
+    "source": "REPLAY",
+    "label": "SCENARIO"
+   }
+  }
+ ]
+}

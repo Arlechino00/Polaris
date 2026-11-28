@@ -1,0 +1,42 @@
+{
+ "generated_at": "2026-11-28T15:00:00Z",
+ "label": "SCENARIO",
+ "solver": "sample (no solve)",
+ "flows": [
+  {
+   "block": "B01",
+   "place": "S1",
+   "people": 30,
+   "walk_min": 7,
+   "reason": "nearest with space"
+  },
+  {
+   "block": "B02",
+   "place": "S1",
+   "people": 26,
+   "walk_min": 9,
+   "reason": "S3 unusable (gas)"
+  },
+  {
+   "block": "B03",
+   "place": "S4",
+   "people": 22,
+   "walk_min": 11,
+   "reason": "S2 full; S4 stale, buffer applied"
+  },
+  {
+   "block": "B04",
+   "place": null,
+   "people": 12,
+   "walk_min": null,
+   "reason": "unassigned: no place within time limit"
+  }
+ ],
+ "evacuation_requests": [
+  {
+   "place": "S3",
+   "reason": "gas",
+   "status": "awaiting_officer_approval"
+  }
+ ]
+}

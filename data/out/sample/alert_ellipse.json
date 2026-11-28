@@ -1,0 +1,15 @@
+{
+ "generated_at": "2026-11-28T15:00:00Z",
+ "label": "SCENARIO",
+ "camf": {
+  "centre_lat": 45.436,
+  "centre_lon": 28.044,
+  "semi_major_code": 10,
+  "semi_minor_code": 7,
+  "azimuth_code": 40
+ },
+ "pop_alerted_outside": 3400,
+ "blocks_missed": [
+  "B04"
+ ]
+}
