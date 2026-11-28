@@ -97,7 +97,7 @@ for f in places:
     assert PLACE_KEYS <= p.keys(), p["id"]
     assert p["freshness"] in {"LIVE", "ESTIMATED", "STALE"}
     assert p["status"] in {"ok", "degraded", "unusable"}
-    assert p["status_source"] in {"LIVE HW", "REPLAY", "SCENARIO"}
+    assert p["status_source"] in {"LIVE HW", "REPLAY", "SIMULATED", "SCENARIO"}
     assert p["status"] == "ok" or p["status_reason"], p["id"]
     assert p["status"] != "unusable" or p["margin_h_high"] == 0, p["id"]
 for r in routes["features"]:

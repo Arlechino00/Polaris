@@ -31,6 +31,10 @@ with tempfile.TemporaryDirectory() as d:
             ev("S2", "shelter_status", "2026-11-29T10:00:00Z", space_left=60, capacity=80),
             ev("S4", "shelter_status", "2026-11-29T10:00:00Z", space_left=50, capacity=60)]
 
+    # 0. status_source follows the event link: sim -> REPLAY, ble -> LIVE HW, none -> scenario label.
+    _, p, _ = run([dict(base[0], link="sim"), dict(base[1], link="ble"), base[2]], d)
+    assert (p["S3"]["status_source"], p["S1"]["status_source"], p["S2"]["status_source"]) == ("REPLAY", "LIVE HW", "SCENARIO"), p
+
     # 1a. A single cheap-sensor spike (CO) is only a suspect fault, not an evacuation.
     _, p, a = run(base + [ev("S3", "shelter_env", "2026-11-29T10:00:30Z", co_ppm=61)], d)
     assert p["S3"]["status"] == "degraded" and p["S3"]["status_reason"].startswith("suspect_fault"), p["S3"]

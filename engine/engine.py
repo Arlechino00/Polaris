@@ -26,6 +26,8 @@ WALK_KMH, DETOUR = 4.5, 1.3          # STUB walking model
 CO_WARN, CO_ALARM = 35, 50           # ppm, placeholders (verify)
 CO2_WARN = 1500                      # ppm, placeholder (verify)
 CONFIRM_S = 120                      # a second signal within this window confirms an alarm
+# truth label from how the event arrived (gabi200 #19); an unknown link never reads as live
+LINK_SOURCE = {"serial": "LIVE HW", "ble": "LIVE HW", "sim": "REPLAY", "meshsim": "SIMULATED"}
 CERTIFIED = {"gas_alarm"}            # certified detector: one trip makes the shelter unusable (officer still approves evacuation)
 STALE_S = 90                         # no frame for this long -> STALE (matches gateway silence)
 UNASSIGNED_COST = 10_000
@@ -155,8 +157,9 @@ def node_states(events, now):
         if e.get("auth") not in ("ok", "gateway"):
             continue
         n = st.setdefault(e["node"], {"space_left": None, "capacity": None, "status": "ok",
-                                      "reason": None, "last_rx": None, "silent": False, "last_bad": None})
+                                      "reason": None, "last_rx": None, "silent": False, "last_bad": None, "link": None})
         ts = parse_ts(e["rx_ts"])
+        n["link"] = e.get("link") or n["link"]
         t = e["type"]
         if t == "node_silent":
             n["silent"] = True
@@ -212,7 +215,7 @@ def build_places(scn, states):
                                          "margin_h_low": round(lo, 2), "margin_h_high": round(hi, 2),
                                          "confidence": conf, "freshness": fresh, "status": status,
                                          "status_reason": reason,
-                                         "status_source": "LIVE HW" if n else scn["label"]}}
+                                         "status_source": LINK_SOURCE.get(n["link"], scn["label"]) if n else scn["label"]}}
     return feats
 
 
