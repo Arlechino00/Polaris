@@ -30,9 +30,11 @@ Every dataset is explicitly labelled (`REAL DATA` / `SCENARIO` / `SIMULATED` / `
 
 ![Copernicus Sentinel-1 vs. EMSR758 Pechea Validation](s1_pechea_slide.jpg)
 
+*Contains modified Copernicus Sentinel data [2024], processed by the Polaris team. Flood delineation: Copernicus Emergency Management Service © European Union, 2024 (EMSR758). Put both lines on any slide that shows this figure.*
+
 ---
 
-## 2. LADI-v2 Road-Passability Benchmark on RescueNet (`SIMULATED` / Proxy)
+## 2. LADI-v2 Road-Passability Benchmark on RescueNet (`REPLAY`, proxy imagery)
 
 - **Model:** `MITLL/LADI-v2-classifier-small` on `NVIDIA RTX 2000 Ada Laptop GPU` (`cuda`).
 - **Dataset:** RescueNet validation set (`449` aerial frames + pixel masks, Florida hurricane proxy, **CC BY-NC-ND** — frames unmodified, never used on commercial/business slides).
@@ -63,7 +65,7 @@ Every dataset is explicitly labelled (`REAL DATA` / `SCENARIO` / `SIMULATED` / `
   - **`9,350` nodes**, **`12,876` edges**
 - **Solver (`engine/engine.py`, NetworkX `min_cost_flow`):**
   - Warm solve latency: **`~7–11 ms`** (cold graph load: `~270–330 ms`) — well under the `< 1 s` acceptance target.
-  - Observed route-verdict detours on Galați demo (`node_events.sample.jsonl` + `routes.geojson`):
+  - Observed route-verdict detours on Galați demo (`node_events.sample.jsonl` + `routes.geojson`), measured **before REG-1 (#38)**. Since #38, S3 sits inside the hazard polygon and takes no new arrivals without an L3 override, so `evac:S1` goes elsewhere; re-measure before quoting:
     - `evac:S1 → S3` (`120` people): `18.5 min` → **`19.7 min`** (+1.2 min detour around `R3` EMS `BLOCKED`, `route_ids: ["R1"]`)
     - `B03 → S2` (`22` people): `10.1 min` → **`11.7 min`** (+1.6 min detour around `R2` DRONE `BLOCKED`)
 
