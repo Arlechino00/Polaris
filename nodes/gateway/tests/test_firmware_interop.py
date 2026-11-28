@@ -27,3 +27,11 @@ def test_c_frames_open_in_python():
     h, t, f = open_frame(key, bytes.fromhex(out[4]))
     assert (t, f) == ("shelter_status", {"space_left": 0, "capacity": 120})
     assert out[5] == "overflow=0"
+
+
+@pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler")
+def test_firmware_counter_never_reuses_or_sends_after_fault():
+    """nodes/firmware/shelter_node/src/counter.c: reboots never reuse a seq; any NVS failure stops sending."""
+    subprocess.run([str(HOSTTEST / "build.sh")], check=True)
+    r = subprocess.run([str(HOSTTEST / "countertest")], capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0 and r.stdout.strip() == "COUNTER OK", r.stderr

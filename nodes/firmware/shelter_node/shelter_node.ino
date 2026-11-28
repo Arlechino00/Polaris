@@ -13,6 +13,7 @@
 #include <Preferences.h>
 
 #include "config.h"
+#include "src/counter.h"
 #include "src/frame.h"
 
 #if __has_include("node_secrets.h")
@@ -49,7 +50,6 @@ struct Readings {
 enum Local { LOCAL_WARMUP, LOCAL_OK, LOCAL_WARN, LOCAL_DANGER };
 
 static Preferences prefs;
-static uint32_t seq = 0, seq_reserved = 0;
 static int space_left = SHELTER_CAPACITY;
 static bool full_override = false;
 static bool status_dirty = true;
@@ -68,21 +68,34 @@ static volatile bool ble_connected = false;
 // Reserve SEQ_RESERVE counters in NVS before using any of them, so a reboot can never
 // reuse a seq (and therefore never reuse a nonce) under the same key. The namespace is
 // per key_id: a re-provisioned key starts a fresh counter space.
-static void seq_init() {
+//
+// Any NVS failure latches a fault (src/counter.c) and the node stops transmitting for
+// good rather than risk a reused nonce. The local staff alarm keeps working.
+static counter_t ctr;
+
+static bool nvs_open(void *) {
   char ns[12];
   snprintf(ns, sizeof ns, "seq_k%u", (unsigned)NODE_KEY_ID);
-  prefs.begin(ns, false);
-  seq = prefs.getUInt("hi", 0);
-  seq_reserved = seq + SEQ_RESERVE;
-  prefs.putUInt("hi", seq_reserved);
+  return prefs.begin(ns, false);
+}
+static bool nvs_get(void *, uint32_t *out) {
+  if (!prefs.isKey("hi")) return false;
+  *out = prefs.getUInt("hi", 0);
+  return true;
+}
+static size_t nvs_put(void *, uint32_t v) { return prefs.putUInt("hi", v); }
+
+static void seq_init() {
+  counter_init(&ctr, counter_store_t{nullptr, nvs_open, nvs_get, nvs_put}, SEQ_RESERVE);
+  if (ctr.fault) Serial.printf("# FAULT: %s; transmission stopped\n", ctr.why);
 }
 
-static uint32_t seq_next() {
-  if (seq + 1 > seq_reserved) {
-    seq_reserved += SEQ_RESERVE;
-    prefs.putUInt("hi", seq_reserved);  // commit before use
-  }
-  return ++seq;
+// Returns false if no fresh counter can be guaranteed; the caller must not send.
+static bool seq_next(uint32_t *out) {
+  bool was = ctr.fault;
+  bool ok = counter_next(&ctr, out);
+  if (!was && ctr.fault) Serial.printf("# FAULT: %s; transmission stopped\n", ctr.why);
+  return ok;
 }
 
 // ---------------------------------------------------------------- output
@@ -117,8 +130,10 @@ static void led(uint8_t rr, uint8_t gg, uint8_t bb) {
 }
 
 static void send(const payload_t &p) {
+  uint32_t s;
+  if (!seq_next(&s)) return;  // counter fault: never transmit with an unreserved seq
   uint8_t out[FRAME_MAX];
-  size_t n = frame_seal(out, NODE_KEY, NODE_ID, NODE_KEY_ID, seq_next(), &p);
+  size_t n = frame_seal(out, NODE_KEY, NODE_ID, NODE_KEY_ID, s, &p);
   if (n == 0) {
     Serial.println("# frame overflow, not sent");
     return;
@@ -305,6 +320,12 @@ static Local local_state() {
 
 static void show(Local s) {
   uint32_t now = millis();
+  if (ctr.fault && s != LOCAL_DANGER) {
+    // Radio off for nonce safety: fast blue blink. Danger still wins, so staff keep the alarm.
+    led(0, 0, ((now / 150) % 2) ? 255 : 0);
+    digitalWrite(PIN_BUZZER, LOW);
+    return;
+  }
   switch (s) {
     case LOCAL_WARMUP: led(40 + 30 * ((now / 500) % 2), 0, 60); break;  // purple pulse
     case LOCAL_OK: led(0, 60, 0); break;
@@ -380,7 +401,7 @@ void setup() {
   seq_init();
   ble_init();
   Serial.printf("# shelter node %u key %u seq %lu ready\n", (unsigned)NODE_ID, (unsigned)NODE_KEY_ID,
-                (unsigned long)seq);
+                (unsigned long)ctr.seq);
   send_heartbeat();
 }
 
