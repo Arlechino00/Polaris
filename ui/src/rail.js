@@ -387,8 +387,15 @@ export function nodesTab(v) {
     ? `<ul class="slist">${rows.map((r) => `<li><button type="button" class="srow lvl-${r.lvl}" data-sel="${esc(r.n.id)}" data-k="node:${esc(r.n.id)}">
         <b>${esc(r.n.id)}</b><span class="lv">${WORD[r.lvl]}</span><span class="why">${esc(r.why)}</span><small>${r.n.last ? hmz(r.n.last) : '–'}</small></button></li>`).join('')}</ul>`
     : '<p class="quiet">No shelter has a sensor node in this event log.</p>'
-  const count = rows.filter((r) => r.lvl !== 'ok').length
-  return { html: `<h3>Shelters with sensors <small>${rows.length}</small></h3>${list}`, count, series: [] }
+  // Road reports from route nodes (#18): applied ones close streets on the map; one that could not be placed on a
+  // real street is listed with its reason, so the officer checks it instead of trusting a silent map.
+  const nc = v.nodeClosures || {}
+  const rej = nc.rejected || []
+  const roads = (nc.accepted?.length || rej.length) ? `<h3>Road reports <small>${(nc.accepted?.length || 0) + rej.length}</small></h3>
+    ${nc.accepted?.length ? `<p class="note">On the map: ${esc(nc.accepted.join(' · '))}</p>` : ''}
+    ${rej.length ? `<ul class="slist">${rej.map((r) => `<li><div class="srow wrap lvl-warn"><b>${esc(r.segment || r.node || '?')}</b><span class="lv">NOT APPLIED</span><span class="why">${esc(String(r.type || '').replace('_', ' '))} · ${esc(r.reason || '')}</span><small>${r.rx_ts ? hmz(r.rx_ts) : '–'}</small></div></li>`).join('')}</ul>` : ''}` : ''
+  const count = rows.filter((r) => r.lvl !== 'ok').length + rej.length
+  return { html: `<h3>Shelters with sensors <small>${rows.length}</small></h3>${list}${roads}`, count, series: [] }
 }
 
 // ---------------------------------------------------------------- officer register (create, bind, retire)

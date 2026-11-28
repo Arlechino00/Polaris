@@ -759,6 +759,7 @@ figcaption .src { display: block; font: 500 12px/16px var(--sans); font-style: n
 .srow .lv { justify-self: start; padding: 1px 7px; border-radius: 4px; font: 700 13px/18px var(--cond); letter-spacing: .08em; }
 .srow .why { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .srow small { font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.srow.wrap .why { white-space: normal; padding: 4px 0; } /* a reason the officer must read in full */
 .srow.lvl-bad { border: 2px solid var(--red); }
 .srow.lvl-bad .lv { background: var(--red); color: var(--white); }
 .srow.lvl-bad .why { color: var(--red); }

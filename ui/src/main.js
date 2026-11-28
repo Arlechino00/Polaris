@@ -129,7 +129,7 @@ function viewModel() {
     findings, alarm, ovrOpen: state.ovrOpen, reg, adding: state.adding, addFindings, addError: state.addError, reveal: state.reveal,
     coordinator: state.source?.view !== 'public',
     write: can('write'), // false for viewers, technicians and administrators when sign-in is on
-    sites: state.sites?.features || [], corridors: state.corridors?.features || [], corridorWeather: state.corridors?.weather, siteOvr: state.siteOvr,
+    sites: state.sites?.features || [], corridors: state.corridors?.features || [], corridorWeather: state.corridors?.weather, nodeClosures: state.manifest?.node_closures, siteOvr: state.siteOvr,
     escalations,
     escDecided,
     escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
