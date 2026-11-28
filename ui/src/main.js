@@ -11,6 +11,7 @@ import './style.css'
 import { createChart } from './map.js'
 import { decisionCards, escalationCards, minutesBetween, nodesTab, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
+import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
 
 const POLL_MS = 2000
@@ -18,7 +19,7 @@ const IFACE3 = ['places', 'assignment', 'routes', 'blocks', 'hazard']
 const TRUTH_ORDER = ['LIVE HW', 'REAL DATA', 'REPLAY', 'SCENARIO', 'SIMULATED', 'STUB']
 const $ = (id) => document.getElementById(id)
 
-const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null }
+const state = { files: null, manifest: null, events: [], decisions: [], escalations: [], escDecisions: [], ellipse: null, source: null, lastOk: 0, error: null, sel: null, tab: null, pending: null, decisionError: null, overrides: [], ctx: null, ovrOpen: null, layerTick: 0 }
 
 async function getJson(url) {
   const r = await fetch(url, { cache: 'no-store' })
@@ -52,6 +53,7 @@ async function poll() {
       getLines('/iface2/escalations.jsonl'),
       Promise.all([getLines('/iface2/officer_decisions.jsonl'), getLines('/ui/escalation_decisions.jsonl')]).then(([a, b]) => [...a, ...b]),
     ])
+    state.overrides = await getLines('/ui/overrides.jsonl')
     state.source ||= await getJson('/api/source').catch(() => null)
     state.lastOk = Date.now()
     state.error = null
@@ -78,8 +80,15 @@ function viewModel() {
   const staleMin = {}
   for (const p of places) if (p.freshness === 'STALE' && lastRx[p.id]) staleMin[p.id] = minutesBetween(lastRx[p.id], now)
   const reqs = f.assignment.evacuation_requests || []
+  const pins = (f.places.features || []).map((x) => ({ id: x.properties.id, kind: x.properties.kind, lon: x.geometry.coordinates[0], lat: x.geometry.coordinates[1] }))
+  const world = { ctx: state.ctx, cordon: f.hazard.features?.[0]?.geometry || null, places: pins }
+  const findings = state.ctx ? Object.fromEntries(pins.map((p) => [p.id, applyOverrides(checkPlace(p, world), state.overrides, p.id)])) : {}
+  const lastEnvBy = {}
+  for (const e of state.events) if (e.type === 'shelter_env') lastEnvBy[e.node] = e
+  const alarm = Object.fromEntries(places.map((p) => [p.id, sensorAlarm(lastEnvBy[p.id])]))
   const escDecided = Object.fromEntries(state.escDecisions.map((d) => [d.id, d]))
   return {
+    findings, alarm, ovrOpen: state.ovrOpen,
     escalations: state.escalations,
     escDecided,
     escNodes: new Set(state.escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
@@ -114,7 +123,16 @@ function layerLabel(fc, keys = ['label']) {
 function keyHtml() {
   const f = state.files
   const walk = String(state.manifest.walk_model || '')
+  const L = chart?.layers || {}
+  const lyr = (id, name, tag) => {
+    const x = L[id] || {}
+    return `<label class="lyr${x.ok === false && id !== 'rain' ? ' off' : ''}"><input type="checkbox" data-layer="${id}"${x.on ? ' checked' : ''}${x.ok === false && id !== 'rain' ? ' disabled' : ''}><span><b>${name}</b> <span class="tg">${tag}</span><small>${esc(x.msg || '')}</small></span></label>`
+  }
   return `<summary><span class="lbl">Map key</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+  <p class="lbl sub">Layers</p>
+  ${lyr('sat', 'Satellite', 'REAL DATA')}
+  ${lyr('terrain', 'Terrain shading', 'ESTIMATED')}
+  ${lyr('rain', 'Rain radar', L.rain?.ok ? 'LIVE' : 'OFF')}
   <p class="lbl sub">Line form</p>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3"/></svg>Live · route clear</div>
   <div class="row"><svg width="34" height="10"><path d="M0 5H34" stroke="#12324A" stroke-width="3" stroke-dasharray="7 5"/></svg>Estimated · unsure</div>
@@ -152,7 +170,7 @@ let lastKey = ''
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.ellipse?.generated_at, state.sel, state.tab, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -283,7 +301,48 @@ async function decide(btn) {
   render()
 }
 
+async function saveOverride(form) {
+  const [place, rule] = form.dataset.ovrForm.split('|')
+  const data = Object.fromEntries(new FormData(form))
+  state.pending = form.dataset.ovrForm
+  state.decisionError = null
+  try {
+    const r = await fetch('/api/override', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place, rule, code: data.code, text: data.text }) })
+    const body = await r.json()
+    if (!r.ok) throw new Error(body.error || `server answered ${r.status}`)
+    state.overrides = [...state.overrides, body]
+    state.ovrOpen = null
+  } catch (err) {
+    state.decisionError = { place: form.dataset.ovrForm, msg: `Not saved: ${err.message}` }
+  }
+  state.pending = null
+  render()
+}
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-ovr-form]')
+  if (!form) return
+  e.preventDefault()
+  saveOverride(form)
+})
+document.addEventListener('change', async (e) => {
+  const box = e.target.closest('[data-layer]')
+  if (!box) return
+  await chart.setLayer(box.dataset.layer, box.checked)
+  state.layerTick++
+  render()
+})
+
 document.addEventListener('click', (e) => {
+  const ovr = e.target.closest('[data-ovr]')
+  if (ovr) {
+    state.ovrOpen = ovr.dataset.ovr
+    state.decisionError = null
+    return render()
+  }
+  if (e.target.closest('[data-ovr-cancel]')) {
+    state.ovrOpen = null
+    return render()
+  }
   const act = e.target.closest('[data-act]')
   if (act) return decide(act)
   const escBtn = e.target.closest('[data-esc]')
@@ -316,4 +375,18 @@ document.addEventListener('keydown', (e) => {
 
 if (matchMedia('(max-width: 900px)').matches) $('key').open = false // the key would cover the small map
 chart = createChart($('map'), { onSelect: select })
+
+// The location checks need the basemap (water, roads) and the terrain grid; loaded once, then every render reuses them.
+async function loadContext() {
+  const [b, t] = await Promise.all([getJson('/basemap/galati.geojson').catch(() => null), getJson('/terrain/terrain.json').catch(() => null)])
+  let terrain = null
+  if (t) {
+    const buf = await fetch('/terrain/elev.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+    if (buf) terrain = { ...t, grid: new Int16Array(buf) }
+  }
+  state.ctx = buildContext(b, terrain)
+  render()
+}
+loadContext()
+setTimeout(() => { state.layerTick++; render() }, 1500) // layer availability arrives asynchronously
 poll()

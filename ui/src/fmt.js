@@ -55,7 +55,7 @@ export function readingText(ev) {
   if (!ev) return ''
   const out = []
   for (const k of ['gas_alarm', 'smoke', 'water', 'gas']) if (ev[k]) out.push(FIELD[k]())
-  if (ev.co_ppm >= 35) out.push(FIELD.co_ppm(ev.co_ppm))
+  if (ev.co_ppm >= 30) out.push(FIELD.co_ppm(ev.co_ppm)) // WHO 1 h guideline; the firmware warns at 30 too
   if (ev.co2_ppm >= 1500) out.push(FIELD.co2_ppm(ev.co2_ppm))
   if (ev.door === 'locked') out.push('door locked')
   if (ev.power === 'lost') out.push('power lost')

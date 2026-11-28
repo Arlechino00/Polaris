@@ -1,6 +1,6 @@
 // Right rail, in three tabs: Decide (what waits for the officer), Shelters (list, then one shelter's
 // analysis with its sensor charts) and Nodes (what needs a technician, then every node's health).
-import { esc, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
+import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
 
 const STATUS = {
   ok: { c: 'var(--ok)', t: 'OK' },
@@ -122,7 +122,8 @@ function budget(p, assigned) {
 
 function chips(p, v) {
   const s = STATUS[p.status] || { c: 'var(--ink)', t: String(p.status).toUpperCase() }
-  const out = [p.status === 'unusable' ? `<span class="st x"><i></i>${s.t}</span>` : `<span class="st" style="--c:${s.c}"><i></i>${s.t}</span>`]
+  const alarm = v.alarm[p.id] && p.status !== 'unusable'
+  const out = [p.status === 'unusable' || alarm ? `<span class="st x"><i></i>${alarm ? 'CHECK' : s.t}</span>` : `<span class="st" style="--c:${s.c}"><i></i>${s.t}</span>`]
   if (p.freshness === 'STALE') out.push(`<span class="st stale"><i></i>STALE${v.staleMin[p.id] != null ? ` ${v.staleMin[p.id]} MIN` : ''}</span>`)
   else if (p.freshness === 'ESTIMATED') out.push('<span class="st"><i style="--c:var(--ink-3)"></i>ESTIMATED</span>')
   return out.join('')
@@ -130,6 +131,7 @@ function chips(p, v) {
 
 function shelterNotes(p, v) {
   const notes = []
+  if (v.alarm[p.id] && p.status !== 'unusable') notes.push(`sensor over its alarm line: ${v.alarm[p.id]}; engine still says ${p.status}`)
   if (p.status_reason && p.status_reason !== 'stale_feed') notes.push(reasonText(p.status_reason, p))
   if (p.occupancy != null && p.occupancy >= p.capacity) notes.push('no room for arrivals')
   if (v.pendingPlaces.has(p.id)) notes.push('evacuation awaiting your approval')
@@ -143,8 +145,10 @@ function shelterRow(p, v) {
   const notes = shelterNotes(p, v)
   const pend = v.pendingPlaces.has(p.id) || v.escNodes.has(p.id)
   // one line only: what is wrong, else who is coming
-  const line = notes.length ? `<p class="note${pend ? ' warn' : ''}">${esc(notes.join(' · '))}</p>`
-    : flows.length ? `<p class="note">${esc(flows.map((f) => `${who(f.block)} ${f.people}`).join(' · '))} arriving · ${esc(flows.map((f) => Math.round(f.walk_min ?? 0)).join('–'))} min</p>` : ''
+  const loc = (v.findings[p.id] || []).find((x) => x.sev !== 'NOTE' && !x.override)
+  const locLine = loc ? `<p class="note warn">Location · ${esc(loc.sev)}: ${esc(loc.text)}</p>` : ''
+  const line = locLine + (notes.length ? `<p class="note${pend ? ' warn' : ''}">${esc(notes.join(' · '))}</p>`
+    : flows.length ? `<p class="note">${esc(flows.map((f) => `${who(f.block)} ${f.people}`).join(' · '))} arriving · ${esc(flows.map((f) => Math.round(f.walk_min ?? 0)).join('–'))} min</p>` : '')
   return `<div class="row-s" role="button" tabindex="0" data-sel="${esc(p.id)}" data-k="row:${esc(p.id)}" aria-label="Open ${esc(p.id)} analysis">
     ${gauge(p)}<div>
     <div class="rh"><b>${esc(p.id)}</b>${chips(p, v)}<span class="tg">${esc(truthOf(p))}</span><span class="mg">${margin(p.margin_h_low, p.margin_h_high)}${p.confidence === 'low' && p.status !== 'unusable' ? ' <small>low conf.</small>' : ''}</span></div>
@@ -174,7 +178,7 @@ const FIELDS = [
   { id: 'occ', title: 'People inside', unit: '', type: 'shelter_status', get: (e, p) => (e.space_left != null ? (e.capacity ?? p.capacity) - e.space_left : null),
     lines: (p) => (p.capacity ? [{ y: p.capacity, label: `capacity ${p.capacity}`, kind: 'info' }] : []), min: 0, stepped: true },
   { id: 'co', title: 'CO', unit: 'ppm', type: 'shelter_env', get: (e) => e.co_ppm,
-    lines: () => [{ y: 35, label: 'warn 35', kind: 'warn' }, { y: 50, label: 'alarm 50', kind: 'alarm' }], min: 0, mark: true },
+    lines: () => [{ y: 30, label: 'warn 30', kind: 'warn' }, { y: 50, label: 'alarm 50', kind: 'alarm' }], min: 0, mark: true },
   { id: 'co2', title: 'CO₂', unit: 'ppm', type: 'shelter_env', get: (e) => e.co2_ppm, lines: () => [{ y: 1500, label: 'warn 1,500', kind: 'warn' }], min: 0, mark: true },
   { id: 'temp', title: 'Temperature', unit: '°C', type: 'shelter_env', get: (e) => e.temp_c, lines: () => [] },
   { id: 'pm25', title: 'PM2.5', unit: 'µg/m³', type: 'shelter_env', get: (e) => e.pm25, lines: () => [], min: 0 },
@@ -234,6 +238,7 @@ export function shelterDetail(v, id) {
       ${budget(p, assigned)}
       ${shelterNotes(p, v).length ? `<p class="note${waits ? ' warn' : ''}">${esc(shelterNotes(p, v).join(' · '))}</p>` : ''}
     </div></div>
+    ${locationChecks(p, v)}
     ${waits ? `<button type="button" class="jump" data-tab="decide">${waits} ${waits === 1 ? 'decision waits' : 'decisions wait'} in Decide</button>` : ''}
     ${flows.length ? `<h3>Assigned here</h3>${flows.map((f) => `<div class="as"><p>${esc(who(f.block))} · ${f.people} people${f.walk_min != null ? ` · ${Math.round(f.walk_min)} min walk` : ''}</p><small>${esc(f.reason || '')}</small></div>`).join('')}` : ''}
     <h3>Sensors ${env ? `<small>latest ${hmz(env.rx_ts)}</small>` : ''}</h3>
@@ -244,6 +249,37 @@ export function shelterDetail(v, id) {
     ${node ? `<h3>Node health</h3>${nodeRow(node, true)}` : ''}
   </div>`
   return { html, series }
+}
+
+const OVR_CODES = [
+  ['checked_on_site', 'Checked on site'], ['coordinates_verified', 'Coordinates verified'],
+  ['no_alternative', 'No alternative within reach'], ['other', 'Other (write it)'],
+]
+
+// Each finding names its severity in words, its value and limit, and where it comes from. An override keeps the
+// finding visible with the officer's reason and its expiry; a medical post inside the cordon accepts only "casualty
+// collection point".
+function locationChecks(p, v) {
+  const list = v.findings[p.id]
+  if (!list) return '<h3>Location checks</h3><p class="quiet">Loading the map data for the checks…</p>'
+  const rows = list.map((x) => {
+    const key = `${p.id}|${x.rule}`
+    let tail = ''
+    if (x.override) {
+      tail = `<small>Overridden by ${esc(x.override.officer)}: ${esc((OVR_CODES.find(([c]) => c === x.override.code) || [, x.override.code === 'casualty_collection_point' ? 'Casualty collection point' : x.override.code])[1])}${x.override.reason ? `, ${esc(x.override.reason)}` : ''} · until ${dtg(x.override.expires)} (${hm(x.override.expires)} local)</small>`
+    } else if (x.sev !== 'NOTE' && v.ovrOpen === key) {
+      const codes = x.overridable === 'ccp' ? [['casualty_collection_point', 'Casualty collection point']] : OVR_CODES
+      const err = v.decisionError?.place === key ? `<p class="note warn">${esc(v.decisionError.msg)}</p>` : ''
+      tail = `<form class="ovrf" data-ovr-form="${esc(key)}"><select name="code" aria-label="Reason">${codes.map(([c, t]) => `<option value="${c}">${esc(t)}</option>`).join('')}</select>
+        <input name="text" maxlength="200" placeholder="Details (needed for Other)" aria-label="Details">
+        <div class="btns"><button class="pri" type="submit">Override for 24 h</button><button type="button" data-ovr-cancel>Cancel</button></div>${err}</form>`
+    } else if (x.sev !== 'NOTE') {
+      tail = `<button type="button" class="ovr" data-ovr="${esc(key)}">Override with a reason</button>`
+    }
+    return `<li class="${x.override ? 'done-o' : ''}"><b class="sev s-${x.sev.toLowerCase()}">${x.sev}${x.override ? ' · overridden' : ''}</b><span>${esc(x.text)}<small>${esc(x.source)}</small>${tail}</span></li>`
+  }).join('')
+  return `<h3>Location checks</h3>${rows ? `<ul class="chk">${rows}</ul>` : '<p class="quiet">No location rule fired. The map data may be incomplete.</p>'}
+    <p class="fine">Rules: map area, water, cordon, roads, duplicates, node position, slope for medical posts. Thresholds UNVERIFIED until ISU tunes them.</p>`
 }
 
 // ---------------------------------------------------------------- Nodes tab

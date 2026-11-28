@@ -1,7 +1,7 @@
 // The chart: an offline MapLibre map with an OSM basemap from ui/public/basemap and the engine layers.
 // Labels and markers are DOM elements, so they use the bundled fonts and need no glyph server.
 import * as maplibregl from 'maplibre-gl'
-import { esc, margin } from './fmt.js'
+import { dtg, esc, hm, margin } from './fmt.js'
 
 const INK = '#12324A'
 const MAG = '#B0257D'
@@ -111,6 +111,59 @@ export function createChart(el, { onSelect }) {
     for (const s of ['blocks', 'hazard', 'ellipse', 'routes', 'paths']) map.addSource(s, { type: 'geojson', data: EMPTY })
     for (const l of DATA_LAYERS) map.addLayer(l)
   })
+
+  // ---- opt-in context layers, all off by default and labelled with their truth and date
+  const layers = {
+    sat: { on: false, ok: null, msg: 'checking…' },
+    terrain: { on: false, ok: null, msg: 'checking…' },
+    rain: { on: false, ok: null, msg: 'off · needs network' },
+  }
+  const below = 'minor' // context rasters sit under the road hairlines and every data layer
+  Promise.all([ready, fetch('/sat/imagery.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, m]) => {
+    if (!m) return Object.assign(layers.sat, { ok: false, msg: 'not downloaded: run ui/tools/fetch_imagery.py' })
+    map.addSource('sat', { type: 'raster', tiles: ['/sat/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: m.bbox, attribution: m.attribution })
+    map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.92 } }, 'water')
+    Object.assign(layers.sat, { ok: true, msg: `${m.source} · ${m.kind}, not current conditions · 10 m, cannot show doors, cars or damage` })
+  })
+  Promise.all([ready, fetch('/terrain/terrain.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, t]) => {
+    if (!t) return Object.assign(layers.terrain, { ok: false, msg: 'not built: run ui/tools/build_terrain.py' })
+    const [w, s, e, n] = t.bbox
+    map.addSource('terrain', { type: 'image', url: '/terrain/hillshade.png', coordinates: [[w, n], [e, n], [e, s], [w, s]] })
+    map.addLayer({ id: 'terrain', type: 'raster', source: 'terrain', layout: { visibility: 'none' }, paint: { 'raster-opacity': 0.85 } }, below)
+    Object.assign(layers.terrain, { ok: true, msg: `Copernicus DEM GLO-30 shading · ${t.elev_m[0]}–${t.elev_m[1]} m · surface model, includes buildings` })
+  })
+
+  // Rain radar is fetched only when switched on: one county-scale tile set (zoom 7 or less), never a point query.
+  async function loadRain() {
+    try {
+      const r = await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' })
+      const j = await r.json()
+      const frame = j.radar?.past?.[j.radar.past.length - 1]
+      if (!frame) throw new Error('no radar frame')
+      const tiles = [`${j.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`]
+      if (map.getLayer('rain')) map.removeLayer('rain')
+      if (map.getSource('rain')) map.removeSource('rain')
+      map.addSource('rain', { type: 'raster', tiles, tileSize: 256, maxzoom: 7, attribution: 'Rain radar © RainViewer' })
+      map.addLayer({ id: 'rain', type: 'raster', source: 'rain', paint: { 'raster-opacity': 0.6 } }, 'blocks')
+      const age = Math.round((Date.now() / 1000 - frame.time) / 60)
+      Object.assign(layers.rain, { ok: true, at: frame.time, msg: `RainViewer radar · frame ${dtg(new Date(frame.time * 1000).toISOString())} (${hm(new Date(frame.time * 1000).toISOString())} local) · ${age} min old${age > 180 ? ' · STALE' : ''}` })
+    } catch {
+      Object.assign(layers.rain, { ok: false, msg: 'no rain data: offline or the radar service did not answer' })
+    }
+  }
+
+  async function setLayer(name, on) {
+    await ready
+    layers[name].on = on
+    if (name === 'rain') {
+      if (on) await loadRain()
+      if (map.getLayer('rain')) map.setLayoutProperty('rain', 'visibility', on && layers.rain.ok ? 'visible' : 'none')
+    } else if (map.getLayer(name)) {
+      map.setLayoutProperty(name, 'visibility', on ? 'visible' : 'none')
+      if (name === 'sat') map.setPaintProperty('water', 'fill-opacity', on ? 0 : 1) // the imagery shows the river itself
+    }
+    return layers[name]
+  }
 
   let markers = []
   let fitted = false
@@ -277,5 +330,5 @@ export function createChart(el, { onSelect }) {
     if (f && !map.getBounds().contains(f.geometry.coordinates)) map.easeTo({ center: f.geometry.coordinates, duration: 250 })
   }
 
-  return { update, focus, map }
+  return { update, focus, map, layers, setLayer }
 }

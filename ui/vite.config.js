@@ -30,6 +30,10 @@ const UI_DIR = path.join(ROOT, 'data/ui')
 const DECISIONS = path.join(UI_DIR, 'decisions.jsonl')
 const ESC_DECISIONS = path.join(UI_DIR, 'escalation_decisions.jsonl')
 const ESC_FINAL = { confirm: 'real_event', fault: 'sensor_fault', dismiss: 'normal' }
+// Officer overrides of location checks: a reason code is required, and the override expires after 24 h.
+const OVERRIDES = path.join(UI_DIR, 'overrides.jsonl')
+const OVR_CODES = new Set(['checked_on_site', 'coordinates_verified', 'no_alternative', 'casualty_collection_point', 'other'])
+const OVR_HOURS = 24
 // Medical-tent locations stay out of a public view (PRODUCT.md). The officer console is the coordinator build.
 const PUBLIC_VIEW = process.env.CASSINI_VIEW === 'public'
 
@@ -145,6 +149,31 @@ function appendEscalationDecision(req, res) {
   })
 }
 
+function appendOverride(req, res) {
+  readBody(req, res, (d) => {
+    const text = String(d.text ?? '').trim().slice(0, 200)
+    if (typeof d.place !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(d.place) || !/^L[1-8]$/.test(d.rule) || !OVR_CODES.has(d.code)) {
+      return send(res, 400, JSON.stringify({ error: 'need a place id, a rule L1-L8 and a reason code' }))
+    }
+    if (d.code === 'other' && text.length < 3) return send(res, 400, JSON.stringify({ error: 'write the reason when you choose Other' }))
+    const now = new Date()
+    const rec = {
+      ts: now.toISOString(),
+      place: d.place,
+      rule: d.rule,
+      code: d.code,
+      reason: text,
+      officer: 'ISU duty officer (console)',
+      expires: new Date(now.getTime() + OVR_HOURS * 3600e3).toISOString(),
+      layer: 'human',
+    }
+    fs.mkdirSync(UI_DIR, { recursive: true })
+    fs.appendFile(OVERRIDES, JSON.stringify(rec) + '\n', (err) =>
+      err ? send(res, 500, JSON.stringify({ error: 'could not write the override log' })) : send(res, 200, JSON.stringify(rec)),
+    )
+  })
+}
+
 function dataApi(server) {
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')
@@ -164,6 +193,8 @@ function dataApi(server) {
     }
     if (p === '/api/decision' && req.method === 'POST') return appendDecision(req, res)
     if (p === '/api/escalation' && req.method === 'POST') return appendEscalationDecision(req, res)
+    if (p === '/api/override' && req.method === 'POST') return appendOverride(req, res)
+    if (p === '/ui/overrides.jsonl') return fs.existsSync(OVERRIDES) ? readOr404(res, OVERRIDES) : send(res, 200, '', 'application/x-ndjson')
     if (p === '/iface2/escalations.jsonl' || p === '/iface2/officer_decisions.jsonl' || p === '/ui/escalation_decisions.jsonl') {
       const f = p === '/ui/escalation_decisions.jsonl' ? ESC_DECISIONS : escalationFiles()[p.includes('officer') ? 'officer' : 'queue']
       return fs.existsSync(f) ? readOr404(res, f) : send(res, 200, '', 'application/x-ndjson') // nothing escalated yet
