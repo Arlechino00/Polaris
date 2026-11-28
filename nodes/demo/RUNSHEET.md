@@ -5,7 +5,7 @@
 **Never real gas on stage.** The trigger is the certified detector's **TEST button**, or the replay.
 
 ## Before the pitch (once, about 10 min)
-- [ ] Presentation laptop: `nodes/gateway/.venv` installed (`uv pip install -r nodes/gateway/requirements.txt`, which includes the engine's `networkx`). Then `cd ui && npm install`.
+- [ ] Presentation laptop: `nodes/gateway/.venv` installed (`uv pip install -r nodes/gateway/requirements.txt -r site/requirements.txt`, which includes the engine's `networkx` and site screening's `shapely`). Then `cd ui && npm install`.
 - [ ] Keys in `~/.config/cassini/keys`: `node1_k1` (the kit) and `node1_k9` (the replay; `demo.py` creates it if missing).
 - [ ] Kit flashed with the **stage-demo profile**, so the alarm is re-reported every 5 s: `QUIET=0 ALLOW_SAME_KEY=1 nodes/firmware/build.sh /dev/ttyACM0` (same board, NVS intact). The default quiet profile ([../QUIET.md](../QUIET.md)) sends one frame every 22–42 s, too slow for the second reading on stage. Say so if asked: deployed nodes run quiet.
 - [ ] Kit powered, with **the sensor power supply fixed**. In the `# diag` line, `ok=` should show the bits for the sensors you expect.
@@ -40,3 +40,10 @@ nodes/gateway/.venv/bin/python nodes/demo/demo.py replay --log           # kit u
 nodes/gateway/.venv/bin/python nodes/demo/demo.py live --port /dev/ttyACM0 --log
 ```
 `--log` appends a row to [REHEARSALS.md](REHEARSALS.md). Add the laptop and notes by hand. Logs are in `data/build/demo-logs/`, and each run archives the previous one to `data/build/archive/<time>/`. The replay counter in `data/build/sim/` is never archived, because resetting it would reuse nonces.
+
+## Full 7-act scenario ("Galați under attack", DEMO-1)
+```sh
+nodes/gateway/.venv/bin/python nodes/demo/scenario.py          # interactive: press Enter between acts
+nodes/gateway/.venv/bin/python nodes/demo/scenario.py --auto   # unattended end-to-end check
+```
+Plays all 7 acts (attack cordon → S1 gas alarm & detour → SITE-1 satellite screening → SITE-2 drone recon & `SIMULATED` sensor drop → `Approve site` → CORRIDOR-1 live re-plan → close), updating `data/out/` live for the console at http://127.0.0.1:5173. Each act falls back to `data/out/sample/` (`REPLAY`) if its stage fails.
