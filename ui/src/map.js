@@ -1,0 +1,178 @@
+// The chart: an offline MapLibre map with an OSM basemap from ui/public/basemap and the engine layers.
+// Labels and markers are DOM elements, so they use the bundled fonts and need no glyph server.
+import * as maplibregl from 'maplibre-gl'
+import { esc, margin } from './fmt.js'
+
+const INK = '#12324A'
+const MAG = '#B0257D'
+const EMPTY = { type: 'FeatureCollection', features: [] }
+
+const STYLE = {
+  version: 8,
+  sources: {
+    base: { type: 'geojson', data: '/basemap/galati.geojson', attribution: '© OpenStreetMap contributors (ODbL)' },
+  },
+  layers: [
+    { id: 'land', type: 'background', paint: { 'background-color': '#ECE8DE' } },
+    { id: 'water', type: 'fill', source: 'base', filter: ['==', ['get', 'kind'], 'water'], paint: { 'fill-color': '#CFE5EE' } },
+    { id: 'water-edge', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'water'], paint: { 'line-color': 'rgba(18,50,74,.4)', 'line-width': 1 } },
+    { id: 'minor', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'minor'],
+      paint: { 'line-color': 'rgba(18,50,74,.16)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 16, 2] } },
+    { id: 'major', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'major'],
+      paint: { 'line-color': 'rgba(18,50,74,.34)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 3.5] } },
+    { id: 'rail', type: 'line', source: 'base', filter: ['==', ['get', 'kind'], 'rail'],
+      paint: { 'line-color': 'rgba(18,50,74,.2)', 'line-width': 0.8, 'line-dasharray': [3, 3] } },
+  ],
+}
+
+const DATA_LAYERS = [
+  { id: 'blocks', type: 'line', source: 'blocks', paint: { 'line-color': 'rgba(18,50,74,.4)', 'line-width': 1, 'line-dasharray': [2, 2] } },
+  { id: 'hazard-fill', type: 'fill', source: 'hazard', paint: { 'fill-color': MAG, 'fill-opacity': 0.07 } },
+  { id: 'hazard-line', type: 'line', source: 'hazard', paint: { 'line-color': MAG, 'line-width': 3 } },
+  { id: 'ellipse', type: 'line', source: 'ellipse', paint: { 'line-color': MAG, 'line-width': 1.5 } },
+  { id: 'routes-case', type: 'line', source: 'routes', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } },
+  { id: 'routes-solid', type: 'line', source: 'routes', filter: ['!=', ['get', 'verdict'], 'UNSURE'], layout: { 'line-cap': 'round' },
+    paint: { 'line-color': INK, 'line-width': 3.5 } },
+  { id: 'routes-dashed', type: 'line', source: 'routes', filter: ['==', ['get', 'verdict'], 'UNSURE'],
+    paint: { 'line-color': INK, 'line-width': 3.5, 'line-dasharray': [2.5, 2] } },
+]
+
+const fc = (features) => ({ type: 'FeatureCollection', features })
+const coords = (g) => (g.type === 'Polygon' ? g.coordinates[0] : g.type === 'LineString' ? g.coordinates : [g.coordinates])
+const north = (ring) => ring.reduce((a, c) => (c[1] > a[1] ? c : a))
+const centre = (ring) => [ring.reduce((s, c) => s + c[0], 0) / ring.length, ring.reduce((s, c) => s + c[1], 0) / ring.length]
+
+function midpoint(line) {
+  if (line.length > 2) return line[Math.floor(line.length / 2)]
+  return [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
+}
+// Screen-space angle of a line at its midpoint (map rotation is off, so this stays true).
+function angle(line) {
+  const i = Math.max(1, Math.floor(line.length / 2))
+  const [a, b] = [line[i - 1], line[i]]
+  const k = Math.cos((a[1] * Math.PI) / 180)
+  return (Math.atan2(-(b[1] - a[1]), (b[0] - a[0]) * k) * 180) / Math.PI
+}
+
+function placeClass(p) {
+  if (p.kind === 'medical_tent') return 'tent'
+  if (p.status === 'unusable') return 'x'
+  if (p.freshness === 'STALE') return 'stale'
+  return ''
+}
+const STATUS_COLOR = { ok: 'var(--ok)', degraded: 'var(--amb)', unusable: 'var(--red)' }
+
+export function createChart(el, { onSelect }) {
+  const map = new maplibregl.Map({
+    container: el,
+    style: STYLE,
+    center: [28.05, 45.44],
+    zoom: 13,
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    maxPitch: 0,
+    renderWorldCopies: false,
+    attributionControl: { compact: false },
+  })
+  map.touchZoomRotate.disableRotation()
+  map.keyboard.disableRotation()
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
+
+  const ready = new Promise((resolve) => map.on('load', resolve))
+  ready.then(() => {
+    for (const s of ['blocks', 'hazard', 'ellipse', 'routes']) map.addSource(s, { type: 'geojson', data: EMPTY })
+    for (const l of DATA_LAYERS) map.addLayer(l)
+  })
+
+  let markers = []
+  let fitted = false
+
+  function add(lngLat, html, opts = {}) {
+    const node = document.createElement(opts.tag || 'div')
+    node.className = opts.cls || 'tag-map'
+    node.innerHTML = html
+    if (opts.label) node.setAttribute('aria-label', opts.label)
+    if (opts.onClick) node.addEventListener('click', opts.onClick)
+    if (opts.rotate != null) node.style.rotate = `${opts.rotate}deg`
+    // MapLibre positions the outer element with `transform`; scale/rotate live on the inner node so they never move it.
+    const wrap = document.createElement('div')
+    wrap.className = 'mk'
+    wrap.append(node)
+    markers.push(new maplibregl.Marker({ element: wrap, anchor: opts.anchor || 'center', offset: opts.offset }).setLngLat(lngLat).addTo(map))
+    return node
+  }
+
+  async function update(view) {
+    await ready
+    const { places, routes, blocks, hazard, ellipse, assigned, sel, related } = view
+    map.getSource('blocks').setData(blocks || EMPTY)
+    map.getSource('hazard').setData(hazard || EMPTY)
+    map.getSource('routes').setData(routes || EMPTY)
+    map.getSource('ellipse').setData(ellipse?.ring ? fc([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ellipse.ring] }, properties: {} }]) : EMPTY)
+
+    for (const m of markers) m.remove()
+    markers = []
+    el.classList.toggle('has-sel', !!sel)
+
+    for (const f of hazard?.features || []) {
+      add(north(coords(f.geometry)), `CORDON · ${esc(f.properties.label)}`, { cls: 'tag-map n', anchor: 'bottom', offset: [0, -4] })
+    }
+    if (ellipse?.ring) add(north(ellipse.ring), `GALILEO ALERT · ${esc(ellipse.ellipse_km2)} km²`, { cls: 'tag-map n', anchor: 'bottom', offset: [0, -4] })
+
+    for (const f of blocks?.features || []) {
+      const b = f.properties
+      const un = !assigned.has(b.id)
+      add(centre(coords(f.geometry)), `<span class="blk ${un ? 'un-a' : ''}"><i></i>${esc(b.id)}${un ? ' · unassigned' : ''}</span>`, {
+        cls: `tag-map${related.has(b.id) ? ' rel' : ''}`,
+      })
+    }
+
+    for (const f of routes?.features || []) {
+      const r = f.properties
+      const line = coords(f.geometry)
+      const mid = midpoint(line)
+      if (r.verdict === 'BLOCKED') add(mid, '', { cls: 'strike', rotate: angle(line) + 90 })
+      add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}</small>`, {
+        cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`, anchor: 'left', offset: [14, 0],
+      })
+    }
+
+    for (const f of places?.features || []) {
+      const p = f.properties
+      const node = add(f.geometry.coordinates, `<span>${esc(p.id)}</span>`, {
+        tag: 'button',
+        cls: `pm ${placeClass(p)}${sel === p.id ? ' sel' : ''}`,
+        label: `${p.id}, ${p.kind === 'medical_tent' ? 'medical tent' : p.status}, ${p.freshness}, margin ${margin(p.margin_h_low, p.margin_h_high)}`,
+        onClick: () => onSelect(p.id),
+      })
+      node.style.setProperty('--c', STATUS_COLOR[p.status] || INK)
+      node.type = 'button'
+      node.dataset.k = `pm:${p.id}`
+      if (p.kind === 'medical_tent') {
+        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { anchor: 'left', offset: [22, 0] })
+      } else if (p.status !== 'ok' || p.freshness === 'STALE' || p.occupancy >= p.capacity) {
+        // status is never colour alone: every non-ok marker carries its word
+        const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
+          : [p.occupancy >= p.capacity ? 'FULL' : p.status.toUpperCase(), p.freshness === 'STALE' && 'STALE'].filter(Boolean).join(' · ')
+        add(f.geometry.coordinates, esc(note), { cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${sel === p.id ? ' rel' : ''}`, anchor: 'top', offset: [0, 22] })
+      }
+    }
+
+    if (!fitted && places?.features?.length) {
+      const pts = [places, blocks, hazard, routes].flatMap((x) => (x?.features || []).flatMap((f) => coords(f.geometry)))
+      if (ellipse?.ring) pts.push(...ellipse.ring)
+      const b = pts.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(pts[0], pts[0]))
+      const wide = el.clientWidth > 700 // the key overlays the top right on wide screens
+      map.fitBounds(b, { padding: wide ? { top: 70, bottom: 40, left: 40, right: 270 } : 36, maxZoom: 15, duration: 0 })
+      fitted = true
+    }
+  }
+
+  function focus(id, places) {
+    const f = places?.features?.find((x) => x.properties.id === id)
+    if (f && !map.getBounds().contains(f.geometry.coordinates)) map.easeTo({ center: f.geometry.coordinates, duration: 250 })
+  }
+
+  return { update, focus, map }
+}

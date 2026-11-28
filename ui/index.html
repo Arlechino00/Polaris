@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Officer console · Galați</title>
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Galați officer console</h1>
+  <p id="incident" class="incident"></p>
+  <div class="truth" aria-label="Data truth labels in use">
+    <span class="lbl">Data truth</span>
+    <span id="truth-tags" class="tags"></span>
+  </div>
+  <p id="feed" class="feed" role="status" aria-live="polite">Loading engine output…</p>
+</header>
+<main class="console">
+  <section class="mapcol" aria-label="Chart">
+    <div id="map" class="map" role="application" aria-label="Chart of Galați with the cordon, the alert ellipse, shelters and routes"></div>
+    <details id="key" class="ov key" open></details>
+    <p id="audit" class="strip" role="status"></p>
+  </section>
+  <aside class="rail" aria-label="Decisions, shelters and maintenance">
+    <section aria-labelledby="h-decide"><h2 id="h-decide">Decision waiting<small id="decide-count"></small></h2><div id="decide"></div></section>
+    <section aria-labelledby="h-shelters"><h2 id="h-shelters">Shelters<small id="shelter-key"></small></h2><div id="shelters"></div><div id="unassigned"></div></section>
+    <section class="mtn" aria-labelledby="h-maint"><h2 id="h-maint">Maintenance<small id="maint-count"></small></h2><div id="maint"></div></section>
+  </aside>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

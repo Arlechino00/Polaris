@@ -28,3 +28,6 @@ build/
 .DS_Store
 .vscode/
 .idea/
+
+# Officer console: the local decision log is runtime state, not source.
+data/ui/decisions.jsonl
