@@ -51,8 +51,20 @@
       45.44952
      ],
      [
+      28.0437,
+      45.44949
+     ],
+     [
+      28.0436,
+      45.44946
+     ],
+     [
       28.04352,
-      45.45008
+      45.4495
+     ],
+     [
+      28.0434,
+      45.44975
      ],
      [
       28.04311,
@@ -67,7 +79,7 @@
     "to_name": "Spitalul Militar de Urgență \"Dr. Aristide Serfioti\"",
     "to_label": "REAL DATA",
     "to_attribution": "© OpenStreetMap contributors, ODbL",
-    "minutes": 7.1,
+    "minutes": 6.6,
     "route_ids": [],
     "unsure_segments": 0,
     "status": "OPEN",
@@ -76,7 +88,7 @@
     "source": "SCENARIO",
     "label": "SCENARIO",
     "conditions": {
-     "length_m": 564,
+     "length_m": 519,
      "climb_m": 15,
      "descent_m": 0,
      "max_grade": 0.045,
@@ -86,23 +98,23 @@
      "share_forest": 0.0,
      "share_low_ground": 0.0,
      "share_unlit": 0.0,
-     "share_major_road": 0.832,
+     "share_major_road": 0.779,
      "coverage": {
-      "roads": 0.867,
-      "surface": 0.832,
-      "lit": 0.832
+      "roads": 0.933,
+      "surface": 0.779,
+      "lit": 0.779
      },
      "missing": [],
      "flags": [
       {
        "code": "climb",
-       "text": "Long climb: +17 m over 560 m",
+       "text": "Long climb: +17 m over 510 m",
        "level": "warn",
        "source": "REAL DATA (GLO-30)"
       },
       {
        "code": "major_road",
-       "text": "Along main roads 83%: traffic and crossings, keep groups on the pavement",
+       "text": "Along main roads 78%: traffic and crossings, keep groups on the pavement",
        "level": "info",
        "source": "REAL DATA (OSM)"
       }
