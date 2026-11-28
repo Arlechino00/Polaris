@@ -609,3 +609,66 @@ dl.facts { display: grid; gap: 4px; margin-top: 10px; }
 dl.facts div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: baseline; font: 500 15px/20px var(--sans); }
 dl.facts dt { font: 600 13px/18px var(--cond); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
 dl.facts dd .small { min-height: 30px; margin-left: 6px; padding: 0 8px; font-size: 13px; }
+
+/* ---------------------------------------------------------------- sign-in (AUTH-1, only with CASSINI_AUTH=1)
+   Same ink, paper and type as the console: a white card on chart paper, the passkey as the primary
+   action, the password form below, the smartcard as a labelled demo. */
+.locked > :not(.gate) { display: none; }
+.gate { grid-row: 1 / -1; display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
+.gate-card { width: min(400px, 100%); padding: 28px 28px 24px; background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.gate-logo { display: block; height: 40px; width: auto; margin-bottom: 22px; }
+.gate h1 { display: flex; align-items: center; gap: 10px; font: 600 24px/30px var(--sans); }
+.gate-sub { margin-top: 2px; font: 500 15px/20px var(--sans); color: var(--ink-2); }
+.gate-wide { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 20px; }
+.gate-or { display: flex; align-items: center; gap: 12px; margin: 18px 0 4px; font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.gate-or::before, .gate-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.gate-form { display: grid; gap: 12px; margin-top: 12px; }
+.gate-form label, .uadd label { display: grid; gap: 4px; font: 600 14px/18px var(--sans); }
+.gate-form small { font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.gate-form input, .uadd :is(input, select), .utab select, .who-pop input {
+  min-height: 44px; padding: 0 12px; font: 500 16px/20px var(--sans); color: var(--ink);
+  background: var(--white); border: 1px solid var(--ink-3); border-radius: 6px;
+}
+.gate-form input:focus-visible, .uadd :is(input, select):focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-color: var(--ink); }
+.gate-sc { margin-top: 16px; font-size: 15px; border-color: var(--ink-3); }
+.gate-sc .tg { margin-left: 2px; }
+.gate-err { margin-top: 12px; font: 600 14px/20px var(--sans); color: var(--red); }
+.gate-err:empty { display: none; }
+.gate-err a { color: inherit; }
+.sc-steps { display: grid; gap: 8px; margin: 18px 0 0 20px; font: 500 15px/20px var(--sans); }
+.sc-cards { margin-top: 12px; padding: 8px 10px; background: var(--paper); border-radius: 6px; font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.wait { margin-top: 10px; }
+
+/* header account menu: at the right end, after the clock */
+.who { position: relative; }
+.who summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 6px; list-style: none; cursor: pointer; }
+.who summary::-webkit-details-marker { display: none; }
+.who summary:hover, .who[open] summary { background: var(--paper); }
+.who-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/20px var(--sans); }
+.who-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 300px; padding: 14px; display: grid; gap: 10px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--lift); }
+.who-id { display: grid; font: 600 16px/20px var(--sans); }
+.who-id small { font: 500 13px/18px var(--sans); color: var(--ink-2); }
+.who-pop h4 { margin-top: 4px; }
+.who-keys { list-style: none; display: grid; gap: 8px; }
+.who-keys li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 14px/18px var(--sans); }
+.who-keys small { display: block; font: 500 12px/16px var(--sans); color: var(--ink-2); }
+.who-pop > button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.who-foot { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.who-foot button { flex: 1; }
+button.sm { min-height: 32px; padding: 0 10px; font-size: 14px; }
+
+/* administrator: users */
+dialog.users { margin: auto; width: min(720px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px;
+  color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--lift); }
+dialog.users::backdrop { background: rgb(18 50 74 / .35); }
+dialog.users .dt { display: flex; align-items: center; justify-content: space-between; }
+dialog.users h2 { font: 600 20px/26px var(--sans); }
+.utab { width: 100%; margin-top: 14px; border-collapse: collapse; font: 500 14px/18px var(--sans); }
+.utab th { text-align: left; padding: 6px 8px; font: 700 13px/18px var(--cond); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.utab td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.utab select { min-height: 36px; font-size: 14px; }
+dialog.users h3 { margin-top: 18px; }
+.uadd { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 12px; margin-top: 8px; }
+.uadd button { grid-column: 2; }
+@media (max-width: 600px) { .uadd { grid-template-columns: 1fr; } .uadd button { grid-column: 1; } .who-name { display: none; } }

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { buildContext, checkPlace } from './src/checks.js'
+import { authMiddleware } from './server/auth.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const env = (k, d) => path.resolve(ROOT, process.env[k] || d)
@@ -109,7 +110,7 @@ function appendDecision(req, res) {
       action: d.action,
       request_reason: String(d.request_reason ?? '').slice(0, 200),
       engine_generated_at: String(d.engine_generated_at ?? '').slice(0, 40),
-      decided_by: 'officer',
+      decided_by: req.user?.username || 'officer',
       layer: 'human',
     }
     fs.mkdirSync(UI_DIR, { recursive: true })
@@ -164,7 +165,7 @@ function appendEscalationDecision(req, res) {
       final_label: ESC_FINAL[d.decision],
       overruled: assess.label !== ESC_FINAL[d.decision],
       assess,
-      officer: 'ISU duty officer (console)',
+      officer: req.user?.display || 'ISU duty officer (console)', // the signed-in user when CASSINI_AUTH=1
       note: String(d.note ?? '').slice(0, 200),
       ts: new Date().toISOString(),
     }
@@ -189,7 +190,7 @@ function appendOverride(req, res) {
       rule: d.rule,
       code: d.code,
       reason: text,
-      officer: 'ISU duty officer (console)',
+      officer: req.user?.display || 'ISU duty officer (console)', // the signed-in user when CASSINI_AUTH=1
       expires: new Date(now.getTime() + OVR_HOURS * 3600e3).toISOString(),
       layer: 'human',
     }
@@ -202,7 +203,7 @@ function appendOverride(req, res) {
 
 function appendRegistry(req, res) {
   readBody(req, res, (d) => {
-    const by = clean(d.by, 60) || 'not recorded'
+    const by = req.user?.display || clean(d.by, 60) || 'not recorded' // with CASSINI_AUTH=1 the signed-in user, not a typed name
     const now = new Date().toISOString()
     const bad = (msg, code = 400) => send(res, code, JSON.stringify({ error: msg }))
     const write = (file, rec) => fs.appendFileSync(file, JSON.stringify(rec) + '\n')
@@ -251,13 +252,14 @@ function appendRegistry(req, res) {
 }
 
 function dataApi(server) {
+  server.middlewares.use(authMiddleware()) // AUTH-1: sign-in and roles when CASSINI_AUTH=1, else a no-op
   server.middlewares.use((req, res, next) => {
     const url = new URL(req.url, 'http://local')
     const p = url.pathname
     if (p.startsWith('/iface3/')) {
       const name = p.slice('/iface3/'.length)
       if (!IFACE3.has(name)) return send(res, 404, JSON.stringify({ error: 'unknown file' }))
-      return readOr404(res, path.join(iface3Dir(), name), PUBLIC_VIEW && name === 'places.geojson' ? stripTents : null)
+      return readOr404(res, path.join(iface3Dir(), name), (PUBLIC_VIEW || req.hideTents) && name === 'places.geojson' ? stripTents : null)
     }
     if (p === '/iface2/events.jsonl') return readOr404(res, eventsFile())
     if (p === '/ui/alert_ellipse.json') {
@@ -273,7 +275,7 @@ function dataApi(server) {
     if (p === '/api/registry' && req.method === 'POST') return appendRegistry(req, res)
     if (p === '/ui/registry.jsonl') return fs.existsSync(REGISTRY) ? readOr404(res, REGISTRY) : send(res, 200, '', 'application/x-ndjson')
     if (p === '/ui/registry_restricted.jsonl') {
-      if (PUBLIC_VIEW) return send(res, 404, JSON.stringify({ error: 'not available in this view' }))
+      if (PUBLIC_VIEW || req.hideTents) return send(res, 404, JSON.stringify({ error: 'not available in this view' }))
       return fs.existsSync(RESTRICTED) ? readOr404(res, RESTRICTED) : send(res, 200, '', 'application/x-ndjson')
     }
     if (p === '/ui/overrides.jsonl') return fs.existsSync(OVERRIDES) ? readOr404(res, OVERRIDES) : send(res, 200, '', 'application/x-ndjson')
@@ -286,7 +288,7 @@ function dataApi(server) {
         iface3: path.relative(ROOT, iface3Dir()),
         events: path.relative(ROOT, eventsFile()),
         escalations: path.relative(ROOT, escalationFiles().queue),
-        view: PUBLIC_VIEW ? 'public' : 'coordinator',
+        view: PUBLIC_VIEW || req.hideTents ? 'public' : 'coordinator',
       }))
     }
     next()

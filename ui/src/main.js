@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import './style.css'
 import { createChart } from './map.js'
 import { initSplit } from './split.js'
+import { can, role, session } from './auth.js'
 import { addButton, addForm, bindForm, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
 import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
@@ -116,6 +117,7 @@ function viewModel() {
   return {
     findings, alarm, ovrOpen: state.ovrOpen, reg, adding: state.adding, addFindings, addError: state.addError, reveal: state.reveal,
     coordinator: state.source?.view !== 'public',
+    write: can('write'), // false for viewers, technicians and administrators when sign-in is on
     escalations,
     escDecided,
     escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
@@ -225,7 +227,7 @@ function render() {
   const nodes = nodesTab(v)
   const shelters = v.places.filter((p) => p.kind === 'shelter')
   const troubled = shelters.filter((p) => p.status !== 'ok' || p.freshness === 'STALE').length
-  state.tab ||= waiting ? 'decide' : 'shelters' // first load only; afterwards the officer's choice stands
+  state.tab ||= role() === 'technician' ? 'nodes' : waiting ? 'decide' : 'shelters' // first load only; afterwards the officer's choice stands
   setBadge('n-decide', waiting, waiting > 0)
   setBadge('n-shelters', troubled ? `${troubled}/${shelters.length}` : shelters.length, troubled > 0)
   setBadge('n-nodes', nodes.count, nodes.count > 0)
@@ -478,6 +480,7 @@ document.addEventListener('keydown', (e) => {
 })
 
 if (matchMedia('(max-width: 900px)').matches) $('key').open = false // the key would cover the small map
+await session() // AUTH-1: returns at once unless CASSINI_AUTH=1
 chart = createChart($('map'), { onSelect: select })
 if (import.meta.env.DEV) window.__map = chart.map // debugging hook for Playwright; absent from builds
 initSplit(document.querySelector('.console'), document.querySelector('.split'))
