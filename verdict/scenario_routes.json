@@ -39,7 +39,7 @@
     "time": "2026-11-29T09:30:05Z",
     "osnma": true
    },
-   "s1_change": 0.018,
+   "s1_change": 0.021,
    "s1_label": "REAL DATA"
   },
   {
@@ -124,7 +124,7 @@
     "time": "2026-11-29T09:30:30Z",
     "osnma": true
    },
-   "s1_change": 0.018,
+   "s1_change": 0.02,
    "s1_label": "REAL DATA"
   },
   {
@@ -140,7 +140,7 @@
     "time": "2026-11-29T09:30:35Z",
     "osnma": true
    },
-   "s1_change": 0.008,
+   "s1_change": 0.004,
    "s1_label": "REAL DATA"
   }
  ]
