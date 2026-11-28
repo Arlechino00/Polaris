@@ -1,0 +1,10 @@
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"heartbeat","uptime_s":120,"batt_pct":96,"rx_ts":"2026-11-29T10:00:00.000Z","seq":1,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_status","space_left":40,"capacity":120,"rx_ts":"2026-11-29T10:00:20.000Z","seq":2,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_env","co_ppm":4,"pm25":12,"temp_c":9.5,"rh":71,"presence":"moving","door":"open","power":"ok","rx_ts":"2026-11-29T10:00:40.000Z","seq":3,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_status","space_left":12,"capacity":120,"rx_ts":"2026-11-29T10:01:20.000Z","seq":4,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_env","co_ppm":38,"gas":true,"gas_rel":64,"pm25":18,"temp_c":11.0,"rh":74,"presence":"still","rx_ts":"2026-11-29T10:02:00.000Z","seq":5,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_env","co_ppm":61,"gas":true,"gas_rel":88,"gas_alarm":true,"pm25":22,"temp_c":11.4,"rh":75,"rx_ts":"2026-11-29T10:02:20.000Z","seq":6,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_status","space_left":0,"capacity":120,"rx_ts":"2026-11-29T10:03:00.000Z","seq":7,"auth":"ok","link":"sim"}
+{"v":1,"node":"S1","node_id":1,"type":"node_silent","last_rx_ts":"2026-11-29T10:03:00.000Z","silent_s":95.0,"rx_ts":"2026-11-29T10:04:35.000Z","auth":"gateway"}
+{"v":1,"node":"S1","node_id":1,"type":"node_back","last_rx_ts":"2026-11-29T10:03:00.000Z","silent_s":125.0,"rx_ts":"2026-11-29T10:05:05.000Z","auth":"gateway"}
+{"v":1,"node":"S1","node_id":1,"key_id":1,"type":"heartbeat","uptime_s":400,"rx_ts":"2026-11-29T10:05:05.000Z","seq":8,"auth":"ok","link":"sim"}

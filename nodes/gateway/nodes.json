@@ -1,0 +1,9 @@
+{
+  "_comment": "Node registry for the gateway. No secrets here: keys live in data/build/keys/. Names and kinds are SCENARIO until real sites are agreed. Positions are recorded at installation and kept by routing, never sent over the air.",
+  "nodes": [
+    {"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30},
+    {"node_id": 2, "name": "S2", "kind": "shelter", "heartbeat_s": 30},
+    {"node_id": 3, "name": "S3", "kind": "shelter", "heartbeat_s": 30},
+    {"node_id": 7, "name": "R7", "kind": "route", "heartbeat_s": 60}
+  ]
+}
