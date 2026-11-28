@@ -254,7 +254,7 @@ export function createChart(el, { onSelect }) {
       }
     }
     more.hidden = !hidden
-    more.textContent = `${hidden} map ${hidden === 1 ? 'label' : 'labels'} hidden · zoom in`
+    more.textContent = `${hidden} ${hidden === 1 ? 'label' : 'labels'} hidden · zoom in`
   }
   map.on('moveend', declutter)
   el.parentElement.addEventListener('toggle', declutter, true) // the key opening or closing moves an obstacle
@@ -311,7 +311,7 @@ export function createChart(el, { onSelect }) {
       node.dataset.k = `pm:${p.id}`
       const own = sel === p.id ? ' rel' : ''
       if (p.kind === 'medical_tent') {
-        add(f.geometry.coordinates, `${esc(p.id)} · medical tent<small>coordinator view only</small>`, { pri: 3, place: AROUND(22), cls: `tag-map${own}` })
+        add(f.geometry.coordinates, `${esc(p.id)} · medical tent`, { pri: 3, place: AROUND(22), cls: `tag-map${own}` })
       } else if (p.status !== 'ok' || p.freshness === 'STALE' || p.occupancy >= p.capacity) {
         // status is never colour alone: every non-ok marker carries its word
         const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
