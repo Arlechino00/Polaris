@@ -1,4 +1,4 @@
-# NODES-1 mesh simulator (#16), SIMULATED
+# Polaris mesh simulator (#16), SIMULATED
 
 A discrete-event simulator for the shelter / route / relay / medical-point LoRa mesh at EU868. It answers four questions:
 - Do messages reach the coordination gateway?
