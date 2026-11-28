@@ -132,7 +132,8 @@ export function createChart(el, { onSelect }) {
 
   // Greedy declutter: markers first, then labels by priority; each label takes its first free placement.
   function declutter() {
-    const kept = [...el.parentElement.querySelectorAll('.ov:not([hidden])')].map((o) => o.getBoundingClientRect()) // overlays are obstacles
+    // overlays and the river name are obstacles
+    const kept = [...el.parentElement.querySelectorAll('.ov:not([hidden])'), nameMarker?.getElement()].filter(Boolean).map((o) => o.getBoundingClientRect())
     const hit = (r) => kept.some((k) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top)
     const pad = (r) => ({ left: r.left - 3, right: r.right + 3, top: r.top - 2, bottom: r.bottom + 2 })
     let hidden = 0
@@ -160,6 +161,7 @@ export function createChart(el, { onSelect }) {
     more.textContent = `${hidden} map ${hidden === 1 ? 'label' : 'labels'} hidden · zoom in`
   }
   map.on('moveend', declutter)
+  el.parentElement.addEventListener('toggle', declutter, true) // the key opening or closing moves an obstacle
 
   // Name the river at the fairway vertex nearest the middle of the view.
   function placeName() {
@@ -212,7 +214,7 @@ export function createChart(el, { onSelect }) {
         // status is never colour alone: every non-ok marker carries its word
         const note = p.status === 'unusable' ? `UNUSABLE · ${margin(0, 0)}`
           : [p.occupancy >= p.capacity ? 'FULL' : p.status.toUpperCase(), p.freshness === 'STALE' && 'STALE'].filter(Boolean).join(' · ')
-        add(f.geometry.coordinates, esc(note), { pri: own ? -1 : 1, place: BELOW(own ? 28 : 22), cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${own}` })
+        add(f.geometry.coordinates, esc(note), { pri: own ? -1 : 1, place: BELOW(own ? 32 : 22), cls: `tag-map${p.status === 'unusable' ? ' red' : ''}${own}` })
       }
     }
 
