@@ -1,0 +1,63 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.046,
+      45.446
+     ],
+     [
+      28.055,
+      45.438
+     ]
+    ]
+   },
+   "properties": {
+    "id": "C-MP1",
+    "from": "MP1",
+    "to": "H1",
+    "minutes": 19.6,
+    "route_ids": [],
+    "unsure_segments": 0,
+    "status": "OPEN",
+    "role": "courier",
+    "visibility": "officer",
+    "source": "SCENARIO",
+    "label": "SCENARIO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.035,
+      45.434
+     ],
+     [
+      28.041,
+      45.43
+     ]
+    ]
+   },
+   "properties": {
+    "id": "C-MP2",
+    "from": "MP2",
+    "to": "D1",
+    "minutes": 11.2,
+    "route_ids": [],
+    "unsure_segments": 0,
+    "status": "OPEN",
+    "role": "courier",
+    "visibility": "officer",
+    "source": "SCENARIO",
+    "label": "SCENARIO"
+   }
+  }
+ ]
+}
