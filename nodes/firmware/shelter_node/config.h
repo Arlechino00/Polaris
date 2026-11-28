@@ -54,6 +54,7 @@
 #define HEARTBEAT_MS 30000    // must match heartbeat_s in nodes/gateway/nodes.json
 #define HEARTBEAT_JITTER 0.2  // +/- 20%, so timing is not a fixed beacon
 #define ENV_EVERY_MS 60000    // periodic environment report even without change
+#define ENV_ALARM_EVERY_MS 5000  // while in local danger: confirm the alarm quickly (engine needs 2 readings)
 #define ENV_MIN_GAP_MS 2000   // rate limit for change-triggered reports
 #define CO_REPORT_DELTA 5     // ppm change that triggers a report
 #define STATUS_COALESCE_MS 1500

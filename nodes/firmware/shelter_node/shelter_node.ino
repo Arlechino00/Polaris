@@ -443,7 +443,9 @@ void loop() {
   bool changed = s != last_sent_local || r.gas != last_sent_gas || r.gas_alarm != last_sent_alarm ||
                  r.presence != last_sent_presence ||
                  abs((int)r.co_ppm - (int)last_sent_co) >= CO_REPORT_DELTA;
-  if ((changed && now - last_env_ms >= ENV_MIN_GAP_MS) || now - last_env_ms >= ENV_EVERY_MS) send_env(s);
+  // In danger, report every ENV_ALARM_EVERY_MS so the alarm is confirmed (or cleared) within seconds.
+  uint32_t env_every = s == LOCAL_DANGER ? ENV_ALARM_EVERY_MS : ENV_EVERY_MS;
+  if ((changed && now - last_env_ms >= ENV_MIN_GAP_MS) || now - last_env_ms >= env_every) send_env(s);
   if ((status_dirty && now - status_changed_ms >= STATUS_COALESCE_MS) || now - last_status_ms >= STATUS_EVERY_MS)
     send_status();
   if ((int32_t)(now - next_heartbeat_ms) >= 0) send_heartbeat();

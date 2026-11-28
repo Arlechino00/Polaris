@@ -3,7 +3,8 @@
 Lets the gateway, routing and UI streams work before the hardware arrives.
 Every event it produces is SCENARIO data, not a sensor reading.
 
-    python sim_node.py --node-id 1 scenario      # scripted shelter sequence
+    python provision.py --node-id 1 --key-id 9   # a replay key, separate from the board's
+    python sim_node.py --node-id 1 scenario      # scripted shelter sequence (key id 9)
     python sim_node.py --node-id 1 send shelter_env gas_alarm=true co_ppm=35
     python sim_node.py --node-id 1 heartbeat --every 10
 """
@@ -21,8 +22,16 @@ from gateway import BUILD, KEYS
 
 
 class SimNode:
-    def __init__(self, node_id: int, key_id: int, build: Path, keys: Path, host: str, port: int):
+    def __init__(self, node_id: int, key_id: int, build: Path, keys: Path, host: str, port: int,
+                 ledger: Path | None = None):
         self.node_id, self.key_id = node_id, key_id
+        # A key flashed on a real board must never be used here: this counter starts again at 1,
+        # so it would reuse nonces the board already sent. Use a separate replay key id.
+        ledger = ledger if ledger is not None else keys.parent / "flashed.txt"
+        if ledger.exists() and any(line.startswith(f"node={node_id} key={key_id} ")
+                                   for line in ledger.read_text().splitlines()):
+            raise SystemExit(f"node={node_id} key={key_id} is flashed on hardware ({ledger}); "
+                             f"provision a separate replay key, e.g. --key-id 9")
         self.key = bytes.fromhex((keys / f"node{node_id}_k{key_id}.key").read_text().strip())
         # Mirrors the firmware's NVS counter so restarts never reuse a seq.
         self.seq_path = build / "sim" / f"node{node_id}_k{key_id}.seq"
@@ -65,7 +74,7 @@ SCENARIO = [
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--node-id", type=int, default=1)
-    ap.add_argument("--key-id", type=int, default=1)
+    ap.add_argument("--key-id", type=int, default=9, help="replay key id; never one flashed on a board")
     ap.add_argument("--build", default=str(BUILD))
     ap.add_argument("--keys", default=str(KEYS))
     ap.add_argument("--host", default="127.0.0.1")

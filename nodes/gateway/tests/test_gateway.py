@@ -165,3 +165,18 @@ def test_committed_sample_is_current_and_well_formed(tmp_path):
             assert set(e["edge"]) == {"u", "v", "key"}
     assert [e["node"] for e in events if e["type"] == "node_silent"] == ["R7"]
     assert [e["rx_ts"] for e in events] == sorted(e["rx_ts"] for e in events)
+
+
+def test_sim_node_refuses_a_key_flashed_on_hardware(tmp_path):
+    """A simulated node must never seal with a key a real board uses: its counter would reuse nonces."""
+    from sim_node import SimNode
+
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    (keys / "node1_k1.key").write_text(KEY.hex())
+    (keys / "node1_k9.key").write_text(bytes(range(1, 33)).hex())
+    (tmp_path / "flashed.txt").write_text("node=1 key=1 2026-11-28T13:45:00Z port=/dev/ttyACM0\n")
+    with pytest.raises(SystemExit) as e:
+        SimNode(1, 1, tmp_path / "build", keys, "127.0.0.1", 47110, ledger=tmp_path / "flashed.txt")
+    assert "flashed on hardware" in str(e.value)
+    SimNode(1, 9, tmp_path / "build", keys, "127.0.0.1", 47110, ledger=tmp_path / "flashed.txt")  # replay key: fine

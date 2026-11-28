@@ -18,7 +18,7 @@ cd nodes/gateway
 uv venv --python 3.12 .venv && uv pip install --python .venv -r requirements.txt
 .venv/bin/python -m pytest -q tests                       # RFC 8439 vector, tamper, replay, liveness
 
-.venv/bin/python provision.py --node-id 1 --key-id 1     # key -> $CASSINI_KEYS (default ~/.config/cassini/keys)
+.venv/bin/python provision.py --node-id 1 --key-id 9     # replay key -> $CASSINI_KEYS (default ~/.config/cassini/keys)
 .venv/bin/python gateway.py --link sim                   # terminal 1
 .venv/bin/python sim_node.py --node-id 1 scenario        # terminal 2: shelter fills up, gas alarm, full
 .venv/bin/python sim_node.py send shelter_env gas_alarm=true co_ppm=42
@@ -27,7 +27,7 @@ uv venv --python 3.12 .venv && uv pip install --python .venv -r requirements.txt
 .venv/bin/python gateway.py --link ble                          # real node over BLE notify
 ```
 
-Keys never live in the repo. Set `CASSINI_KEYS` to move them. Bump `--key-id` on every re-provision.
+Keys never live in the repo. Set `CASSINI_KEYS` to move them. Bump `--key-id` on every re-provision. **The simulator uses its own key id (default 9), and `sim_node.py` refuses any key recorded in `flashed.txt`.** A board's key reused by the simulator would restart its counter and reuse nonces.
 
 ## Frame (sized for one LoRa EU868 payload, <= 51 B)
 
