@@ -1,0 +1,21 @@
+{
+  "label": "SCENARIO",
+  "note": "Fictional shelters, capacities, margins and blocks around Galati. Not real IGSU data.",
+  "walk_limit_min": 20,
+  "buffer_people": 2,
+  "places": [
+    {"id": "S1", "name": "Shelter S1 (fictional)", "kind": "shelter", "lon": 28.040, "lat": 45.435, "capacity": 120, "margin_h": [6.0, 10.0]},
+    {"id": "S2", "name": "Shelter S2 (fictional)", "kind": "shelter", "lon": 28.052, "lat": 45.428, "capacity": 80, "margin_h": [5.0, 9.0]},
+    {"id": "S3", "name": "Shelter S3 (fictional)", "kind": "shelter", "lon": 28.031, "lat": 45.442, "capacity": 150, "margin_h": [6.0, 11.0]},
+    {"id": "S4", "name": "Shelter S4 (fictional)", "kind": "shelter", "lon": 28.060, "lat": 45.440, "capacity": 60, "margin_h": [4.0, 8.0]},
+    {"id": "M1", "name": "Medical tent M1 (fictional)", "kind": "medical_tent", "lon": 28.046, "lat": 45.446, "capacity": 20, "margin_h": [4.0, 8.0]}
+  ],
+  "blocks": [
+    {"id": "B01", "lon": 28.036, "lat": 45.432, "pop": 30},
+    {"id": "B02", "lon": 28.030, "lat": 45.440, "pop": 26},
+    {"id": "B03", "lon": 28.056, "lat": 45.432, "pop": 22},
+    {"id": "B04", "lon": 28.070, "lat": 45.450, "pop": 12}
+  ],
+  "hazard": {"source": "fictional debris cordon", "issued_at": "2026-11-29T10:00:00Z",
+             "polygon": [[28.027, 45.435], [28.039, 45.435], [28.039, 45.447], [28.027, 45.447], [28.027, 45.435]]}
+}
