@@ -75,19 +75,41 @@ With assessment on (the default; `--no-assess` turns it off), every event line g
 
 ```json
 "assess": {"label": "real_event", "severity": 5, "conf": 1.0, "escalate": true, "source": "local",
-           "model": "dtree-d6-s7-n4000+guards-v1",
+           "model": "rf50-d8-s7-n4000+guards-v2",
            "reasons": ["signals: CO, MQ-5, certified detector", "certified gas detector tripped"]}
 ```
 
 - **`label`:** `normal` | `real_event` | `sensor_fault` | `unknown`. **`severity`:** 1–5, a rule on the readings, never learned. **`conf`:** 0–1. **`reasons`:** short, human-readable.
 - **`escalate: true` means the officer decides.** That happens for `unknown`, for confidence < 0.6, and for any real event at severity ≥ 4. Nothing high-risk is acted on automatically. Avoiding a road is low-risk, so `road_blocked` is severity 3 and routing acts on it straight away.
-- **Shelter environment frames:** a decision tree (scikit-learn), trained at gateway start in about 1 s on **synthetic SCENARIO events**, followed by guard rules the model can't override:
+- **Shelter environment frames:** a small random forest (scikit-learn, 50 trees), trained at gateway start in about 1 s on **synthetic SCENARIO events**, followed by guard rules the model can't override:
   - a lone MQ-5 rise is a `sensor_fault` until a second signal agrees (GO-1);
   - the certified detector is a real event on its own;
   - a CO jump over 150 ppm/min with nothing else is a fault.
 - **Other event types use plain rules:** route reports, GNSS interference, shelter status, liveness.
 - **Accuracy:** 1.000 held-out accuracy on synthetic data. The classes are separable by construction, so **this is not a real-world accuracy figure**. No real incident data exists. The #15 learning loop retrains on officer-labelled cases (`train(extra=...)`).
 - **Thresholds are placeholders, not medical guidance.** Assessment runs locally, offline, and the readings never leave the laptop.
+
+## Officer escalation and learning loop (#15)
+
+```
+gateway ──escalate──▶ data/build/escalations.jsonl ──▶ officer (UI or officer.py) ──▶ data/build/officer_decisions.jsonl
+   ▲                                                                                         │
+   └──────────────── retrains on every recorded decision at the next gateway start ◀─────────┘
+```
+- **Escalated events get an `esc_id`** in `node_events.jsonl` and one line in `escalations.jsonl` (the event plus model features). **Consumers must not act on an event with an `esc_id` until a decision with that `id` exists.**
+- **The officer decides `confirm` (a real event), `fault` (a sensor artefact) or `dismiss` (nothing happening).** Each decision line records the decision, the final label, whether it `overruled` the assessment, the original `assess`, the officer, a note and the time. Decisions are append-only and final.
+- **CLI:** `officer.py pending`, `officer.py decide <id> <decision> --officer "..."` and `officer.py learn`.
+- **Learning:** on start, the gateway retrains on synthetic data plus every officer decision on a shelter-environment event. One decision counts as 25 synthetic rows. The model version gains `+officer-N`.
+- **Measured** (`learn.py --demo`, SCENARIO) on the **damp-basement pattern**, where optical PM sensors over-read in humid air and the base model takes it for smoke. With 12 officer `fault` decisions:
+
+  | Held-out set | Before | After |
+  |---|---|---|
+  | Damp-basement pattern | 0.000 | 0.993 |
+  | General synthetic | 1.000 | 0.995 |
+
+  This is synthetic data, not a real-world accuracy figure.
+- **Safety note:** what the model learns only shifts the label. The guard rules (certified detector, trusted CO, lone MQ-5) still apply, and anything severe still escalates.
+- Samples: `data/escalations.sample.jsonl` and `data/officer_decisions.sample.jsonl` (one SCENARIO decision).
 
 ## Files
 
@@ -100,5 +122,8 @@ With assessment on (the default; `--no-assess` turns it off), every event line g
 | `sim_node.py` | Simulated node, for when the hardware is off |
 | `make_sample.py` | Regenerates the IFACE-2 sample file (SCENARIO) |
 | `assess.py` | Local event assessment: model + guard rules (#13) |
+| `escalation.py` | Escalation queue and officer decisions (#15) |
+| `officer.py` | Officer CLI: pending, decide, learn (#15) |
+| `learn.py` | Before/after accuracy of retraining on officer decisions (#15) |
 | `nodes.json` | Node registry (no secrets) |
 | `edge_map.json` | Route segment → OSM edge, filled once ROUTE-1's graph exists |

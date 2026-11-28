@@ -1,7 +1,8 @@
 """Regenerate data/node_events.sample.jsonl through the real gateway code path.
 
 Everything here is SCENARIO data: a throwaway key, a fixed clock and a scripted
-timeline, with the #13 local assessment attached. Two nodes:
+timeline, with the #13 local assessment and the #15 escalation queue (plus one officer
+decision) attached. Two nodes:
   S1  shelter node: fills up, CO and gas rise, the certified detector trips, full.
   R7  route node on the mesh: a blocked segment, GNSS interference, a confirmed
       passage, then silence (lost, maybe destroyed) and back.
@@ -20,9 +21,12 @@ from pathlib import Path
 
 from frame import seal
 from assess import Assessor
+from escalation import EscalationQueue
 from gateway import REPO, Gateway, Registry
 
 OUT = REPO / "data" / "node_events.sample.jsonl"
+OUT_ESC = REPO / "data" / "escalations.sample.jsonl"
+OUT_DEC = REPO / "data" / "officer_decisions.sample.jsonl"
 T0 = datetime(2026, 11, 29, 10, 0, 0, tzinfo=timezone.utc)
 
 NODES = [
@@ -74,8 +78,9 @@ def main() -> None:
             (d / "keys" / f"node{n['node_id']}_k1.key").write_text(keys[n["node_id"]].hex())
         (d / "nodes.json").write_text(json.dumps({"nodes": NODES}))
         (d / "edge_map.json").write_text(json.dumps(EDGE_MAP))
+        queue = EscalationQueue(d / "build")
         gw = Gateway(Registry(d / "nodes.json", d / "keys", d / "edge_map.json"), d / "build",
-                     clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained())
+                     clock=lambda: t[0], wallclock=wall, assessor=Assessor.trained(), escalations=queue)
 
         seqs = {n["node_id"]: 0 for n in NODES}
         checks = list(LIVENESS_CHECK_AT)
@@ -87,8 +92,16 @@ def main() -> None:
             seqs[node_id] += 1
             if gw.handle(seal(keys[node_id], node_id, 1, seqs[node_id], msg_type, fields), "sim") is None:
                 raise SystemExit(f"sample frame rejected at t={at}: see {d / 'build' / 'node_rejects.log'}")
+        # One officer decision (#15): the certified-detector alarm is confirmed as real.
+        import escalation
+
+        escalation.utc_now = lambda: (T0 + timedelta(seconds=150)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        alarm = next(e for e in queue.pending() if e["event"].get("gas_alarm"))
+        queue.decide(alarm["id"], "confirm", officer="ISU duty officer (SCENARIO)", note="staff report gas smell")
         OUT.write_text((d / "build" / "node_events.jsonl").read_text())
-    print(f"wrote {OUT}")
+        OUT_ESC.write_text(queue.queue.read_text())
+        OUT_DEC.write_text(queue.decisions.read_text())
+    print(f"wrote {OUT}, {OUT_ESC.name}, {OUT_DEC.name}")
 
 
 if __name__ == "__main__":
