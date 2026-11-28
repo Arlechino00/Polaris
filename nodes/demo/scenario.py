@@ -189,9 +189,12 @@ def run_scenario(
             (keys / "node1_k9.key").write_text(s1_key.hex())
             nodes_json = tdp / "nodes.json"
             nodes_json.write_text(json.dumps({
-                "nodes": [{"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30}]
+                "nodes": [{"node_id": 1, "name": "S1", "kind": "shelter", "heartbeat_s": 30},
+                          {"node_id": 7, "name": "R7", "kind": "route", "heartbeat_s": 60}]
             }))
-            gw = Gateway(Registry(nodes_json, keys, tdp / "none.json"), build,
+            r7_key = secrets.token_bytes(32)
+            (keys / "node7_k9.key").write_text(r7_key.hex())
+            gw = Gateway(Registry(nodes_json, keys, REPO / "nodes" / "gateway" / "edge_map.json"), build,
                          assessor=Assessor.trained(seed=7) if Assessor else None,
                          recon=SiteReconTrigger(build, sites_path))
             gw.handle(seal_v2(s1_key, 1, 9, 1, "shelter_env",
@@ -200,6 +203,8 @@ def run_scenario(
                               {"co_ppm": 9, "gas": True, "gas_rel": 82, "gas_alarm": True}), "sim")
             gw.handle(seal_v2(s1_key, 1, 9, 3, "shelter_env",
                               {"co_ppm": 12, "gas": True, "gas_rel": 88, "gas_alarm": True}), "sim")
+            # #18: route node R7 reports the B03 approach lane blocked; the engine closes its real graph edges.
+            gw.handle(seal_v2(r7_key, 7, 9, 1, "road_blocked", {"edge_ref": 1}), "sim")
 
         # Mark one route segment BLOCKED so engine detours around it.
         if routes_path.exists():
@@ -216,7 +221,7 @@ def run_scenario(
             _say("ACT 2", ">>> Presenter: click Approve evacuation on the console (S1), then press Enter <<<")
             _pause(False, "after Approve evacuation")
         record(2, "Shelters & detour", "live", time.monotonic() - t0,
-               "REPLAY 47 B v2 alarm -> S1 UNUSABLE, arrivals rerouted, 1 route segment BLOCKED"
+               "REPLAY 47 B v2 alarm -> S1 UNUSABLE, arrivals rerouted, R1 BLOCKED, R7 road report closes R7:1"
                + (" (human approval skipped in --auto; never scripted)" if auto else " (officer approved on console)"))
     except Exception as e:
         _fallback(sample, out, ["places.geojson", "assignment.json", "routes.geojson"])

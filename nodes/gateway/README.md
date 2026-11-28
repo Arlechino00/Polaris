@@ -56,7 +56,7 @@ Every frame is 47 B. `pseudonyms.py` finds the node and counter from the pseudon
 Both versions:
 - The nonce is derived and never sent: `node_id | key_id | 0x00 | 0x00000000 | seq`.
 - Replay protection is a 64-frame window per node and key. It's saved after every frame and rebuilt from the event log if the state file is lost.
-- Frames carry no coordinates. A route node sends a segment number (`edge_ref`), and `edge_map.json` maps it to an OSM edge.
+- Frames carry no coordinates. A route node sends a segment number (`edge_ref`), and `edge_map.json` maps it to the street stretch it watches, stored as walk-graph vertices.
 - The IFACE-2 event is the same whichever version carried it.
 
 ## Events (IFACE-2)
@@ -65,7 +65,7 @@ Sample: [`data/node_events.sample.jsonl`](../../data/node_events.sample.jsonl), 
 - **S1 shelter node:** it fills up, CO and gas rise, the certified detector trips, and it ends full.
 - **R7 route node:** it reports a blocked segment (`road_blocked`), GNSS interference and a confirmed passage, then goes silent (`node_silent`) and comes back (`node_back`).
 
-Route segments map to **placeholder** OSM edges (`u`/`v` 9000xx) until ROUTE-1's graph exists (#18). `gnss_interference` carries no edge: it applies to the reporting node's segments (`R7:*` in `edge_map.json`).
+Route segments map to real walk-graph stretches (#18): `map_edges.py set R7:1 --from LON,LAT --to LON,LAT --name ...` writes them, and `map_edges.py check` confirms they still lie on the current `data/build/walk_galati.pkl`. The engine closes a reported segment only when it matches the graph vertex for vertex. Otherwise it lists the report under `manifest.json` → `node_closures.rejected` with a reason and never guesses. Placements are `SCENARIO` until a node is installed. `gnss_interference` carries no edge: it applies to the reporting node's segments (`R7:*` in `edge_map.json`).
 
 ```json
 {"v":1,"node":"S1","node_id":1,"key_id":1,"type":"shelter_env","co_ppm":61,"gas":true,"gas_rel":88,"gas_alarm":true,
@@ -159,4 +159,5 @@ For each **escalated** event, a second opinion goes to `data/build/second_opinio
 | `second_opinion.py` | VAKYN / SVM second opinion with allow-listed data (#14) |
 | `learn.py` | Before/after accuracy of retraining on officer decisions (#15) |
 | `nodes.json` | Node registry (no secrets) |
-| `edge_map.json` | Route segment → OSM edge, filled once ROUTE-1's graph exists |
+| `edge_map.json` | Route segment → walk-graph stretch (`u`/`v`/`key` + `coords`), written by `map_edges.py` |
+| `map_edges.py` | Map a route node's segment onto the walk graph; `check` before the demo |

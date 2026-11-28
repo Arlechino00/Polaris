@@ -1,4 +1,81 @@
 {
-  "_comment": "Route node segment -> OSM edge (u, v, key) in data/build/graph_*.graphml. Placeholder until ROUTE-1's graph exists; routing treats an unknown edge as a rejected event.",
-  "R7:1": null
+ "_comment": "#18: route node segment (NODE:edge_ref) -> the road stretch it watches, as walk-graph vertices (data/build/walk_galati.pkl, --basemap build). Written by map_edges.py; check with `python nodes/gateway/map_edges.py check`. Placements are SCENARIO until a node is installed. An unknown or off-graph segment is rejected by routing, never guessed.",
+ "R7:1": {
+  "u": 13135,
+  "v": 13129,
+  "key": 0,
+  "name": "service lane on the B03 approach (unnamed in OSM)",
+  "coords": [
+   [
+    28.05591,
+    45.43136
+   ],
+   [
+    28.05582,
+    45.43088
+   ],
+   [
+    28.05577,
+    45.43062
+   ],
+   [
+    28.05573,
+    45.43042
+   ],
+   [
+    28.05567,
+    45.43014
+   ],
+   [
+    28.05564,
+    45.42999
+   ],
+   [
+    28.05558,
+    45.42971
+   ]
+  ],
+  "length_m": 184,
+  "graph": "29536 nodes / 33389 edges",
+  "label": "SCENARIO"
+ },
+ "R7:2": {
+  "u": 866,
+  "v": 872,
+  "key": 0,
+  "name": "pedestrian street parallel to the lane (unnamed in OSM)",
+  "coords": [
+   [
+    28.05539,
+    45.43192
+   ],
+   [
+    28.05531,
+    45.43145
+   ],
+   [
+    28.05522,
+    45.43094
+   ],
+   [
+    28.05518,
+    45.43067
+   ],
+   [
+    28.05515,
+    45.43048
+   ],
+   [
+    28.05507,
+    45.43005
+   ],
+   [
+    28.05502,
+    45.42981
+   ]
+  ],
+  "length_m": 235,
+  "graph": "29536 nodes / 33389 edges",
+  "label": "SCENARIO"
+ }
 }
