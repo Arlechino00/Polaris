@@ -184,11 +184,16 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   txt(s, "TEAM AND NEXT STEPS", { x: 0.8, y: 0.5, w: 8, h: 0.3, fontSize: 11, bold: true, charSpacing: 2, color: HEX.accent5 });
   // Photos and experience lines are supplied by each person: placeholders until then (BIZPLAN-5).
   // Experience lines as each person supplied them (board, BIZPLAN-5); "[experience line]" until then.
+  // Headshots supplied by each person (docs/pitch/assets/bizplan/team-*.jpg, square); a PHOTO placeholder until then.
+  const PHOTOS = { "Georgescu Gabriel": "team-georgescu-gabriel.jpg" };
   const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", "Embedded software engineer, experience in AI industry"], ["Tomescu Vlad", "Console, integration, pitch", "Java backend + frontend developer, 5 years in software"]];
   team.forEach(([n, role, exp], i) => {
     const x = 0.65 + i * 2.75, d = 1.7;
-    s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: 1.05, w: d, h: d, fill: { color: "1C4766" }, line: { color: "C9D3DC", width: 1.5, dashType: "dash" }, objectName: `photo placeholder ${n}` });
-    txt(s, "PHOTO", { x: x + 0.3, y: 1.05, w: d, h: d, fontSize: 12, bold: true, charSpacing: 2, color: "C9D3DC", align: "center", valign: "middle" });
+    if (PHOTOS[n]) s.addImage({ path: IMG(PHOTOS[n]), x: x + 0.3, y: 1.05, w: d, h: d, rounding: true, altText: `Photo of ${n}`, objectName: `photo ${n}` });
+    else {
+      s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: 1.05, w: d, h: d, fill: { color: "1C4766" }, line: { color: "C9D3DC", width: 1.5, dashType: "dash" }, objectName: `photo placeholder ${n}` });
+      txt(s, "PHOTO", { x: x + 0.3, y: 1.05, w: d, h: d, fontSize: 12, bold: true, charSpacing: 2, color: "C9D3DC", align: "center", valign: "middle" });
+    }
     txt(s, n, { x: x - 0.15, y: 2.9, w: 2.6, h: 0.4, fontSize: 17, bold: true, color: C.background1, align: "center" });
     txt(s, role, { x: x - 0.15, y: 3.3, w: 2.6, h: 0.35, fontSize: 12, bold: true, color: HEX.accent5, align: "center" });
     txt(s, exp || "[experience line]", { x: x - 0.15, y: 3.65, w: 2.6, h: 0.6, fontSize: 12, italic: !exp, color: exp ? C.background1 : "C9D3DC", align: "center" });
