@@ -12,7 +12,9 @@ const fa = require("react-icons/fa6");
 const sharp = require("sharp");
 const { applyTheme } = require(process.argv[2]);
 
-const OUT = path.join(__dirname, "Polaris-business-plan.pptx");
+const OUT = process.env.PPTX_OUT || path.join(__dirname, "Polaris-business-plan.pptx");
+// The 60 s demo, embedded on its own slide after Solution when the file is present (DEMO_VIDEO overrides the path).
+const DEMO = process.env.DEMO_VIDEO || path.join(__dirname, "media", "polaris-demo-60s.mp4");
 const IMG = (f) => path.join(__dirname, "assets", "bizplan", f);
 // Colours from DESIGN.md / the pitch deck: navy chart ink, magenta overprint, sand cards, paper.
 const THEME = {
@@ -125,6 +127,17 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
     { x: 0.8, y: 6.4, w: 5.5, h: 0.5, fontSize: 14, valign: "middle" });
   s.addNotes("~35 s. Four layers, one offline laptop. The screenshot: a candidate site checked by satellite, drone and sensors; the video shows the rest. We never say safe: we show how long, how sure, and where there is room.");
 
+  // ================================================================ 3b. live demo: the 60 s screen recording, embedded
+  if (require("fs").existsSync(DEMO)) {
+    s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
+    head(s, "LIVE DEMO", "The whole flow in 60 seconds");
+    const vw = 10.4, vh = vw * 9 / 16, vx = (13.333 - vw) / 2;
+    const cover = "image/jpeg;base64," + require("fs").readFileSync(path.join(__dirname, "assets", "bizplan", "console.jpg")).toString("base64");
+    s.addMedia({ type: "video", path: DEMO, cover, x: vx, y: 1.55, w: vw, h: vh });
+    caption(s, "Sandbox console on sample data (SCENARIO); the drone, its camera view and OSNMA are SIMULATED.", vx, 1.6 + vh, vw);
+    s.addNotes("~60 s. Play the demo: layers, shelters and their walks, sensor charts, the officer decides, the drone land assessment, adding a shelter and a medical point, the Galileo alert audit.");
+  }
+
   // ================================================================ 4. competitors
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
   head(s, "COMPETITION", "Others cover pieces; Polaris combines them");
@@ -167,7 +180,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   txt(s, "TEAM AND NEXT STEPS", { x: 0.8, y: 0.5, w: 8, h: 0.3, fontSize: 11, bold: true, charSpacing: 2, color: HEX.accent5 });
   // Photos and experience lines are supplied by each person: placeholders until then (BIZPLAN-5).
   // Experience lines as each person supplied them (board, BIZPLAN-5); "[experience line]" until then.
-  const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", null], ["Tomescu Vlad", "Console, integration, pitch", null]];
+  const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", null], ["Tomescu Vlad", "Console, integration, pitch", "Java backend + frontend developer, 5 years in software"]];
   team.forEach(([n, role, exp], i) => {
     const x = 0.65 + i * 2.75, d = 1.7;
     s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: 1.05, w: d, h: d, fill: { color: "1C4766" }, line: { color: "C9D3DC", width: 1.5, dashType: "dash" }, objectName: `photo placeholder ${n}` });
