@@ -49,6 +49,25 @@ function condList(c) {
   return `<div class="cond">${head}${top.length ? `<ul>${top.map(row).join('')}</ul>` : ''}${notes.length ? `<details><summary>${notes.length} note${notes.length > 1 ? 's' : ''} on this route</summary><ul>${notes.map(row).join('')}</ul></details>` : ''}</div>`
 }
 
+// A second, independent model's read of the same event (MODELS-VIS-1): agreement is evidence, disagreement a reason
+// to look twice. A non-independent check (agree: null) says so instead of counting as agreement.
+function secondLine(r) {
+  const o = r?.second
+  if (!o) return ''
+  const name = /svm/i.test(`${o.model || ''} ${o.source || ''}`) ? 'SVM' : (o.source || 'second model')
+  const verdict = r.agree === true ? 'agrees' : r.agree === false ? `disagrees · reads ${esc(READS[o.label] || o.label || 'unknown')}` : 'no independent check'
+  const pct = Number.isFinite(o.conf) ? ` · ${Math.round(o.conf * 100)} %` : ''
+  return `<p class="model second">Second opinion (${esc(name)}): <b>${verdict}</b>${pct}</p>`
+}
+
+// UNSURE routes with a vision-model note (MODELS-VIS-1): advisory text for the officer, never a verdict.
+export function routeNotes(v) {
+  const rs = (v.routes || []).map((f) => f.properties).filter((r) => r.verdict === 'UNSURE' && r.triage_note)
+  if (!rs.length) return ''
+  return `<h3>Routes to check <small>${rs.length}</small></h3>${rs.map((r) => `<div class="card vlm"><p class="dt"><b>${esc(r.id)} · UNSURE${r.conf != null ? ` ${Number(r.conf).toFixed(2)}` : ''}</b>${r.label ? ` <span class="tg">${esc(r.label)}</span>` : ''}</p>
+    <p class="vnote"><em>VLM note (SmolVLM-500M, advisory)</em>“${esc(r.triage_note)}”</p></div>`).join('')}`
+}
+
 export function decisionCards(v) {
   const reqs = v.assignment?.evacuation_requests || []
   let waiting = 0
@@ -105,7 +124,7 @@ export function escalationCards(v) {
     // assess.conf is the model's vote share for sensor readings only; other event types are judged by rule.
     const votes = ev.type === 'shelter_env' && a.conf != null ? ` · ${Math.round(a.conf * 100)} % of model votes` : ''
     return `<div class="card esc"><div class="dt"><b>${esc(ev.node)} · ${esc(WHAT[ev.type] || String(ev.type).replaceAll('_', ' '))}</b><span>${hmz(e.rx_ts)}</span></div>
-      <p class="model">Model reads <b>${esc(READS[a.label] || a.label || 'unknown')}</b> · severity ${esc(a.severity ?? '–')}/5${votes}</p>
+      <p class="model">Model reads <b>${esc(READS[a.label] || a.label || 'unknown')}</b> · severity ${esc(a.severity ?? '–')}/5${votes}</p>${secondLine(v.second?.[e.id])}
       <p class="proof"><em>PROOF</em><span>${esc((a.reasons || []).join(' · ') || 'no reasons given')}</span></p>${err}
       ${!v.write ? '<p class="quiet wait">Waiting for an officer.</p></div>' : `<div class="btns three">
         <button data-esc="confirm" data-id="${esc(e.id)}"${busy}>Real event</button>

@@ -67,7 +67,7 @@ Consumers may use the agreed sample or a clearly labelled stub while waiting. IF
 | Sat 28 Nov, now | Owners post CLAIMs. IFACE-2 and IFACE-3 samples committed first |
 | Sat by 20:00 | Fallbacks land: precomputed layers, the engine on sample events, the UI reading samples, the ESP32 sending one verified frame |
 | Sat 20:00 – Sun 02:00 | Full versions: the live gateway → engine → UI loop, Route Verdict on the replay, jamming and stale-data handling |
-| Sun 09:00 | Feature cut-off. Fixes and rehearsal only |
+| Sun 13:00 | Feature cut-off, moved from 09:00 by gabi200 on 29 Nov ([MODELS-VIS-1](https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7253280464)). Fixes and rehearsal only after it |
 | Sun 12:00 | Pitch deck and 2-page summary final (DoubleNico) |
 | Sun 15:00 | Submit. Pitches at 15:30 |
 

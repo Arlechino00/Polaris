@@ -414,7 +414,7 @@ export function createChart(el, { onSelect, onSite }) {
       const line = coords(f.geometry)
       const mid = midpoint(line)
       if (r.verdict === 'BLOCKED') add(mid, '', { cls: 'strike', rotate: angle(line) + 90, pri: 0 })
-      add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}</small>`, {
+      add(mid, `${esc(r.id)} ${esc(r.verdict)} ${r.conf != null ? r.conf.toFixed(2) : ''}<small>${esc(r.evidence || r.source || '')}${r.triage_note ? ' · VLM note' : ''}</small>`, {
         pri: r.verdict === 'BLOCKED' ? 1 : 2, place: AROUND(22), cls: `tag-map${r.verdict === 'BLOCKED' ? ' red' : ''}`,
       })
     }

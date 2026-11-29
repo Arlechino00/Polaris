@@ -708,6 +708,9 @@ button.link:hover b, button.link:focus-visible b { text-decoration: underline; t
 .dq li span { grid-column: 2; color: var(--ink-2); }
 .corr { margin-top: 6px; font: 500 15px/20px var(--sans); }
 .corr > span { display: block; font-size: 14px; color: var(--ink-2); }
+.card.vlm .dt .tg { font-size: 11px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+.vnote { margin-top: 4px; font: 500 15px/20px var(--sans); color: var(--ink); }
+.vnote em { display: block; font: 700 12px/16px var(--cond); font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 2px; }
 .wx { margin: 2px 0 4px; font: 500 14px/18px var(--cond); color: var(--ink-2); }
 .wx .tg { font-size: 11px; padding: 0 5px; margin-left: 2px; vertical-align: 1px; }
 .wx small { font-size: 12px; }

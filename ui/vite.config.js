@@ -28,6 +28,11 @@ function escalationFiles() {
   if (fs.existsSync(live)) return { queue: live, officer: env('CASSINI_OFFICER_DECISIONS', 'data/build/officer_decisions.jsonl') }
   return { queue: path.join(ROOT, 'data/escalations.sample.jsonl'), officer: path.join(ROOT, 'data/officer_decisions.sample.jsonl') }
 }
+// The gateway's second opinion on each assessed event (MODELS-VIS-1), joined to escalations on id.
+function secondOpinionsFile() {
+  const live = env('CASSINI_SECOND_OPINIONS', 'data/build/second_opinions.jsonl')
+  return fs.existsSync(live) ? live : path.join(ROOT, 'data/second_opinions.sample.jsonl')
+}
 const UI_DIR = path.join(ROOT, 'data/ui')
 const DECISIONS = path.join(UI_DIR, 'decisions.jsonl')
 const ESC_DECISIONS = path.join(UI_DIR, 'escalation_decisions.jsonl')
@@ -347,6 +352,10 @@ function dataApi(server) {
     if (p === '/iface2/escalations.jsonl' || p === '/iface2/officer_decisions.jsonl' || p === '/ui/escalation_decisions.jsonl') {
       const f = p === '/ui/escalation_decisions.jsonl' ? ESC_DECISIONS : escalationFiles()[p.includes('officer') ? 'officer' : 'queue']
       return fs.existsSync(f) ? readOr404(res, f) : send(res, 200, '', 'application/x-ndjson') // nothing escalated yet
+    }
+    if (p === '/iface2/second_opinions.jsonl') {
+      const f = secondOpinionsFile()
+      return fs.existsSync(f) ? readOr404(res, f) : send(res, 200, '', 'application/x-ndjson')
     }
     if (p === '/api/source') {
       return send(res, 200, JSON.stringify({

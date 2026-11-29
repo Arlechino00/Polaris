@@ -13,7 +13,7 @@ import { droneSvg } from './drone.js'
 import { openChartFull } from './chartfull.js'
 import { initSplit } from './split.js'
 import { can, role, session } from './auth.js'
-import { addButton, addForm, bindForm, sitesTab, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, shelterDetail, shelterList } from './rail.js'
+import { addButton, addForm, bindForm, sitesTab, decisionCards, escalationCards, minutesBetween, nodesTab, registryDetail, registryList, routeNotes, shelterDetail, shelterList } from './rail.js'
 import { destroyCharts, drawCharts } from './charts.js'
 import { applyOverrides, buildContext, checkPlace, sensorAlarm } from './checks.js'
 import { dtg, esc, hm, local, truthOf } from './fmt.js'
@@ -59,6 +59,7 @@ async function poll() {
       getLines('/iface2/escalations.jsonl'),
       Promise.all([getLines('/iface2/officer_decisions.jsonl'), getLines('/ui/escalation_decisions.jsonl')]).then(([a, b]) => [...a, ...b]),
     ])
+    state.second = await getLines('/iface2/second_opinions.jsonl').catch(() => [])
     state.overrides = await getLines('/ui/overrides.jsonl')
     // SITE-1 candidates (with SITE-2 drone status) and CORRIDOR-1 lines; an empty layer when not produced yet
     ;[state.sites, state.corridors] = await Promise.all(['sites', 'corridors'].map((n) => getJson(`/iface3/${n}.geojson`).catch(() => null)))
@@ -135,6 +136,8 @@ function viewModel() {
     escNodes: new Set(escalations.filter((e) => !escDecided[e.id]).map((e) => e.event?.node)),
     places, byId, flowsTo, lastDecision, lastRx, staleMin,
     assignment: f.assignment,
+    routes: f.routes?.features || [],
+    second: Object.fromEntries([...(state.second || [])].sort((x, y) => String(x.rx_ts).localeCompare(String(y.rx_ts))).map((r) => [r.id, r])), // latest row per id wins
     events: state.events,
     pendingPlaces: new Set(reqs.filter((r) => lastDecision[r.place]?.action !== 'approve').map((r) => r.place)),
     sel: state.sel,
@@ -229,7 +232,7 @@ let shownSeries = { place: null, list: [] }
 function render() {
   renderFeed()
   if (!state.files) return
-  const key = JSON.stringify([state.manifest.generated_at, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.regRows.length, state.adding, state.addError, state.reveal, state.ellipse?.generated_at, JSON.stringify(state.sites)?.length, JSON.stringify(state.corridors)?.length, state.siteOvr, state.sel, state.tab, state.pending, state.decisionError])
+  const key = JSON.stringify([state.manifest.generated_at, state.second?.length, state.events.length, state.decisions.length, state.escalations.length, state.escDecisions.length, state.overrides.length, !!state.ctx, state.ovrOpen, state.layerTick, state.regRows.length, state.adding, state.addError, state.reveal, state.ellipse?.generated_at, JSON.stringify(state.sites)?.length, JSON.stringify(state.corridors)?.length, state.siteOvr, state.sel, state.tab, state.pending, state.decisionError])
   if (key === lastKey) return
   lastKey = key
 
@@ -266,7 +269,7 @@ function render() {
     $(`p-${t}`).hidden = !on
   }
   destroyCharts()
-  if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html
+  if (state.tab === 'decide') $('p-decide').innerHTML = (waiting ? '' : '<p class="quiet">Nothing waits for your approval.</p>') + d.html + e.html + routeNotes(v)
   if (state.tab === 'nodes') {
     $('p-nodes').innerHTML = nodes.html + bindForm(v)
     drawCharts($('p-nodes'), nodes.series)
