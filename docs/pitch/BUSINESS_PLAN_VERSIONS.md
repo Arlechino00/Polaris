@@ -11,7 +11,7 @@ v1 has unverified competitors (Palantir, ATAK tools, ICEYE, Jupiter Intelligence
 | Executive summary | Table with three paying segments | Civil buyers first, defence and humanitarian named as the second segment |
 | Problem | Medical teams sent blind, including repeat strikes on responders | Shelters and routes, aimed at the civil officer |
 | Solution | Forward sensor nodes placed before teams move | Route nodes along key roads, plus Sentinel-2 |
-| Defence and humanitarian | Section 4.1, the priority: armed forces, CIMIC, NATO/EU, UN, ICRC, NGOs, disaster response; SAFE, NATO DIANA, EDF, ECHO | Section 4.2, protective and medical only; 3 buyer rows; no disaster-response row, DIANA or EDF; pitch stays civil |
+| Defence and humanitarian | Section 4.1, the priority: armed forces, CIMIC, NATO/EU, UN, ICRC, INGOs, NGOs, disaster response; SAFE, NATO DIANA, EDF, ECHO | Section 4.2, protective and medical only; 4 buyer rows incl. INGOs; no disaster-response row, DIANA or EDF; pitch stays civil |
 | B2B | Section 4.3: security firms, infrastructure, construction land-risk reports, insurers, post-conflict rebuilding | One roadmap line (insurers and infrastructure) |
 | Market size | Extra rows for defence and B2B (OPEN) | Civil rows only |
 | Value proposition | Includes "choose land to build on" | Includes the Galileo alert pre-check |

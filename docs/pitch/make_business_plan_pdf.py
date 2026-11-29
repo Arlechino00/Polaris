@@ -63,7 +63,7 @@ s += [Paragraph("1. Executive summary", H1),
            "CO, smoke, flooding, power loss and over-crowding, so a shelter that has become a trap is flagged and its people are re-assigned; "
            "medical teams are sent only along routes reported clear."),
       para("<b>Who pays:</b> B2G civil protection: county emergency inspectorates (ISU), city halls and national civil-protection agencies. "
-           "First pilot: ISU Galati with Galati City Hall. Second segment: military and CIMIC medical units, missions and humanitarian "
+           "First pilot: ISU Galati with Galati City Hall. Second segment: military and CIMIC medical units, missions, international NGOs (INGOs) and humanitarian "
            "medical teams in war and disaster zones, for protective, medical-only use.")]
 
 s += [Paragraph("2. The problem", H1),
@@ -117,6 +117,7 @@ s += [Paragraph("4.2 Defence and humanitarian medical segment (protective, medic
     ["Military medical services (field medical care)", "Sensor-monitored medical shelters and posts; route check before moving casualties and medical supplies", "National defence procurement; EU SAFE where eligible"],
     ["CIMIC units, NATO / EU missions", "Shared picture of civilian shelters, their capacity and condition", "Mission budgets"],
     ["Humanitarian medical teams (UN agencies, ICRC, WHO EMT, medical NGOs)", "Sensors placed before a team deploys; gas, flood, power alarms inside clinics and shelters", "ECHO humanitarian funding, donor grants"],
+    ["International NGOs (INGOs), e.g. MSF, IRC, Save the Children, Mercy Corps (examples, not contacted)", "Staff and patient safety in clinics, shelters and convoys: sensor-monitored sites, route check before moving teams and supplies, duty-of-care log", "Institutional donors (ECHO, national aid agencies); INGO security and operations budgets (OPEN)"],
 ], [52, 70, 52]) + [
     para("Pricing for a deployable field kit (nodes, gateway, offline laptop, training) is OPEN. No buyer in this segment has been contacted.")]
 
