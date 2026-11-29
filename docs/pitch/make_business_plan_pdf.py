@@ -250,7 +250,9 @@ s += [Paragraph("9. Team and next steps", H1),
           "Book the first buyer interviews across all three segments.",
           "Price one installed node and one field kit for real.",
           "Get a legal opinion on dual-use and defence sales.",
-      ])
+      ]) + [para("<b>Status of this plan:</b> no buyer has been interviewed yet; every buyer statement is a hypothesis. "
+                 "<b>Tags:</b> ESTIMATE = our number with its assumption; OPEN = no evidence yet; ROADMAP = not built. "
+                 "Structured on the CASSINI Business Design Playbook" + cite("playbook") + ".")]
 
 REF = ParagraphStyle("REF", parent=NOTE, fontSize=7.4, leading=9.4, leftIndent=16, firstLineIndent=-16, spaceAfter=2)
 
