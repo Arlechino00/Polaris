@@ -20,7 +20,9 @@
 #define PIN_EXT_GAS 11    // household gas detector, NC dry contact to GND, pull-up
 // 1 when the certified detector is wired. Unwired, the open contact reads as a permanent
 // alarm (fail-safe), so set 0 for bench work without it; gas_alarm is then not reported.
+#ifndef EXT_GAS_PRESENT  // EXT_GAS=0 build.sh / ota_push.py: kit without the detector wired
 #define EXT_GAS_PRESENT 1
+#endif
 
 // ---- outputs and UI --------------------------------------------------------
 #define PIN_LED_R 21      // RGB LED, common cathode

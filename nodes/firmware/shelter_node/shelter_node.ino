@@ -160,6 +160,9 @@ static void send(const payload_t &p) {
   memcpy(line, "F1:", 3);
   for (size_t i = 0; i < n; i++) sprintf(line + 3 + 2 * i, "%02x", out[i]);
   Serial.println(line);  // USB fallback: gateway.py --link serial
+#if OTA
+  if (ota_ble_stopped()) return;  // BLE is down for an upload; the node reboots right after
+#endif
   if (ble_connected && frame_char) {
     frame_char->setValue(out, n);
     frame_char->notify();

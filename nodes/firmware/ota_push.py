@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -58,6 +59,20 @@ def multipart(field: str, filename: str, data: bytes) -> tuple[bytes, str]:
     head = (f"--{b}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{filename}\"\r\n"
             "Content-Type: application/octet-stream\r\n\r\n").encode()
     return head + data + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}"
+
+
+def wait_up(status_url: str, seconds: int = 90) -> None:
+    """After a failed upload the node reboots (at most ~60 s); wait until it answers again."""
+    end = time.time() + seconds
+    time.sleep(3)
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(status_url, timeout=3).read()
+            time.sleep(2)  # let BLE and Wi-Fi settle after boot
+            return
+        except Exception:  # noqa: BLE001 - not up yet
+            time.sleep(2)
+    sys.exit(f"{status_url} did not come back within {seconds} s")
 
 
 def main() -> None:
@@ -99,15 +114,37 @@ def main() -> None:
         print(f"(status read failed: {e})")
 
     body, ctype = multipart("firmware", "shelter_node.bin", data)
-    req = urllib.request.Request(f"http://{a.host}/api/ota", data=body, method="POST",
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": ctype})
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            print(f"HTTP {r.status}: {r.read().decode('utf-8', 'replace').strip()}")
-    except urllib.error.HTTPError as e:
-        sys.exit(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace').strip()[:300]}")
-    except (urllib.error.URLError, OSError) as e:  # nothing recorded: the board may still run its old image
-        sys.exit(f"upload to {a.host} failed: {getattr(e, 'reason', e)}. Check /api/status before retrying.")
+    auth = {"Authorization": f"Bearer {token}"}
+    attempts = 5
+    for attempt in range(1, attempts + 1):
+        # This firmware pauses BLE before the transfer (POST /api/ota/prepare) so Wi-Fi runs without
+        # modem sleep; the canary firmware has no such endpoint (404) and needs none.
+        try:
+            urllib.request.urlopen(urllib.request.Request(f"http://{a.host}/api/ota/prepare", data=b"", method="POST",
+                                                          headers=auth), timeout=15).read()
+            print("prepared: BLE paused on the node until it reboots")
+            time.sleep(1.5)
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                sys.exit(f"prepare: HTTP {e.code}: {e.read().decode('utf-8', 'replace').strip()[:300]}")
+        except (urllib.error.URLError, OSError) as e:
+            sys.exit(f"prepare on {a.host} failed: {getattr(e, 'reason', e)}")
+        req = urllib.request.Request(f"http://{a.host}/api/ota", data=body, method="POST",
+                                     headers={**auth, "Content-Type": ctype})
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                print(f"HTTP {r.status}: {r.read().decode('utf-8', 'replace').strip()}")
+            break
+        except (urllib.error.URLError, OSError) as e:  # nothing recorded: the board may still run its old image
+            # Retryable: a reset connection, or 500 ota_failed (the bootloader check rejected a damaged
+            # transfer; the node reboots on its old image). 401 and other errors stop at once.
+            text = e.read().decode("utf-8", "replace").strip()[:300] if isinstance(e, urllib.error.HTTPError) else str(getattr(e, "reason", e))
+            if isinstance(e, urllib.error.HTTPError) and e.code != 500:
+                sys.exit(f"HTTP {e.code}: {text}")
+            if attempt == attempts:
+                sys.exit(f"upload to {a.host} failed {attempts} times: {text}. Check /api/status.")
+            print(f"attempt {attempt} failed ({text}); waiting for the node, then retry {attempt + 1}/{attempts}")
+            wait_up(status)
 
     with LEDGER.open("a", encoding="utf-8") as fh:
         fh.write(f"{entry} {datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} ota={a.host} board={a.board}\n")

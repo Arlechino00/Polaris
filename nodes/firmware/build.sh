@@ -43,11 +43,12 @@ fi
 
 # QUIET=0 builds the stage-demo profile (send on change, 5 s alarm re-report); default 1 (nodes/QUIET.md).
 # OTA=1 adds Wi-Fi and the OTA endpoints; default 0 keeps the node BLE/USB only.
-DEFS="-DQUIET=${QUIET:-1} -DOTA=${OTA:-0}"
+# EXT_GAS=0: no household detector wired on GPIO11 (its open contact would read as a permanent alarm).
+DEFS="-DQUIET=${QUIET:-1} -DOTA=${OTA:-0} -DEXT_GAS_PRESENT=${EXT_GAS:-1}"
 if [ "${OTA:-0}" = "1" ] && [ ! -f "$SECRETS_DIR/ota_secrets.h" ]; then
   echo "OTA=1 needs $SECRETS_DIR/ota_secrets.h (see README: OTA)"; exit 1
 fi
-echo "profile: QUIET=${QUIET:-1} OTA=${OTA:-0}"
+echo "profile: QUIET=${QUIET:-1} OTA=${OTA:-0} EXT_GAS=${EXT_GAS:-1}"
 "$CLI" --config-file "$CFG" compile --fqbn "$FQBN" \
   --build-property "compiler.cpp.extra_flags=-I$SECRETS_DIR $DEFS" \
   --build-property "compiler.c.extra_flags=-I$SECRETS_DIR $DEFS" \

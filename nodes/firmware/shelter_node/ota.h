@@ -11,5 +11,7 @@
 void ota_begin(void (*safety)());
 void ota_loop();
 bool ota_active();
+// True once an authenticated upload has stopped BLE (see ota.cpp); cleared only by the reboot.
+bool ota_ble_stopped();
 
 #endif
