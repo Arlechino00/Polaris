@@ -32,8 +32,7 @@ const C = pres.SchemeColor;
 // ---------------------------------------------------------------- layouts
 pres.defineSlideMaster({ title: "DARK", background: { color: C.text1 },
   objects: [{ placeholder: { options: { name: "title", type: "title", x: 0.8, y: 3.1, w: 8.2, h: 1.6, fontSize: 40, bold: true, color: C.background1, valign: "top", align: "left" }, text: "" } },
-            { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 4.75, w: 8.2, h: 1.2, fontSize: 18, color: "C9D3DC", valign: "top", align: "left" }, text: "" } },
-            { text: { text: "12TH CASSINI HACKATHON · GALAȚI · 29 NOV 2026", options: { x: 0.8, y: 6.85, w: 7, h: 0.3, fontSize: 9, bold: true, charSpacing: 1, color: "C9D3DC" } } }] });
+            { placeholder: { options: { name: "body", type: "body", x: 0.8, y: 4.75, w: 8.2, h: 1.2, fontSize: 18, color: "C9D3DC", valign: "top", align: "left" }, text: "" } } ] });
 pres.defineSlideMaster({ title: "CONTENT", background: { color: C.background2 },
   objects: [{ placeholder: { options: { name: "kicker", type: "body", x: 0.6, y: 0.38, w: 9, h: 0.3, fontSize: 11, bold: true, charSpacing: 2, color: C.accent1, margin: 0, align: "left" }, text: "" } },
             { placeholder: { options: { name: "title", type: "title", x: 0.6, y: 0.68, w: 12.1, h: 0.75, fontSize: 30, bold: true, color: C.text1, margin: 0, valign: "top", align: "left" }, text: "" } },
@@ -85,7 +84,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   pres.addSection({ title: "Pitch" });
   s = pres.addSlide({ masterName: "DARK", sectionTitle: "Pitch" });
   s.addImage({ path: IMG("polaris-lockup-reverse.png"), x: 0.8, y: 0.9, w: 4.2, h: 4.2 * 514 / 1600, altText: "Polaris logo" });
-  s.addText("Data first, people second", { placeholder: "title" });
+  s.addText("Know before anyone moves", { placeholder: "title" });
   s.addText("Protected passage and shelter for medical teams and civilians in strike, war and disaster zones", { placeholder: "body" });
   img(s, "map-sentinel2.jpg", 9.3, 0.9, 3.4, 3.4 * 885 / 1058, "Console map on the Sentinel-2 scene of 22 Nov 2026", false);
   txt(s, "Console on sample data (SCENARIO) over Copernicus Sentinel-2, 22 Nov 2026", { x: 9.3, y: 0.95 + 3.4 * 885 / 1058, w: 3.4, h: 0.6, fontSize: 10, color: "C9D3DC" });
