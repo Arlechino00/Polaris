@@ -18,27 +18,38 @@ MAX_AGE = timedelta(minutes=60)
 TRIAGE_PATH = Path(__file__).with_name("triage_notes.json")
 
 
+ALLOWED_SOURCES = {"LIVE HW", "REPLAY", "SCENARIO", "LADI-v2 (RescueNet)", "RescueNet masks"}
+
+
 def make_feature(graph, segment, predictions, from_masks=False):
     segment_id = segment["id"]
-    edge = segment["edge"]
-    if len(edge) != 2 or not graph.has_edge(*edge):
-        raise ValueError(f"{segment_id}: {edge} is not a walk-graph edge")
-    coordinates = [[float(graph.nodes[n][key]) for key in ("x", "y")] for n in edge]
+    edge = segment.get("edge")
+    if isinstance(edge, list) and len(edge) == 2 and graph.has_edge(*edge):
+        coordinates = [[float(graph.nodes[n][key]) for key in ("x", "y")] for n in edge]
+        out_edge = edge
+    elif segment.get("coordinates"):
+        coordinates = segment["coordinates"]
+        out_edge = None
+    else:
+        raise ValueError(f"{segment_id}: {edge} is not a walk-graph edge and no coordinates fallback")
     frame_id = segment["frame_id"]
     fix = segment.get("galileo_fix") or {}
     osnma = fix.get("osnma")
     s1_change = segment.get("s1_change")
     ems = segment.get("ems")
+    source = "REPLAY"
     if ems is not None:
         evidence, label = "EMS", ems["label"]
         verdict, conf = ems["verdict"], ems["conf"]
     elif frame_id is not None:
         evidence, label = "DRONE", "SIMULATED"
         if from_masks:
+            source = "RescueNet masks"
             verdict = mask_verdict(frame_id)["ground_truth"]
             # The mask thresholds give a deterministic category, not a model confidence.
             conf = 0.0 if verdict == "UNSURE" else 1.0
         else:
+            source = "LADI-v2 (RescueNet)"
             prediction = predictions[frame_id]
             verdict, conf = prediction["verdict"], prediction["conf"]
     else:
@@ -49,12 +60,13 @@ def make_feature(graph, segment, predictions, from_masks=False):
     if conf < MIN_CONF or (evidence == "DRONE" and osnma is not True):
         # an unauthenticated frame keeps its reading but never shows decisive confidence (reads as a contradiction)
         verdict, conf = "UNSURE", min(conf, round(MIN_CONF - 0.01, 2))
+    conf = round(float(conf), 4)
     return {
         "type": "Feature",
         "geometry": {"type": "LineString", "coordinates": coordinates},
         "properties": {
-            "id": segment_id, "edge": edge, "frame_id": frame_id, "osnma": osnma,
-            "verdict": verdict, "conf": conf, "source": "REPLAY", "label": label,
+            "id": segment_id, "edge": out_edge, "frame_id": frame_id, "osnma": osnma,
+            "verdict": verdict, "conf": conf, "source": source, "label": label,
             "evidence": evidence, "node": None, "obs_ts": None,
             "s1_change": s1_change, "s1_rank": None, "drone_rank": None,
             "triage_note": None,
@@ -171,7 +183,7 @@ def check_routes(segments, properties, require_all=True):
     for segment, p in zip(segments, properties, strict=True):
         assert isinstance(p["id"], str) and p["id"], p
         assert p["verdict"] in VERDICTS and 0 <= p["conf"] <= 1, p
-        assert p["source"] in {"LIVE HW", "REPLAY", "SCENARIO"}, p
+        assert p["source"] in ALLOWED_SOURCES, p
         assert p["label"] in {"SCENARIO", "SIMULATED", "REAL DATA"}, p
         assert p["osnma"] is None or type(p["osnma"]) is bool, p
         assert p["frame_id"] is None or isinstance(p["frame_id"], str), p

@@ -26,7 +26,8 @@ def test_sample_routes_match_geometry_when_edge_is_null():
 
     edge_map = engine._route_edge_map(features)
     matched_ids = {rid for rids in edge_map.values() for rid in rids}
-    assert matched_ids == {"R1", "R2", "R3"}, matched_ids
+    expected_ids = {f["properties"]["id"] for f in features}
+    assert matched_ids == expected_ids, matched_ids
 
     # Explicit nonexistent edge ID still counts as missing (does not fall back).
     bad = [{"type": "Feature", "geometry": features[0]["geometry"],

@@ -1,473 +1,269 @@
 {
- "type": "FeatureCollection",
- "features": [
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      28.036,
-      45.432
-     ],
-     [
-      28.03604,
-      45.43195
-     ],
-     [
-      28.03628,
-      45.43194
-     ],
-     [
-      28.03626,
-      45.43227
-     ],
-     [
-      28.03658,
-      45.43229
-     ],
-     [
-      28.03648,
-      45.4333
-     ],
-     [
-      28.03646,
-      45.43347
-     ],
-     [
-      28.03651,
-      45.43355
-     ],
-     [
-      28.03659,
-      45.43349
-     ],
-     [
-      28.03665,
-      45.4334
-     ],
-     [
-      28.03677,
-      45.43337
-     ],
-     [
-      28.0369,
-      45.43347
-     ],
-     [
-      28.03689,
-      45.43365
-     ],
-     [
-      28.03851,
-      45.43363
-     ],
-     [
-      28.04025,
-      45.43361
-     ],
-     [
-      28.04042,
-      45.43443
-     ],
-     [
-      28.04059,
-      45.43517
-     ],
-     [
-      28.04,
-      45.435
-     ]
-    ]
-   },
-   "properties": {
-    "id": "R1",
-    "verdict": "CLEAR",
-    "conf": 0.91,
-    "source": "REPLAY",
-    "label": "SIMULATED",
-    "evidence": "DRONE",
-    "s1_change": 0.12,
-    "osnma": true,
-    "frame_id": "10781",
-    "edge": null
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      28.031,
-      45.442
-     ],
-     [
-      28.0305,
-      45.44163
-     ],
-     [
-      28.03052,
-      45.44159
-     ],
-     [
-      28.03052,
-      45.44136
-     ],
-     [
-      28.03055,
-      45.44069
-     ],
-     [
-      28.03055,
-      45.44068
-     ],
-     [
-      28.03056,
-      45.44064
-     ],
-     [
-      28.03056,
-      45.44029
-     ],
-     [
-      28.03056,
-      45.44004
-     ],
-     [
-      28.03056,
-      45.43986
-     ],
-     [
-      28.032,
-      45.43942
-     ],
-     [
-      28.03246,
-      45.43932
-     ],
-     [
-      28.03272,
-      45.43927
-     ],
-     [
-      28.03318,
-      45.4392
-     ],
-     [
-      28.03326,
-      45.43919
-     ],
-     [
-      28.03411,
-      45.4391
-     ],
-     [
-      28.03455,
-      45.43906
-     ],
-     [
-      28.03551,
-      45.43895
-     ],
-     [
-      28.03566,
-      45.43894
-     ],
-     [
-      28.03619,
-      45.43887
-     ],
-     [
-      28.03653,
-      45.43883
-     ],
-     [
-      28.03674,
-      45.43881
-     ],
-     [
-      28.03762,
-      45.4387
-     ],
-     [
-      28.038,
-      45.439
-     ]
-    ]
-   },
-   "properties": {
-    "id": "R2",
-    "verdict": "BLOCKED",
-    "conf": 0.86,
-    "source": "REPLAY",
-    "label": "SCENARIO",
-    "evidence": "EMS",
-    "s1_change": 0.71,
-    "osnma": null,
-    "frame_id": null,
-    "edge": null
-   }
-  },
-  {
-   "type": "Feature",
-   "geometry": {
-    "type": "LineString",
-    "coordinates": [
-     [
-      28.052,
-      45.428
-     ],
-     [
-      28.05212,
-      45.42817
-     ],
-     [
-      28.05262,
-      45.42837
-     ],
-     [
-      28.05282,
-      45.42845
-     ],
-     [
-      28.05374,
-      45.42882
-     ],
-     [
-      28.05409,
-      45.42895
-     ],
-     [
-      28.0542,
-      45.42899
-     ],
-     [
-      28.0543,
-      45.42902
-     ],
-     [
-      28.05486,
-      45.42921
-     ],
-     [
-      28.05514,
-      45.42931
-     ],
-     [
-      28.05567,
-      45.42949
-     ],
-     [
-      28.0558,
-      45.42953
-     ],
-     [
-      28.05648,
-      45.42978
-     ],
-     [
-      28.05699,
-      45.42996
-     ],
-     [
-      28.05702,
-      45.42991
-     ],
-     [
-      28.05707,
-      45.42993
-     ],
-     [
-      28.05722,
-      45.42999
-     ],
-     [
-      28.05783,
-      45.43009
-     ],
-     [
-      28.05831,
-      45.43014
-     ],
-     [
-      28.05876,
-      45.43025
-     ],
-     [
-      28.05895,
-      45.43032
-     ],
-     [
-      28.0592,
-      45.43043
-     ],
-     [
-      28.05964,
-      45.43064
-     ],
-     [
-      28.05959,
-      45.4307
-     ],
-     [
-      28.05986,
-      45.43083
-     ],
-     [
-      28.06025,
-      45.43103
-     ],
-     [
-      28.0604,
-      45.43111
-     ],
-     [
-      28.06072,
-      45.43127
-     ],
-     [
-      28.06124,
-      45.43151
-     ],
-     [
-      28.06149,
-      45.43164
-     ],
-     [
-      28.06176,
-      45.43178
-     ],
-     [
-      28.06178,
-      45.43179
-     ],
-     [
-      28.06171,
-      45.43184
-     ],
-     [
-      28.06131,
-      45.43219
-     ],
-     [
-      28.06108,
-      45.43243
-     ],
-     [
-      28.06087,
-      45.43268
-     ],
-     [
-      28.06079,
-      45.43283
-     ],
-     [
-      28.06079,
-      45.43284
-     ],
-     [
-      28.06073,
-      45.43295
-     ],
-     [
-      28.06068,
-      45.43306
-     ],
-     [
-      28.06065,
-      45.43314
-     ],
-     [
-      28.06059,
-      45.43338
-     ],
-     [
-      28.06058,
-      45.4335
-     ],
-     [
-      28.06055,
-      45.43357
-     ],
-     [
-      28.06051,
-      45.4336
-     ],
-     [
-      28.06053,
-      45.43406
-     ],
-     [
-      28.06055,
-      45.43431
-     ],
-     [
-      28.06009,
-      45.43439
-     ],
-     [
-      28.06031,
-      45.43513
-     ],
-     [
-      28.06032,
-      45.43545
-     ],
-     [
-      28.06031,
-      45.43553
-     ],
-     [
-      28.06031,
-      45.43556
-     ],
-     [
-      28.06023,
-      45.43599
-     ],
-     [
-      28.06011,
-      45.43677
-     ],
-     [
-      28.06006,
-      45.43712
-     ],
-     [
-      28.05993,
-      45.43786
-     ],
-     [
-      28.05983,
-      45.43848
-     ],
-     [
-      28.05978,
-      45.43875
-     ],
-     [
-      28.05959,
-      45.43978
-     ],
-     [
-      28.06,
-      45.44
-     ]
-    ]
-   },
-   "properties": {
-    "id": "R3",
-    "verdict": "UNSURE",
-    "conf": 0.48,
-    "source": "REPLAY",
-    "label": "SCENARIO",
-    "evidence": "S1",
-    "s1_change": 0.55,
-    "osnma": null,
-    "frame_id": null,
-    "edge": null
-   }
-  }
- ]
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0362166,
+            45.438496
+          ],
+          [
+            28.0361877,
+            45.4388737
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R1",
+        "edge": null,
+        "frame_id": "15411",
+        "osnma": true,
+        "verdict": "CLEAR",
+        "conf": 0.9571,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": null,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0550879,
+            45.4293983
+          ],
+          [
+            28.055202,
+            45.4292231
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R2",
+        "edge": null,
+        "frame_id": "11346",
+        "osnma": true,
+        "verdict": "BLOCKED",
+        "conf": 0.9299,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": null,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0341125,
+            45.4390994
+          ],
+          [
+            28.0332648,
+            45.4391919
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R3",
+        "edge": null,
+        "frame_id": "15386",
+        "osnma": true,
+        "verdict": "BLOCKED",
+        "conf": 0.95,
+        "source": "REPLAY",
+        "label": "SCENARIO",
+        "evidence": "EMS",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": null,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0620683,
+            45.4390162
+          ],
+          [
+            28.0615238,
+            45.4378254
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R4",
+        "edge": null,
+        "frame_id": null,
+        "osnma": null,
+        "verdict": "UNSURE",
+        "conf": 0.0,
+        "source": "REPLAY",
+        "label": "SIMULATED",
+        "evidence": "S1",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": 1,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0444279,
+            45.4442651
+          ],
+          [
+            28.0439889,
+            45.4451105
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R5",
+        "edge": null,
+        "frame_id": "11553",
+        "osnma": false,
+        "verdict": "UNSURE",
+        "conf": 0.581,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": 2,
+        "drone_rank": null,
+        "triage_note": "The road is severely damaged with a car missing from the right lane. There is a lot of debris on the road and a few trees are missing."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.054973,
+            45.4297631
+          ],
+          [
+            28.0549654,
+            45.429714
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R6",
+        "edge": null,
+        "frame_id": "12327",
+        "osnma": false,
+        "verdict": "UNSURE",
+        "conf": 0.5164,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": 3,
+        "drone_rank": null,
+        "triage_note": "The road is in poor condition with visible debris and damaged buildings."
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.055592,
+            45.4406814
+          ],
+          [
+            28.055644,
+            45.4406857
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R7",
+        "edge": null,
+        "frame_id": "11392",
+        "osnma": true,
+        "verdict": "UNSURE",
+        "conf": 0.5934,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": 4,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            28.0680641,
+            45.435355
+          ],
+          [
+            28.0663801,
+            45.4343918
+          ]
+        ]
+      },
+      "properties": {
+        "id": "R8",
+        "edge": null,
+        "frame_id": "14093",
+        "osnma": true,
+        "verdict": "CLEAR",
+        "conf": 0.8175,
+        "source": "LADI-v2 (RescueNet)",
+        "label": "SIMULATED",
+        "evidence": "DRONE",
+        "node": null,
+        "obs_ts": null,
+        "s1_change": 0.0,
+        "s1_rank": null,
+        "drone_rank": null,
+        "triage_note": null
+      }
+    }
+  ]
 }
