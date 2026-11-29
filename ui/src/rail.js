@@ -462,7 +462,7 @@ export function addForm(v) {
 }
 
 export function registryList(v) {
-  const rows = v.reg.places
+  const rows = v.reg.places.filter((p) => !v.byId[p.id])
   if (!rows.length) return ''
   return `<h3>Officer-added <small>UNVERIFIED · not in the engine's assignment yet</small></h3>${rows.map((p) => {
     const f = (v.findings[p.id] || []).find((x) => x.sev !== 'NOTE' && !x.override)
