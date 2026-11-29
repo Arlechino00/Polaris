@@ -87,11 +87,7 @@ def footer(cv, doc):
 s = []
 s += [Paragraph("Polaris", ParagraphStyle("T", parent=H1, fontSize=30, spaceAfter=2)),
       Paragraph("Business plan: protected passage and shelter for people working in strike, war and disaster zones",
-                ParagraphStyle("ST", parent=H2, fontSize=13, textColor=NAVY)),
-      para("Draft of 29 Nov 2026, 12th CASSINI Hackathon, Challenge 2. Structured on the CASSINI Business Design Playbook "
-           "(idea, customer, problem, offer, business, pitch)" + cite("playbook") + ". "
-           "<b>Tags:</b> ESTIMATE = our number with its assumption; OPEN = no evidence yet; ROADMAP = not built. "
-           "No buyer has been interviewed; every buyer statement is a hypothesis.")]
+                ParagraphStyle("ST", parent=H2, fontSize=13, textColor=NAVY))]
 
 s += [Paragraph("1. Executive summary", H1),
       para("Polaris tells a coordinator, before anyone moves, <b>whether a route, a shelter or a site can still be used, for how long, "
