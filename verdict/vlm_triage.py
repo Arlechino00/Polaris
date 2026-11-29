@@ -20,7 +20,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIO_PATH = Path(__file__).with_name("scenario_routes.json")
 OUT_PATH = Path(__file__).with_name("triage_notes.json")
-DEFAULT_DATA = Path(os.environ.get("RESCUENET_DIR", r"D:\Projects\cassini-data\raw\rescuenet"))
+DEFAULT_DATA = Path(os.environ.get("RESCUENET_DIR", "data/raw/rescuenet"))
 DEFAULT_MODEL = "HuggingFaceTB/SmolVLM-500M-Instruct"
 
 PROMPT = (

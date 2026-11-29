@@ -1,7 +1,7 @@
 # ROUTE-1 Route Verdict: spec
 
 Owner: Arlechino00 (laptop GPU). Consumer: UI-1 (DoubleNico) reads `routes.geojson`.
-Agreed on the board: proposal https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239915632, DoubleNico AGREE with the `evidence` rename.
+Agreed by the team: Arlechino00's proposal, with DoubleNico's `evidence` rename.
 
 ## What it does
 For chosen Galați walk-graph segments, give a verdict CLEAR / BLOCKED / UNSURE that tells the engine which streets people can walk. Verdicts are **precomputed** on recorded frames and replayed during the demo (`source: REPLAY`).
@@ -11,7 +11,7 @@ Chain for the pitch: Copernicus EMS + Sentinel-1 decide **where to look**, drone
 ## Inputs
 | Input | Where | Label |
 |---|---|---|
-| Drone frames + masks | RescueNet validation set, 449 images, `D:\Projects\cassini-data\raw\rescuenet` (CC BY-NC-ND) | proxy recorded in Florida |
+| Drone frames + masks | RescueNet validation set, 449 images, `<data-dir>/raw/rescuenet` (not in this repo) (CC BY-NC-ND) | proxy recorded in Florida |
 | Fallback frames | AIDER, 6,433 images, `raw\aider` (CC-BY-4.0) | proxy |
 | Segment mapping | `verdict/scenario_routes.json`: segment id, walk-graph edge (u, v), frame_id, simulated Galileo fix (lon, lat, time, `osnma`) | SCENARIO, SIMULATED |
 | EMS vectors | EMSR road/damage features where they exist (EMSR758 Pechea for the flood replay) | REAL DATA |
@@ -29,7 +29,7 @@ Chain for the pitch: Copernicus EMS + Sentinel-1 decide **where to look**, drone
 4. The S1 score also **ranks** the segments without a drone verdict for the next flight. The rank is written out as a field, not shown as a verdict.
 
 ## Ground sensor evidence (NODE), accepted from gabi200's proposal
-Source: https://github.com/Arlechino00/Cassini-var2/issues/1 (gabi200 IDEA, 2026-11-28 13:30 UTC), accepted as written. Input: verified IFACE-2 events (`data/node_events.sample.jsonl`, PR #22).
+Source: gabi200's proposal (2026-11-28 13:30 UTC), accepted as written. Input: verified IFACE-2 events (`data/node_events.sample.jsonl`, PR #22).
 - `road_blocked`, `debris` → BLOCKED; `passage_confirmed` → CLEAR; both `evidence: NODE`.
 - `gnss_interference` near a segment caps drone frames there at UNSURE (same as the OSNMA cap).
 - `node_silent` makes the node's segments UNSURE; `node_back` restores them.

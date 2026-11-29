@@ -172,7 +172,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   s = pres.addSlide({ masterName: "DARK", sectionTitle: "Pitch" });
   txt(s, "TEAM AND NEXT STEPS", { x: 0.8, y: 0.5, w: 8, h: 0.3, fontSize: 11, bold: true, charSpacing: 2, color: HEX.accent5 });
   // Photos and experience lines are supplied by each person: placeholders until then (BIZPLAN-5).
-  // Experience lines as each person supplied them (board, BIZPLAN-5); "[experience line]" until then.
+  // Experience lines as each person supplied them (BIZPLAN-5); "[experience line]" until then.
   // Headshots supplied by each person (docs/pitch/assets/bizplan/team-*.jpg, square); a PHOTO placeholder until then.
   const PHOTOS = { "Voicu Delia": "team-voicu-delia.jpg", "Georgescu Gabriel": "team-georgescu-gabriel.jpg", "Tomescu Vlad": "team-tomescu-vlad.jpg" };
   const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", "Embedded software engineer, experience in AI industry"], ["Tomescu Vlad", "Console, integration, pitch", "Java backend + frontend developer, 5 years in software"]];
@@ -187,7 +187,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
     txt(s, role, { x: x - 0.15, y: 3.3, w: 2.6, h: 0.35, fontSize: 12, bold: true, color: HEX.accent5, align: "center" });
     txt(s, exp || "[experience line]", { x: x - 0.15, y: 3.65, w: 2.6, h: 0.6, fontSize: 12, italic: !exp, color: exp ? C.background1 : "C9D3DC", align: "center" });
   });
-  // Team awards as stated by Voicu Delia (board, BIZPLAN-5); exact names and years still to confirm.
+  // Team awards as stated by Voicu Delia (BIZPLAN-5); exact names and years still to confirm.
   rect(s, 0.8, 4.35, 7.6, 0.85, "1C4766", "team awards");
   await badge(s, "FaTrophy", 0.95, 4.5, 0.55, C.accent5, "12324A");
   txt(s, [{ text: "Team awards  ", options: { bold: true, color: HEX.accent5 } }, { text: "2nd place in Romania, 11th CASSINI Hackathon · Techallenge award for indoor-monitoring sensors · EESTEC Olympics 14", options: { color: C.background1 } }],
