@@ -131,17 +131,6 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
     { x: 0.8, y: 6.4, w: 5.5, h: 0.5, fontSize: 14, valign: "middle" });
   s.addNotes("~35 s. Four layers, one offline laptop. The screenshot: a candidate site checked by satellite, drone and sensors; the video shows the rest. We never say safe: we show how long, how sure, and where there is room.");
 
-  // ================================================================ 3b. live demo: the 60 s screen recording, embedded
-  if (require("fs").existsSync(DEMO)) {
-    s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
-    head(s, "LIVE DEMO", "The whole flow in 60 seconds");
-    const vw = 10.4, vh = vw * 9 / 16, vx = (13.333 - vw) / 2;
-    const cover = "image/jpeg;base64," + require("fs").readFileSync(path.join(__dirname, "assets", "bizplan", "console.jpg")).toString("base64");
-    s.addMedia({ type: "video", path: DEMO, cover, x: vx, y: 1.55, w: vw, h: vh });
-    caption(s, "Sandbox console on sample data (SCENARIO); the drone, its camera view and OSNMA are SIMULATED.", vx, 1.6 + vh, vw);
-    s.addNotes("~60 s. Play the demo: layers, shelters and their walks, sensor charts, the officer decides, the drone land assessment, adding a shelter and a medical point, the Galileo alert audit.");
-  }
-
   // ================================================================ 4. competitors
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
   head(s, "COMPETITION", "Others cover pieces; Polaris combines them");
@@ -209,6 +198,16 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   txt(s, "How long.\nHow sure.\nWhere there's room.", { x: 9.3, y: 1.25, w: 3.2, h: 2.8, fontSize: 26, bold: true, color: C.background1, valign: "middle" });
   s.addImage({ path: IMG("polaris-lockup-reverse.png"), x: 9.3, y: 4.75, w: 3.1, h: 3.1 * 514 / 1600, altText: "Polaris logo" });
   s.addNotes("~25 s. Who we are, and the ask: an introduction to ISU Galați and City Hall for a pilot, and to a medical NGO. Each person replaces their PHOTO circle and [experience line] before submitting.");
+
+  // ================================================================ 7. live demo: last slide, the 60 s video full bleed, no text
+  // (the video's own captions say SCENARIO / SIMULATED). Blank layout so no footer or slide number sits on top.
+  if (require("fs").existsSync(DEMO)) {
+    s = pres.addSlide({ sectionTitle: "Pitch" });
+    s.background = { color: "000000" };
+    const cover = await sharp(IMG("console.jpg")).resize(1920, 1080, { fit: "cover" }).jpeg({ quality: 85 }).toBuffer(); // 16:9 poster, the screenshot is 16:10
+    s.addMedia({ type: "video", path: DEMO, cover: "image/jpeg;base64," + cover.toString("base64"), x: 0, y: 0, w: 13.333, h: 7.5 });
+    s.addNotes("~60 s. Play the demo: layers, shelters and their walks, sensor charts, the officer decides, the drone land assessment, adding a shelter and a medical point, the Galileo alert audit.");
+  }
 
   await pres.writeFile({ fileName: OUT });
   await applyTheme(OUT, THEME);
