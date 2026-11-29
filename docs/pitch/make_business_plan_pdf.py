@@ -181,7 +181,7 @@ s += [Paragraph("8. Risks and compliance", H1)] + table([
 
 s += [Paragraph("9. Team and next steps", H1),
       para("Three founders: EO processing and decision engine (Voicu Delia), embedded hardware, radio and cryptography (Georgescu Gabriel), "
-           "UI, integration and business (DoubleNico). <b>Gaps:</b> public-sector sales, Romanian procurement, legal and certification."),
+           "UI, integration and business (Tomescu Vlad). <b>Gaps:</b> public-sector sales, Romanian procurement, legal and certification."),
       ] + bullets([
           "Build and test the flood / water-level sensor for shelters.",
           "Book the first five buyer conversations.",
