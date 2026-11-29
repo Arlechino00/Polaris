@@ -88,6 +88,37 @@ nodes/gateway/.venv/bin/python nodes/gateway/gateway.py --link serial --port /de
 - Set `EXT_GAS_PRESENT 0` in `config.h` for bench work without the household detector. Otherwise its open contact is a permanent alarm.
 - Re-provisioning: always use a **new `--key-id`**, then rebuild and reflash. `build.sh` enforces this for uploads.
 
+## OTA over Wi-Fi (optional, NODES-OTA-1)
+
+`OTA=1` builds add Wi-Fi and the same update mechanism as the canary air-sensor firmware, so a kit already running canary can take this firmware over the air, and later updates need no USB.
+
+- **Endpoints (port 80):**
+  - `GET /update`: an upload page that asks for the API token and a `.bin`.
+  - `POST /api/ota`: a multipart `.bin` with `Authorization: Bearer <token>`. Without it: 401.
+  - `GET /api/status`: device name, firmware, OTA and Wi-Fi state only. It never returns readings or secrets.
+- **The default is `OTA=0`:** no Wi-Fi at all, the NODES-2 radio profile. Use `OTA=1` for bench and demo builds only.
+- **Local warning during an upload:** it keeps running (CO, gas and the detector drive the LED and buzzer), as on canary. Frames pause until the reboot.
+- **Partition table:** `default`, two 1.25 MB app slots, the same as canary. The `OTA=1` image is about 1.23 MB, 93 % of a slot, so keep an eye on the size.
+- **Unencrypted:** like canary, HTTP and the bearer token travel in the clear. Use OTA only on a trusted LAN.
+
+**Secrets**, outside the repo, in `~/.config/cassini/ota_secrets.h` (`chmod 600`):
+```c
+#define OTA_WIFI_SSID "..."
+#define OTA_WIFI_PASS "..."
+#define OTA_TOKEN "..."          // 12-64 characters
+#define OTA_HOSTNAME "cassini-node"
+```
+
+**Push:**
+```sh
+python3 nodes/firmware/ota_push.py --host cassini-node.local --board kit-a            # this firmware, OTA=1
+python3 nodes/firmware/ota_push.py --host canary-white.local --board kit-a \
+    --token-file ~/.config/cassini/canary.token                                      # first push onto a canary board
+```
+- `ota_push.py` builds with `OTA=1` (the stage-demo `QUIET=0` by default; use `--quiet 1` for the quiet profile) and uploads the image.
+- It records `board=<label>` in `flashed.txt`.
+- **Nonce safety:** OTA keeps NVS, so the same key may go to the same board again. A key already flashed to another board, or by USB (board unknown), is refused: provision a new `--key-id`.
+
 ## Bring-up diagnostics
 
 Every 5 s the node prints a `# diag` line on USB serial; the gateway ignores it:
