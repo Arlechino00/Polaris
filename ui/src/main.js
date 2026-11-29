@@ -289,7 +289,7 @@ function render() {
 
   const assigned = new Set(state.files.assignment.flows.filter((x) => x.place).map((x) => x.block))
   const related = new Set((v.flowsTo[state.sel] || []).map((x) => x.block))
-  chart.update({ ...state.files, sites: state.sites, corridors: state.corridors, ellipse: state.ellipse, assigned, related, sel: state.sel, registry: v.reg.places, addingPin: state.adding?.lon != null ? state.adding : null }).then(() => {
+  chart.update({ ...state.files, sites: state.sites, corridors: state.corridors, ellipse: state.ellipse, assigned, related, sel: state.sel, registry: v.reg.places.filter((p) => !v.byId[p.id]), addingPin: state.adding?.lon != null ? state.adding : null }).then(() => {
     if (focusKey) document.querySelector(`[data-k="${CSS.escape(focusKey)}"]`)?.focus()
   })
 }
