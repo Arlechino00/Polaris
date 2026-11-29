@@ -16,6 +16,10 @@
 #include "src/counter.h"
 #include "src/frame.h"
 #include "src/sensors.h"
+#include "ota.h"
+#if OTA
+static void local_safety();
+#endif
 
 #if __has_include("node_secrets.h")
 #include "node_secrets.h"
@@ -445,6 +449,9 @@ void setup() {
   ble_init();
   Serial.printf("# shelter node %u key %u seq %lu ready, %s\n", (unsigned)NODE_ID, (unsigned)NODE_KEY_ID,
                 (unsigned long)ctr.seq, QUIET ? "quiet slots" : "send on change");
+#if OTA
+  ota_begin(local_safety);
+#endif
 #if QUIET
   next_slot_ms = millis() + esp_random() % SLOT_MS;  // no frame at power-on: the first slot is random
 #else
@@ -466,7 +473,21 @@ static void diag() {
 }
 #endif
 
+#if OTA
+// The local warning alone (no frames): run for every chunk of an OTA upload, which blocks loop().
+static void local_safety() {
+  poll_co();
+  poll_pms();
+  sample_mq5();
+  sample_ext_gas();
+  show(local_state());
+}
+#endif
+
 void loop() {
+#if OTA
+  ota_loop();
+#endif
   poll_co();
   poll_radar();
   poll_pms();

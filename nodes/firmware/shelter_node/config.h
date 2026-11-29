@@ -83,6 +83,14 @@
 #define SEQ_RESERVE 256       // counters reserved in NVS ahead of use
 #define DIAG_EVERY_MS 5000    // '# diag' bring-up line on USB serial (0 = off); ignored by the gateway
 
+// ---- OTA (NODES-OTA-1) ---------------------------------------------------------
+// 1: Wi-Fi STA + the canary-style OTA endpoints (ota.cpp), for bench and demo builds.
+// 0 (default): no Wi-Fi at all, the NODES-2 radio profile. Set by build.sh / ota_push.py.
+#ifndef OTA
+#define OTA 0
+#endif
+#define FW_VERSION "nodes-1.1.0"
+
 // ---- radio -------------------------------------------------------------------
 // Lowest power that still reaches the gateway: a smaller area where the node can be heard.
 // Raise it (ESP_PWR_LVL_N0, _P3, ... _P9) if the gateway misses frames; lower (_N12) if it sits close.
