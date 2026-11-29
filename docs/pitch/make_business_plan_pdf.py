@@ -4,7 +4,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, CondPageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, CondPageBreak, KeepTogether, Image
 
 OUT = Path(__file__).with_name("Polaris-business-plan.pdf")
 NAVY, ACCENT, GREY = colors.HexColor("#14213D"), colors.HexColor("#C8553D"), colors.HexColor("#5C6370")
@@ -118,7 +118,7 @@ s += [Paragraph("2. The problem", H1),
            "told us crews scout routes by drone before moving."),
       ] + bullets([
           "<b>Medical teams are sent blind.</b> Ambulances and mobile teams follow routes nobody has checked since the last strike; "
-          "second strikes on responders (\"double tap\") are a documented pattern. (Specific incident statistics: OPEN, to be sourced.)",
+          "responders can be hit by a second strike at the same place (\"double tap\"); we have not yet sourced incident statistics (OPEN).",
           "<b>Shelters fail silently.</b> In Romania the Court of Accounts (3 Apr 2025) found 2,543 of 5,072 civil-protection shelters "
           "non-operational (50.14%)" + cite("coa") + "; Galati county has 206 shelters, 7 functional (Puterea, 21 Jan 2026)" + cite("puterea") + ". In Kyiv on 1 Jun 2023, "
           "3 people died outside a locked shelter" + cite("kyiv") + ".",
@@ -136,7 +136,11 @@ s += [Paragraph("3. The solution", H1)] + table([
     ["Decision engine", "Time margin per place (widens when data is stale or GNSS jammed); capacity-limited assignment of people to shelters, re-solved on every event.", "Built, tested"],
     ["Coordinator console", "One offline screen; the human approves every evacuation and dispatch; every decision logged (EU AI Act oversight)" + cite("aiact") + ".", "Built"],
 ], [36, 102, 36]) + [
-    para("<b>The rule we never break:</b> Polaris never says \"safe\". It shows how long, how sure, and where there is room.")]
+    para("<b>The rule we never break:</b> Polaris never says \"safe\". It shows how long, how sure, and where there is room."),
+    KeepTogether([Image(str(Path(__file__).with_name("img") / "console-terrain.jpg"), width=174 * mm, height=174 * mm * 1000 / 1600),
+                  Paragraph("The coordinator console on sample data (SCENARIO): Terrain background with Copernicus GLO-30 hill shading and OSM land "
+                            "cover, shelters with status and time margin, walks on real streets, the debris cordon and the Galileo alert audit "
+                            "(bottom). The recon drone and its land check are SIMULATED.", NOTE)])]
 
 s += [CondPageBreak(70 * mm), Paragraph("4. Customers and markets", H1),
       Paragraph("4.1 B2G defence and humanitarian: medical teams in war and disaster zones (priority)", H2),
@@ -180,7 +184,7 @@ s += [Paragraph("4.4 Market size (ESTIMATE)", H2), para("From the team's market 
     ["B2B land-risk reports", "Per site report", "OPEN: needs comparable pricing"],
 ], [46, 84, 44]) + [para("Civil software alone is a niche. The upside is defence and humanitarian kits and B2B site risk on the same platform.")]
 
-s += [CondPageBreak(70 * mm), Paragraph("5. Value proposition and differentiation", H1)] + table([
+s += [CondPageBreak(70 * mm), Paragraph("5. Value proposition and differentiation", H1), KeepTogether(table([
     ["Customer job", "Promise", "Feature"],
     ["Send a medical team only where it can work", "Data first, people second", "Forward nodes, drone route verdict, time margin"],
     ["Keep people alive inside a shelter", "A failing shelter is flagged in seconds", "Gas/CO/smoke/flood/power sensors, local alarm, auto re-assignment"],
@@ -191,7 +195,7 @@ s += [CondPageBreak(70 * mm), Paragraph("5. Value proposition and differentiatio
 ], [52, 52, 70]) + [
     para("<b>Positioning:</b> in what we checked, no deployed system combines capacity-limited shelter assignment from live authenticated "
          "sensors, time margins that widen under stale data or jamming, and a pre-check of the Galileo alert. We pitch the integration, "
-         "not \"first\"; prior art exists for the pieces (e.g. VACAN" + cite("vacan") + ", ECHO-SWARM" + cite("echo") + ", Dryad Networks for wildfire sensor meshes" + cite("dryad") + ").")]
+         "not \"first\"; prior art exists for the pieces (e.g. VACAN" + cite("vacan") + ", ECHO-SWARM" + cite("echo") + ", Dryad Networks for wildfire sensor meshes" + cite("dryad") + ").")])]
 
 s += [Paragraph("Competitors", H2),
       para("Verified on 29 Nov 2026" + cite("comp") + ", plus vendors sourced earlier" + cite("market") + ". "
@@ -252,11 +256,21 @@ s += [Paragraph("9. Team and next steps", H1),
           "Get a legal opinion on dual-use and defence sales.",
       ])
 
-REF = ParagraphStyle("REF", parent=NOTE, fontSize=7.8, leading=10.2, leftIndent=16, firstLineIndent=-16, spaceAfter=3)
+REF = ParagraphStyle("REF", parent=NOTE, fontSize=7.4, leading=9.4, leftIndent=16, firstLineIndent=-16, spaceAfter=2)
+
+
+def linked(t):
+    """Show each URL as its domain, linked to the full address, so nothing breaks mid-word and the link still works."""
+    import re
+    def a(m):
+        url = m.group(0).rstrip(",;")
+        host = re.sub(r"^https?://(www\.)?", "", url).split("/")[0]
+        return f'<a href="{url}" color="#2F5D8A">{host}</a>' + m.group(0)[len(url):]
+    return re.sub(r"https?://\S+", a, t)
 s += [CondPageBreak(60 * mm), Paragraph("10. Bibliography", H1),
       para("Numbers match the citations in the text. Read dates are when the team opened the source; reference entries are "
            "standard legal or product pages named in the plan and not re-read for it.")] + \
-    [Paragraph(f"[{i}] {t}", REF) for i, (_, t) in enumerate(REFS, 1)]
+    [Paragraph(f"[{i}] {linked(t)}", REF) for i, (_, t) in enumerate(REFS, 1)]
 
 SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
                   title="Polaris business plan", author="Polaris team").build(s, onFirstPage=footer, onLaterPages=footer)
