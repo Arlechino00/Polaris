@@ -108,6 +108,7 @@ s += [PageBreak(), Paragraph("4. Customers and markets", H1),
           ["CIMIC units, NATO / EU CSDP missions", "Civil–military cooperation: shared picture of shelters and safe corridors for civilians", "Mission budgets; European Defence Fund calls (OPEN)"],
           ["UN agencies, ICRC, WHO Emergency Medical Teams, medical NGOs", "Before deploying a team: forward sensors and drone check; inside clinics/shelters: gas, flood, power alarms", "ECHO humanitarian funding; donor grants; NGO procurement"],
           ["International NGOs (INGOs), e.g. MSF, IRC, Save the Children, Mercy Corps (examples, not contacted)", "Staff and patient safety in clinics, shelters and convoys: sensor-monitored sites, route check before moving teams and supplies, duty-of-care log", "Institutional donors (ECHO, national aid agencies); INGO security and operations budgets (OPEN)"],
+          ["INSO (International NGO Safety Organisation), partner and channel", "Shares safety information with member NGOs in crisis countries; Polaris shelter and route status could feed its advisories, and INSO could reach INGOs for us", "Partnership, not a buyer yet (OPEN: not contacted)"],
           ["Disaster response (floods, earthquakes)", "Same kit for flood zones: water level, blocked routes, shelter conditions", "UCPM / rescEU (€10.7 bn proposed 2028–34)"],
       ], [48, 66, 60]) + [
       para("<b>Why we can win:</b> a cheap, deployable kit (commodity parts, no cloud), works with GNSS jammed, honest about stale data, "

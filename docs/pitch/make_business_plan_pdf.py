@@ -118,6 +118,7 @@ s += [Paragraph("4.2 Defence and humanitarian medical segment (protective, medic
     ["CIMIC units, NATO / EU missions", "Shared picture of civilian shelters, their capacity and condition", "Mission budgets"],
     ["Humanitarian medical teams (UN agencies, ICRC, WHO EMT, medical NGOs)", "Sensors placed before a team deploys; gas, flood, power alarms inside clinics and shelters", "ECHO humanitarian funding, donor grants"],
     ["International NGOs (INGOs), e.g. MSF, IRC, Save the Children, Mercy Corps (examples, not contacted)", "Staff and patient safety in clinics, shelters and convoys: sensor-monitored sites, route check before moving teams and supplies, duty-of-care log", "Institutional donors (ECHO, national aid agencies); INGO security and operations budgets (OPEN)"],
+    ["INSO (International NGO Safety Organisation), partner and channel", "Shares safety information with member NGOs in crisis countries; Polaris shelter and route status could feed its advisories, and INSO could reach INGOs for us", "Partnership, not a buyer yet (OPEN: not contacted)"],
 ], [52, 70, 52]) + [
     para("Pricing for a deployable field kit (nodes, gateway, offline laptop, training) is OPEN. No buyer in this segment has been contacted.")]
 
