@@ -192,7 +192,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   // Team awards as stated by Voicu Delia (board, BIZPLAN-5); exact names and years still to confirm.
   rect(s, 0.8, 4.35, 7.6, 0.85, "1C4766", "team awards");
   await badge(s, "FaTrophy", 0.95, 4.5, 0.55, C.accent5, "12324A");
-  txt(s, [{ text: "Team awards  ", options: { bold: true, color: HEX.accent5 } }, { text: "2nd place in Romania, 11th CASSINI Hackathon · TechChallenge award for indoor-monitoring sensors · EESTEC Olympics 14", options: { color: C.background1 } }],
+  txt(s, [{ text: "Team awards  ", options: { bold: true, color: HEX.accent5 } }, { text: "2nd place in Romania, 11th CASSINI Hackathon · Techallenge award for indoor-monitoring sensors · EESTEC Olympics 14", options: { color: C.background1 } }],
     { x: 1.65, y: 4.35, w: 6.65, h: 0.85, fontSize: 13, valign: "middle" });
   txt(s, bullets(["A Galați pilot with ISU and City Hall", "First talks with a medical NGO and a military medical unit", "Build and test the flood sensor; price a field kit"], { color: C.background1 }),
     { x: 0.8, y: 5.45, w: 7.6, h: 1.5, fontSize: 16 });
