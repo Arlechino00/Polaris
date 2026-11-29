@@ -141,11 +141,7 @@ s += [Paragraph("3. The solution", H1)] + table([
     ["Decision engine", "Time margin per place (widens when data is stale or GNSS jammed); capacity-limited assignment of people to shelters, re-solved on every event.", "Built, tested"],
     ["Coordinator console", "One offline screen; the human approves every evacuation and dispatch; every decision logged (EU AI Act oversight)" + cite("aiact") + ".", "Built"],
 ], [36, 102, 36]) + [
-    para("<b>The rule we never break:</b> Polaris never says \"safe\". It shows how long, how sure, and where there is room."),
-    KeepTogether([Image(str(Path(__file__).with_name("img") / "console-terrain.jpg"), width=174 * mm, height=174 * mm * 1000 / 1600),
-                  Paragraph("The coordinator console on sample data (SCENARIO): Terrain background with Copernicus GLO-30 hill shading and OSM land "
-                            "cover, shelters with status and time margin, walks on real streets, the debris cordon and the Galileo alert audit "
-                            "(bottom). The recon drone and its land check are SIMULATED.", NOTE)])]
+    para("<b>The rule we never break:</b> Polaris never says \"safe\". It shows how long, how sure, and where there is room.")]
 
 s += [CondPageBreak(70 * mm), Paragraph("4. Customers and markets", H1),
       Paragraph("4.1 B2G defence and humanitarian: medical teams in war and disaster zones (priority)", H2),
