@@ -104,13 +104,13 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
     txt(s, b, { x: 0.6, y: y + 0.85, w: 3.1, h: 1.3, fontSize: 14, color: C.text2 });
   };
   await rowLabel("FaHouseCircleExclamation", "Shelters", "A shelter can become a trap: CO, gas, smoke, flooding, power loss, overcrowding. Nobody sees which ones still work.", 1.65);
-  stat(s, "2,543 of 5,072", "Romanian civil-protection shelters non-operational (50.14 %)", "Court of Accounts, 3 Apr 2025", 4.0, 1.65, 4.3, 2.2, 38);
+  stat(s, "~50 %", "of Romania's civil-protection shelters are non-operational", "Court of Accounts, 3 Apr 2025", 4.0, 1.65, 4.3, 2.2, 38);
   stat(s, "7 of 206", "shelters fully functional in Galați county", "Puterea, 21 Jan 2026", 8.45, 1.65, 4.25, 2.2, 38);
   await rowLabel("FaTruckMedical", "Medical teams", "Ambulances and rescue teams move along routes nobody has checked since the last strike.", 4.15);
   stat(s, "3,000+", "WHO-verified attacks on health care in Ukraine since 2022", "WHO Europe, 8 May 2026", 4.0, 4.15, 2.8, 2.6, 38);
   stat(s, "1 in 5", "of them hit ambulances and other health vehicles", "WHO Europe, 8 May 2026", 6.95, 4.15, 2.8, 2.6, 38);
   stat(s, "110", "EMS attacks in 2025, many in double-tap strikes", "SHCC / Insecurity Insight, 2025", 9.9, 4.15, 2.8, 2.6, 38);
-  s.addNotes("~30 s. Half of Romania's shelters do not work and nobody can see which: in Galați 7 of 206. Medical teams are hit on the way: WHO has verified more than 3,000 attacks on health care in Ukraine, one in five on ambulances, and 110 attacks on emergency medical services in 2025 alone, many in double-tap strikes on the same place. Sources: Court of Accounts 2025; Puterea 2026; WHO Europe 8 May 2026; SHCC/Insecurity Insight Ukraine 2025.");
+  s.addNotes("~30 s. About half of Romania's shelters do not work and nobody can see which: in Galați 7 of 206. Medical teams are hit on the way: WHO has verified more than 3,000 attacks on health care in Ukraine, one in five on ambulances, and 110 attacks on emergency medical services in 2025 alone, many in double-tap strikes on the same place. Sources: Court of Accounts 2025; Puterea 2026; WHO Europe 8 May 2026; SHCC/Insecurity Insight Ukraine 2025.");
 
   // ================================================================ 3. solution (+ a glimpse of the product; the demo video shows the rest)
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
