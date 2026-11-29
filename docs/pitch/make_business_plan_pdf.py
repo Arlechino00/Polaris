@@ -22,6 +22,10 @@ NOTE = ParagraphStyle("N", parent=P, fontSize=8.4, textColor=GREY)
 # Bibliography (BIZPLAN-4). Each entry: key -> text. Numbers follow first citation order.
 REFS = [
     ("playbook", "CASSINI Business Design Playbook (Verhaert, Novaspace), the structure of this plan."),
+    ("who", "WHO Regional Office for Europe, 3000 attacks on health care in Ukraine verified by WHO since full-scale invasion, news release, 8 May 2026. https://www.who.int/europe/news/item/08-05-2026-3000-attacks-on-health-care-in-ukraine-verified-by-who-since-full-scale-invasion (read 29 Nov 2026)"),
+    ("shcc", "Safeguarding Health in Conflict Coalition / Insecurity Insight, Ukraine: Violence Against Health Care in Conflict 2025 (Care in the Crosshairs country brief, 2026). https://www.insecurityinsight.org/wp-content/uploads/2026/04/2025-SHCC-Ukraine.pdf (read 29 Nov 2026)"),
+    ("truthhounds", "Truth Hounds, Calculated Harm: Attacks on Emergency Responders in Ukraine (24 Feb 2022 to 31 Oct 2025), 2026. https://truth-hounds.org/wp-content/uploads/2026/07/calculated-harm-attacks-on-emergency-responders-in-ukraine.pdf (read 29 Nov 2026)"),
+    ("tarrs", "Norwegian Red Cross (Health Care in Danger), Training Manual for Ambulance and Pre-Hospital Response in Risk Situations (TARRS), 2025. https://www.rodekors.no/globalassets/_rapporter/diverse/health-care-in-danger-hcid/2025_tarrs_training-manual.pdf (read 29 Nov 2026)"),
     ("coa", "Court of Accounts audit of civil-protection shelters, reported by Digi24, 3 Apr 2025. https://www.digi24.ro/stiri/actualitate/audit-asupra-adaposturilor-civile-din-romania-insalubre-putine-in-jur-de-600-000-de-persoane-pot-fi-adapostite-in-caz-de-razboi-3183747 (read 27-28 Nov 2026)"),
     ("puterea", "Puterea, Galati county shelters, 21 Jan 2026. https://www.puterea.ro/?p=548183 (read 27-28 Nov 2026; figures checked in team post DN-RES-6)"),
     ("kyiv", "Kyiv, 1 Jun 2023: three people died outside a locked shelter (Pravda, Meduza, Kyiv Independent). Team research post DN-RES-5, https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239234329 (press URLs not captured, OPEN)"),
@@ -113,8 +117,13 @@ s += [Paragraph("2. The problem", H1),
            "old lists and imagery that is hours to days old. Satellites are too slow for the last 30 minutes; mentors with field experience "
            "told us crews scout routes by drone before moving."),
       ] + bullets([
-          "<b>Medical teams are sent blind.</b> Ambulances and mobile teams follow routes nobody has checked since the last strike; "
-          "responders can be hit by a second strike at the same place (\"double tap\"); we have not yet sourced incident statistics (OPEN).",
+          "<b>Medical teams are sent blind.</b> WHO has verified more than 3,000 attacks on health care in Ukraine since February 2022; "
+          "about 20% hit ambulances and other health vehicles, and nearly 1 in 3 of those caused casualties" + cite("who") + ". "
+          "In 2025 emergency medical services in Ukraine were attacked at least 110 times, mostly during rescue work and "
+          "\"double-tap\" strikes, a second strike on the same place" + cite("shcc") + "; a Ukrainian NGO verified 92 double-tap "
+          "incidents that killed at least 20 emergency responders and injured 108" + cite("truthhounds") + ". Red Cross guidance for "
+          "ambulance crews says choosing alternative routes needs a system for gathering, updating and sharing information" + cite("tarrs") + "; "
+          "we found no figure for how often teams move without one (OPEN).",
           "<b>Shelters fail silently.</b> In Romania the Court of Accounts (3 Apr 2025) found 2,543 of 5,072 civil-protection shelters "
           "non-operational (50.14%)" + cite("coa") + "; Galati county has 206 shelters, 7 functional (Puterea, 21 Jan 2026)" + cite("puterea") + ". In Kyiv on 1 Jun 2023, "
           "3 people died outside a locked shelter" + cite("kyiv") + ".",
