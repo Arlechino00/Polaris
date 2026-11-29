@@ -2,33 +2,15 @@
 // tilted second map that follows the drone, with a HUD) and the land assessment of the site under it. It is map
 // imagery, not a camera feed, and says so on every frame. Civil scope: our own drone checking a site, never a threat.
 import { esc } from './fmt.js'
+import { SOURCES, STATES, landRows } from './land.js'
 
 const SRC = { EMS: ['Copernicus EMS', 'REPLAY'], S1: ['Sentinel-1', 'REAL DATA'], DEM: ['GLO-30 DEM', 'REAL DATA'], DRONE: ['Drone frame', 'SIMULATED'], NODE: ['Dropped sensor', 'SIMULATED'] }
-const STATE_WORD = { CLEAR: 'CLEAR', RISK: 'RISK', PENDING: 'PENDING', NA: 'NOT CHECKED' }
-
-// The five questions the officer asks of a site, from the fields SITE-1/2 already write. RISK only on an explicit
-// finding; nothing found is CLEAR only where that source was actually used, else NOT CHECKED.
-// shortcut: a minimal reading until LAND-VIS-1's shared landRows() lands; switch to it then.
-export function landRows(p, phase) {
-  const reasons = (p.reasons || []).map((r) => String(r).toLowerCase())
-  const ev = new Set(p.evidence || [])
-  const has = (re) => reasons.find((r) => re.test(r))
-  const row = (label, state, why, sources) => ({ label, state, why, sources })
-  const hz = has(/inside hazard/)
-  const water = has(/water|flood/)
-  const terr = has(/slope|low ground|dem_low/)
-  const air = has(/gas|co |co$|smoke|alarm/)
-  const notSensed = has(/not sensed/)
-  const drone = p.suitability === 'VERIFIED' ? row('On-site look', 'CLEAR', 'drone frame and dropped sensor agree', ['DRONE', 'NODE'])
-    : p.suitability === 'REJECTED' ? row('On-site look', 'RISK', has(/co|gas|reject/) || 'rejected after the drone check', ['DRONE', 'NODE'])
-      : row('On-site look', phase === 'recon' || phase === 'drop' ? 'PENDING' : 'NA', phase === 'drop' ? 'dropping a sensor now' : phase === 'recon' ? 'recon pass in progress' : 'no drone check yet', ['DRONE'])
-  return [
-    row('Hazard zone (cordon)', hz ? 'RISK' : 'CLEAR', hz ? 'inside the cordon' : 'outside the cordon', ['CORDON']),
-    row('Flooding', water ? 'RISK' : ev.has('EMS') || ev.has('S1') ? 'CLEAR' : 'NA', water || (ev.has('S1') ? 'no open water seen' : 'no satellite check'), ['EMS', 'S1'].filter((k) => ev.has(k))),
-    row('Terrain', terr ? 'RISK' : ev.has('DEM') ? 'CLEAR' : 'NA', terr || (ev.has('DEM') ? 'slope and height above the river within limits' : 'no terrain check'), ['DEM'].filter((k) => ev.has(k))),
-    row('Air and fire', air ? 'RISK' : notSensed || !ev.has('NODE') ? 'NA' : 'CLEAR', air || (notSensed || !ev.has('NODE') ? 'no sensor on site yet' : 'sensor reads normal'), ['NODE'].filter((k) => ev.has(k))),
-    drone,
-  ]
+// The rows come from LAND-VIS-1's shared landRows(), so the drone view and the Sites tab never disagree; while the
+// drone is over the site, an on-site look not yet decided reads PENDING.
+function droneRows(p, phase) {
+  const flying = phase === 'recon' || phase === 'drop'
+  return landRows(p).rows.map((r) => (r.key === 'look' && flying && r.state === 'none'
+    ? { ...r, state: 'pending', detail: phase === 'drop' ? 'Dropping a sensor now' : 'Recon pass in progress' } : r))
 }
 
 const CROSS = '<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="60" cy="60" r="22"/><path d="M60 20v22M60 78v22M20 60h22M78 60h22"/></g><circle cx="60" cy="60" r="2.5" fill="currentColor"/></svg>'
@@ -98,10 +80,10 @@ export function createDroneCam(map, maplibregl) {
     if (key === landKey) return
     landKey = key
     if (!site) { land.innerHTML = `<p class="quiet">No land assessment for ${esc(st.task || 'this site')} in sites.geojson.</p>`; return }
-    const rows = landRows(site, st.phase)
+    const rows = droneRows(site, st.phase)
     const ev = (site.evidence || []).map((k) => SRC[k] ? `<span class="src">${esc(SRC[k][0])} <span class="tg">${esc(SRC[k][1])}</span></span>` : '').join('')
     land.innerHTML = `<p class="dcam-site"><b>${esc(site.name || site.id)}</b> <span class="suit s-${esc(String(site.suitability || '').toLowerCase())}">${esc(site.suitability || '–')}${site.rank ? ` #${site.rank}` : ''}</span></p>
-      <ul>${rows.map((r) => `<li class="lr-${r.state.toLowerCase()}"><span class="lv">${STATE_WORD[r.state]}</span><span><b>${esc(r.label)}</b> ${esc(r.why)}</span></li>`).join('')}</ul>
+      <ul>${rows.map((r) => `<li class="lr-${esc(r.state)}"><span class="lv">${STATES[r.state] || esc(r.state)}</span><span><b>${esc(r.name)}</b> ${esc(r.detail)}${(r.src || []).length ? ` <small>${r.src.map((k) => esc(SOURCES[k]?.t || k)).join(' · ')}</small>` : ''}</span></li>`).join('')}</ul>
       ${ev ? `<p class="dcam-ev">${ev}</p>` : ''}`
   }
 
