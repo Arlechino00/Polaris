@@ -185,7 +185,7 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   // Photos and experience lines are supplied by each person: placeholders until then (BIZPLAN-5).
   // Experience lines as each person supplied them (board, BIZPLAN-5); "[experience line]" until then.
   // Headshots supplied by each person (docs/pitch/assets/bizplan/team-*.jpg, square); a PHOTO placeholder until then.
-  const PHOTOS = { "Georgescu Gabriel": "team-georgescu-gabriel.jpg", "Tomescu Vlad": "team-tomescu-vlad.jpg" };
+  const PHOTOS = { "Voicu Delia": "team-voicu-delia.jpg", "Georgescu Gabriel": "team-georgescu-gabriel.jpg", "Tomescu Vlad": "team-tomescu-vlad.jpg" };
   const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", "Embedded software engineer, experience in AI industry"], ["Tomescu Vlad", "Console, integration, pitch", "Java backend + frontend developer, 5 years in software"]];
   team.forEach(([n, role, exp], i) => {
     const x = 0.65 + i * 2.75, d = 1.7;
