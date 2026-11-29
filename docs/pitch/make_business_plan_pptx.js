@@ -41,13 +41,13 @@ let s;
 pres.addSection({ title: "Intro" });
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Intro" });
 T(s, "Polaris");
-s.addText("Shelter readiness and capacity-aware evacuation for civil protection, and protection for medical teams in war and disaster zones", { placeholder: "body" });
+s.addText("Safe passage and protected shelter for medical teams and civilians in strike, war and disaster zones", { placeholder: "body" });
 s.addNotes("Business plan deck. Built from docs/pitch/make_business_plan_pdf.py content. Numbers marked ESTIMATE or OPEN are unvalidated.");
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Intro" });
 T(s, "Data first, people second");
-txt(s, "After a drone strike or debris alert, Polaris shows the duty officer whether a shelter or route can still be used, for how long, how sure we are, and where people still fit.", { x: 0.6, y: 1.5, w: 7.2, h: 1.6, fontSize: 20 });
-txt(s, bullets(["Free EU space data: Copernicus, Sentinel, Galileo", "Sensor nodes inside shelters and medical points", "Drone route checks before people move", "Offline on one laptop; works with GNSS jammed", "The human approves every high-risk action"]), { x: 0.6, y: 3.2, w: 7.2, h: 3.4, fontSize: 19 });
+txt(s, "Before anyone moves, Polaris shows a coordinator whether a route, shelter or site can still be used, for how long, and how sure we are. Sensors go in first; people follow the data.", { x: 0.6, y: 1.5, w: 7.2, h: 1.6, fontSize: 20 });
+txt(s, bullets(["Free EU space data: Copernicus, Sentinel, Galileo", "Forward nodes ahead of teams; nodes inside shelters", "Drone route checks before people move", "Offline on one laptop; works with GNSS jammed", "The human approves every high-risk action"]), { x: 0.6, y: 3.2, w: 7.2, h: 3.4, fontSize: 19 });
 box(s, 8.4, 1.5, 4.3, 5.1, C.text1);
 txt(s, [{ text: "Never \"safe\"", options: { bold: true, fontSize: 26, color: C.accent3, breakLine: true } },
         { text: "We show how long, how sure, and where there is room.", options: { fontSize: 18, color: C.background1 } }], { x: 8.6, y: 2.4, w: 3.9, h: 3, align: "left" });
@@ -63,13 +63,13 @@ T(s, "Shelters fail silently");
   txt(s, n, { x, y: 1.8, w: 3.85, h: 1.1, fontSize: 54, bold: true, color: C.accent1, fontFace: THEME.headFontFace, margin: 14 });
   txt(s, l, { x, y: 2.95, w: 3.85, h: 1.5, fontSize: 14, margin: 14 });
 });
-txt(s, bullets(["A shelter can become a trap: CO, gas, smoke, flooding, power loss, overcrowding", "Everyone goes to the nearest shelter, which overflows while others stay empty", "Medical teams follow routes nobody has checked since the event", "GNSS jamming makes GPS-trusting tools silently wrong"]), { x: 0.6, y: 4.8, w: 12.1, h: 2, fontSize: 15 });
+txt(s, bullets(["A shelter can become a trap: CO, gas, smoke, flooding, power loss, overcrowding", "Everyone goes to the nearest shelter, which overflows while others stay empty", "Medical teams are sent blind along routes nobody has checked", "GNSS jamming makes GPS-trusting tools silently wrong"]), { x: 0.6, y: 4.8, w: 12.1, h: 2, fontSize: 15 });
 
 pres.addSection({ title: "Solution" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Solution" });
 T(s, "Six layers, one offline screen");
 [["Shelter nodes", "CO, gas, smoke, CO2, temperature, door, power, occupancy. Flood sensor: roadmap"],
- ["Route nodes", "Blocked-road and GNSS-interference reports along key roads"],
+ ["Forward nodes", "Placed along routes and sites before teams move: blocked road, gas, smoke, GNSS interference"],
  ["Space data", "Copernicus EMS, Sentinel-1/2, Galileo positioning and alert pre-check"],
  ["Drone route check", "CLEAR / BLOCKED / UNSURE for each route before people move"],
  ["Decision engine", "Time margins that widen with stale data; capacity-limited assignment"],
@@ -79,23 +79,24 @@ T(s, "Six layers, one offline screen");
 
 pres.addSection({ title: "Market" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Market" });
-T(s, "Who pays: civil protection first");
-table(s, [["Who", "Role", "Need"],
-  ["County ISU duty officer", "Main user", "Decide where people go; approve evacuations"],
-  ["City hall civil-protection office", "Payer (shelter keys, 2026 repair law)", "Proof repaired shelters work every day"],
-  ["ISU / IGSU", "Payer, platform licence", "County-wide readiness, fewer inspection trips"],
-  ["Shelter staff, maintainers", "Secondary users", "Tally, local alarms, fault list"]], 0.6, 1.5, 12.1, [3.4, 3.9, 4.8]);
-txt(s, "Rollout: Galati pilot → Tulcea, Braila, Constanta → Poland, the Baltics, Finland (50,500 shelters) and Lithuania (6,513).", { x: 0.6, y: 5.0, w: 12.1, h: 1, fontSize: 16 });
-
-s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Market" });
-T(s, "Second segment: protective and medical only");
-txt(s, "Military medical services, CIMIC units and NATO/EU missions, INGOs and humanitarian medical teams. Same product rules: no targeting, no counter-drone, no threat positions; the coordinator decides. The pitch stays civil.", { x: 0.6, y: 1.4, w: 12.1, h: 1.2, fontSize: 16 });
+T(s, "Priority: protecting medical teams");
+txt(s, "Protective and medical only: no targeting, no counter-drone, no threat positions; the coordinator decides. The pitch materials stay civil.", { x: 0.6, y: 1.4, w: 12.1, h: 0.9, fontSize: 16 });
 [["Military medical", "Monitored medical shelters; route check before moving casualties and supplies"],
  ["CIMIC, NATO / EU missions", "Shared picture of civilian shelters, capacity and condition"],
  ["INGOs, UN, ICRC, WHO EMT", "Sensors before a team deploys; gas, flood, power alarms in clinics"],
- ["Partners: INSO, INCAS Consulting", "Channels to NGOs and donors. Not contacted; INCAS unverified"]].forEach(([h, b], i) => {
-  card(s, 0.6 + i * 3.1, 2.9, 2.85, 3.6, h, b);
+ ["Potential partners: INSO, INCAS", "Channels to NGOs and donors. Not contacted; INCAS unverified"]].forEach(([h, b], i) => {
+  card(s, 0.6 + i * 3.1, 2.6, 2.85, 3.3, h, b);
 });
+txt(s, "Budget routes to verify: defence procurement, EU SAFE, NATO DIANA, EDF, ECHO, UCPM / rescEU.", { x: 0.6, y: 6.15, w: 12.1, h: 0.6, fontSize: 14, italic: true, color: C.accent4 });
+
+s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Market" });
+T(s, "Civil protection and B2B");
+table(s, [["Buyer", "What they buy"],
+  ["County ISU, city halls, IGSU", "Shelter readiness, capacity-aware evacuation, alert pre-check. Pilot: ISU Galati + City Hall"],
+  ["Security firms, infrastructure operators", "Site and staff shelter monitoring; route risk before moves"],
+  ["Construction and real-estate developers", "Land-risk report: flood history, ground motion, access (Copernicus)"],
+  ["Insurers, post-conflict rebuilders", "Site-risk data feed, portfolio screening"]], 0.6, 1.5, 12.1, [4.6, 7.5]);
+txt(s, "Rollout: Galati → Tulcea, Braila, Constanta → Poland, the Baltics, Finland. The land-risk report reuses our pipeline, so it can earn early while procurement runs.", { x: 0.6, y: 4.9, w: 12.1, h: 1.2, fontSize: 16 });
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Market" });
 T(s, "Market size (estimate)");
@@ -105,7 +106,7 @@ s.addChart(pres.charts.BAR, [{ name: "EUR m / year", labels: ["SOM: Galati pilot
   catAxisLabelColor: THEME.colors.dk1, valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false,
   showTitle: true, title: "Upper estimate, EUR million per year", titleFontFace: "+mn-lt", titleFontSize: 14, titleColor: THEME.colors.accent4 });
 txt(s, [{ text: "A niche, government-procured market", options: { bold: true, fontSize: 18, color: C.accent1, breakLine: true } },
-  { text: "SAM ≈ €1.4–2.3 m. Poland excluded (no shelter count found). Defence and humanitarian kits are OPEN and likely larger. Upside: verification of the money spent on shelter repairs.", options: { fontSize: 15 } }], { x: 8.4, y: 1.8, w: 4.3, h: 4.4 });
+  { text: "SAM ≈ €1.4–2.3 m. Poland excluded (no shelter count found). Defence, humanitarian and B2B lines are OPEN and likely larger. Upside: verification of the money spent on shelter repairs.", options: { fontSize: 15 } }], { x: 8.4, y: 1.8, w: 4.3, h: 4.4 });
 
 pres.addSection({ title: "Offer" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Offer" });
@@ -120,23 +121,23 @@ txt(s, "Pitched as the integration, never \"first\".", { x: 0.6, y: 5.9, w: 12.1
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Offer" });
 T(s, "Competitors cover pieces, not the whole");
-table(s, [["Competitor", "Gap Polaris fills"],
-  ["Everbridge", "Alerts people; no live shelter sensing or capacity routing"],
-  ["Genasys (Protect EVAC, LRAD)", "No in-shelter sensors; zones, not shelter capacity"],
-  ["Juvare WebEOC", "Staff-entered data; no sensors or routing"],
-  ["Esri Emergency Shelter Mgmt", "Occupancy typed in by staff; no hazard checks"],
-  ["Airthings, Kaiterra", "Offices, not shelters; no evacuation logic"],
-  ["VACAN (Japan)", "Crowd-reported; no hazard sensing, not offline"],
-  ["Dryad Networks", "Wildfire only; proves EU money funds sensor meshes"]], 0.6, 1.45, 12.1, [4.2, 7.9]);
-txt(s, "From market research; a verified table with sources is being prepared.", { x: 0.6, y: 6.3, w: 12.1, h: 0.5, fontSize: 12, italic: true, color: C.accent4 });
+table(s, [["Competitor", "Gap vs Polaris (not described on pages read)"],
+  ["Shelter Capacity Manager (Pragmatic Works)", "In-shelter air/gas, confidence, route evidence, offline"],
+  ["Veoci", "Assignment re-solve, sensors, route evidence, offline"],
+  ["Gdzie sie ukryc (Poland), DSU app (Romania)", "Citizen maps: no live occupancy, sensors or assignment"],
+  ["RO-ALERT", "Sends alerts; no pre-send area check, shelter or route data"],
+  ["Everbridge, Genasys, WebEOC, Esri", "Staff-entered data; no in-shelter sensing or capacity routing"],
+  ["NATO ACT Medical Management MVP", "No shelters, air/gas, road clearance or offline"],
+  ["HeRAMS (WHO)", "No live sensors, assignment or route evidence"]], 0.6, 1.45, 12.1, [4.6, 7.5]);
+txt(s, "Verified 29 Nov 2026 (docs/research/competitors-verified.md). No verified B2B land-risk competitor found (OPEN).", { x: 0.6, y: 6.3, w: 12.1, h: 0.5, fontSize: 12, italic: true, color: C.accent4 });
 
 pres.addSection({ title: "Business" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Business" });
 T(s, "Revenue model (estimate)");
-[["≈ €250", "per shelter node, installed"], ["≈ €120", "per shelter per year, software"], ["€20–40k", "per county per year, platform"]].forEach(([n, l], i) => {
+[["≈ €250 + €120/yr", "per node, installed, plus software"], ["€20–40k", "per county or mission per year, platform"], ["OPEN", "field kits (target €15–50k), land-risk reports"]].forEach(([n, l], i) => {
   const x = 0.6 + i * 4.15;
   box(s, x, 1.5, 3.85, 2.2, C.text1);
-  txt(s, n, { x, y: 1.65, w: 3.85, h: 1.1, fontSize: 44, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 14 });
+  txt(s, n, { x, y: 1.65, w: 3.85, h: 1.1, fontSize: 32, bold: true, color: C.accent3, fontFace: THEME.headFontFace, margin: 14 });
   txt(s, l, { x, y: 2.8, w: 3.85, h: 0.8, fontSize: 15, color: C.background1, margin: 14 });
 });
 s.addChart(pres.charts.BAR, [{ name: "Revenue, EUR k", labels: ["2027 pilot", "2028 Galati county", "2029 three counties"], values: [24, 102, 270] }], {
@@ -144,18 +145,18 @@ s.addChart(pres.charts.BAR, [{ name: "Revenue, EUR k", labels: ["2027 pilot", "2
   dataLabelFontFace: "+mn-lt", dataLabelFontSize: 14, dataLabelFormatCode: "0", catAxisLabelFontFace: "+mn-lt", catAxisLabelFontSize: 14, valAxisHidden: true,
   catAxisLabelColor: THEME.colors.dk1, valGridLine: { style: "none" }, catGridLine: { style: "none" }, showLegend: false,
   showTitle: true, title: "Scenario, upper end, EUR thousand", titleFontFace: "+mn-lt", titleFontSize: 14, titleColor: THEME.colors.accent4 });
-txt(s, "Not a forecast: no buyer has agreed, costs are OPEN, field-kit pricing is OPEN.", { x: 8.9, y: 4.4, w: 3.8, h: 2, fontSize: 15, italic: true, color: C.accent4 });
+txt(s, "Civil scenario only, not a forecast: no buyer has agreed and costs are OPEN. Defence and B2B lines come on top once validated.", { x: 8.9, y: 4.4, w: 3.8, h: 2, fontSize: 15, italic: true, color: C.accent4 });
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Business" });
 T(s, "Go-to-market");
-[["Dec 2026", "2-page summary and replay video to ISU Galati and City Hall"], ["Jan–Mar 2027", "Five buyer conversations, one tabletop exercise, price test"],
- ["Spring 2027", "Pilot in 5–10 Galati shelters; publish test logs"], ["2028+", "Galati county, neighbouring counties, Poland and the Baltics"]].forEach(([d, b], i) => {
+[["Now – Mar 2027", "Talks with ISU, a medical NGO, a military medical unit, two B2B firms"], ["2027", "Galati civil pilot; first land-risk reports; field exercise with a medical team"],
+ ["2028", "Rugged field kit; NATO DIANA or EDF application"], ["2028+", "Poland and the Baltics; defence primes as partners"]].forEach(([d, b], i) => {
   const x = 0.6 + i * 3.1;
   s.addShape(pres.shapes.OVAL, { x: x + 0.1, y: 1.7, w: 0.7, h: 0.7, fill: { color: C.accent1 }, line: { color: C.accent1 } });
   txt(s, String(i + 1), { x: x + 0.1, y: 1.7, w: 0.7, h: 0.7, fontSize: 20, bold: true, color: C.background1, align: "center", valign: "middle", margin: 0 });
   txt(s, [{ text: d, options: { bold: true, fontSize: 18, color: C.text1, breakLine: true } }, { text: b, options: { fontSize: 15 } }], { x, y: 2.6, w: 2.85, h: 2.4 });
 });
-txt(s, "Funding: CASSINI prizes and incubation, ESA BIC, UCPM and ERDF grants, city hall repair budgets.", { x: 0.6, y: 5.4, w: 12.1, h: 0.8, fontSize: 15 });
+txt(s, "Funding: CASSINI prizes and incubation, ESA BIC, UCPM and ERDF grants, EU SAFE where eligible, NATO DIANA (OPEN).", { x: 0.6, y: 5.4, w: 12.1, h: 0.8, fontSize: 15 });
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Business" });
 T(s, "Risks and how we handle them");
@@ -168,7 +169,7 @@ T(s, "Risks and how we handle them");
 pres.addSection({ title: "Close" });
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Close" });
 T(s, "Next steps");
-s.addText(bullets(["Build and test the flood sensor", "Book the first five buyer conversations", "Price one installed node for real", "Replace competitors with the verified table",
+s.addText(bullets(["Build and test the flood sensor", "First buyer talks in all three segments", "Price one node and one field kit for real", "Legal opinion on dual-use and defence sales",
   "Team: Voicu Delia, Georgescu Gabriel, Tomescu Vlad"]), { placeholder: "body" });
 
 (async () => {
