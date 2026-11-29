@@ -93,20 +93,24 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   txt(s, "Voicu Delia · Georgescu Gabriel · Tomescu Vlad", { x: 0.8, y: 6.35, w: 8, h: 0.35, fontSize: 14, bold: true, color: C.background1 });
   s.addNotes("~20 s. Polaris tells a coordinator, before anyone moves, whether a route, shelter or site can still be used, for how long, and how sure we are.");
 
-  // ================================================================ 2. problem
+  // ================================================================ 2. problem: shelters and medical teams, sourced figures only
+  // Shelters: Court of Accounts and Puterea (plan refs coa, puterea). Medical: WHO Europe 8 May 2026 and SHCC / Insecurity
+  // Insight 2025 Ukraine brief, quotes checked in docs/research/medical-teams-sent-blind.md (F1, F3).
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
-  head(s, "PROBLEM", "Shelters fail silently, and teams are sent blind");
-  stat(s, "50.14 %", "of Romania's 5,072 civil-protection shelters are non-operational", "Court of Accounts, 3 Apr 2025", 0.6, 1.65, 3.85, 2.55);
-  stat(s, "7 of 206", "shelters functional in Galați county", "Puterea, 21 Jan 2026", 4.74, 1.65, 3.85, 2.55);
-  stat(s, "3", "people died outside a locked shelter in Kyiv", "1 Jun 2023", 8.88, 1.65, 3.85, 2.55);
-  const prob = [["FaSkullCrossbones", "A shelter can become a trap: CO, gas, smoke, flooding, power loss, overcrowding"], ["FaPeopleGroup", "Everyone goes to the nearest shelter, which overflows while others stay empty"],
-    ["FaKitMedical", "Medical teams are sent blind along routes nobody has checked"], ["FaSatelliteDish", "GNSS jamming makes GPS-trusting tools silently wrong"]];
-  for (const [i, [ic, t]] of prob.entries()) {
-    const x = 0.6 + (i % 2) * 6.15, y = 4.65 + Math.floor(i / 2) * 1.05;
-    await badge(s, ic, x, y, 0.55);
-    txt(s, t, { x: x + 0.75, y, w: 5.2, h: 0.75, fontSize: 15, valign: "middle" });
-  }
-  s.addNotes("~30 s. Half the shelters fail and nobody can see which. Inside, a shelter can become a trap; outside, teams move along unchecked routes, and jamming breaks GPS.");
+  head(s, "PROBLEM", "Shelters fail, and medics are hit on the way");
+  const rowLabel = async (ic, h, b, y) => {
+    await badge(s, ic, 0.6, y + 0.05, 0.62);
+    txt(s, h, { x: 1.4, y: y + 0.05, w: 2.3, h: 0.62, fontSize: 18, bold: true, valign: "middle" });
+    txt(s, b, { x: 0.6, y: y + 0.85, w: 3.1, h: 1.3, fontSize: 14, color: C.text2 });
+  };
+  await rowLabel("FaHouseCircleExclamation", "Shelters", "A shelter can become a trap: CO, gas, smoke, flooding, power loss, overcrowding. Nobody sees which ones still work.", 1.65);
+  stat(s, "2,543 of 5,072", "Romanian civil-protection shelters non-operational (50.14 %)", "Court of Accounts, 3 Apr 2025", 4.0, 1.65, 4.3, 2.2, 38);
+  stat(s, "7 of 206", "shelters fully functional in Galați county", "Puterea, 21 Jan 2026", 8.45, 1.65, 4.25, 2.2, 38);
+  await rowLabel("FaTruckMedical", "Medical teams", "Ambulances and rescue teams move along routes nobody has checked since the last strike.", 4.15);
+  stat(s, "3,000+", "WHO-verified attacks on health care in Ukraine since 2022", "WHO Europe, 8 May 2026", 4.0, 4.15, 2.8, 2.6, 38);
+  stat(s, "1 in 5", "of them hit ambulances and other health vehicles", "WHO Europe, 8 May 2026", 6.95, 4.15, 2.8, 2.6, 38);
+  stat(s, "110", "EMS attacks in 2025, many in double-tap strikes", "SHCC / Insecurity Insight, 2025", 9.9, 4.15, 2.8, 2.6, 38);
+  s.addNotes("~30 s. Half of Romania's shelters do not work and nobody can see which: in Galați 7 of 206. Medical teams are hit on the way: WHO has verified more than 3,000 attacks on health care in Ukraine, one in five on ambulances, and 110 attacks on emergency medical services in 2025 alone, many in double-tap strikes on the same place. Sources: Court of Accounts 2025; Puterea 2026; WHO Europe 8 May 2026; SHCC/Insecurity Insight Ukraine 2025.");
 
   // ================================================================ 3. solution (+ a glimpse of the product; the demo video shows the rest)
   s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Pitch" });
