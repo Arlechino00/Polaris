@@ -166,17 +166,23 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   s = pres.addSlide({ masterName: "DARK", sectionTitle: "Pitch" });
   txt(s, "TEAM AND NEXT STEPS", { x: 0.8, y: 0.5, w: 8, h: 0.3, fontSize: 11, bold: true, charSpacing: 2, color: HEX.accent5 });
   // Photos and experience lines are supplied by each person: placeholders until then (BIZPLAN-5).
-  const team = [["Voicu Delia", "Engine, sites, routes"], ["Georgescu Gabriel", "Shelter nodes, gateway"], ["Tomescu Vlad", "Console, integration, pitch"]];
-  team.forEach(([n, role], i) => {
+  // Experience lines as each person supplied them (board, BIZPLAN-5); "[experience line]" until then.
+  const team = [["Voicu Delia", "Engine, sites, routes", "Financial sector, including automation"], ["Georgescu Gabriel", "Shelter nodes, gateway", null], ["Tomescu Vlad", "Console, integration, pitch", null]];
+  team.forEach(([n, role, exp], i) => {
     const x = 0.65 + i * 2.75, d = 1.7;
     s.addShape(pres.shapes.OVAL, { x: x + 0.3, y: 1.05, w: d, h: d, fill: { color: "1C4766" }, line: { color: "C9D3DC", width: 1.5, dashType: "dash" }, objectName: `photo placeholder ${n}` });
     txt(s, "PHOTO", { x: x + 0.3, y: 1.05, w: d, h: d, fontSize: 12, bold: true, charSpacing: 2, color: "C9D3DC", align: "center", valign: "middle" });
     txt(s, n, { x: x - 0.15, y: 2.9, w: 2.6, h: 0.4, fontSize: 17, bold: true, color: C.background1, align: "center" });
     txt(s, role, { x: x - 0.15, y: 3.3, w: 2.6, h: 0.35, fontSize: 12, bold: true, color: HEX.accent5, align: "center" });
-    txt(s, "[experience line]", { x: x - 0.15, y: 3.65, w: 2.6, h: 0.6, fontSize: 12, italic: true, color: "C9D3DC", align: "center" });
+    txt(s, exp || "[experience line]", { x: x - 0.15, y: 3.65, w: 2.6, h: 0.6, fontSize: 12, italic: !exp, color: exp ? C.background1 : "C9D3DC", align: "center" });
   });
+  // Team awards as stated by Voicu Delia (board, BIZPLAN-5); exact names and years still to confirm.
+  rect(s, 0.8, 4.35, 7.6, 0.85, "1C4766", "team awards");
+  await badge(s, "FaTrophy", 0.95, 4.5, 0.55, C.accent5, "12324A");
+  txt(s, [{ text: "Team awards  ", options: { bold: true, color: HEX.accent5 } }, { text: "2nd place in Romania, 11th CASSINI Hackathon · TechChallenge award for indoor-monitoring sensors · EESTEC Olympics 14", options: { color: C.background1 } }],
+    { x: 1.65, y: 4.35, w: 6.65, h: 0.85, fontSize: 13, valign: "middle" });
   txt(s, bullets(["A Galați pilot with ISU and City Hall", "First talks with a medical NGO and a military medical unit", "Build and test the flood sensor; price a field kit"], { color: C.background1 }),
-    { x: 0.8, y: 4.6, w: 7.6, h: 1.6, fontSize: 17 });
+    { x: 0.8, y: 5.45, w: 7.6, h: 1.5, fontSize: 16 });
   rect(s, 9.0, 1.05, 3.7, 3.2, "1C4766", "tagline card");
   txt(s, "How long.\nHow sure.\nWhere there's room.", { x: 9.3, y: 1.25, w: 3.2, h: 2.8, fontSize: 26, bold: true, color: C.background1, valign: "middle" });
   s.addImage({ path: IMG("polaris-lockup-reverse.png"), x: 9.3, y: 4.75, w: 3.1, h: 3.1 * 514 / 1600, altText: "Polaris logo" });
