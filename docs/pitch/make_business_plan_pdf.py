@@ -185,7 +185,7 @@ s += [Paragraph("4.4 Market size (ESTIMATE)", H2), para("From the team's market 
     ["B2B land-risk reports", "Per site report", "OPEN: needs comparable pricing"],
 ], [46, 84, 44]) + [para("Civil software alone is a niche. The upside is defence and humanitarian kits and B2B site risk on the same platform.")]
 
-s += [CondPageBreak(70 * mm), Paragraph("5. Value proposition and differentiation", H1), KeepTogether(table([
+s += [CondPageBreak(70 * mm), KeepTogether([Paragraph("5. Value proposition and differentiation", H1)] + table([
     ["Customer job", "Promise", "Feature"],
     ["Send a medical team only where it can work", "Data first, people second", "Forward nodes, drone route verdict, time margin"],
     ["Keep people alive inside a shelter", "A failing shelter is flagged in seconds", "Gas/CO/smoke/flood/power sensors, local alarm, auto re-assignment"],
