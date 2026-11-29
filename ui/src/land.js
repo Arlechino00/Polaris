@@ -1,7 +1,7 @@
 // Land assessment of a candidate site (LAND-VIS-1): which risks were checked, by which source, and what they found.
 // Read-only over the SITE-1 screen and SITE-2 drone check (`suitability`, `reasons`, `evidence` in sites.geojson):
 // nothing here scores a site, it only sorts the screen's own findings by risk and source.
-// Civil scope: the conflict row says whether a site is inside the authority's closed area, never where a threat is.
+// Civil scope: the hazard-zone row says whether a site is inside the authority's closed area, never where a threat is.
 
 export const SOURCES = {
   sat: { t: 'SATELLITE', d: 'Copernicus EMS · Sentinel-1 · GLO-30 DEM' },
@@ -24,11 +24,11 @@ export function landRows(p) {
   const excluded = st === 'EXCLUDED'
   const rows = []
 
-  // Conflict / hazard zone: the authority cordon, plus GNSS interference a node reported near the site.
+  // Hazard zone (cordon): the authority cordon, plus GNSS interference a node reported near the site.
   const cordon = take(/^inside hazard polygon$/)
   const gnss = take(/^GNSS interference at /)
   rows.push({
-    key: 'conflict', name: 'Conflict / hazard zone',
+    key: 'conflict', name: 'Hazard zone (cordon)',
     state: cordon.length || gnss.length ? 'risk' : 'clear',
     detail: [cordon.length && 'Inside the authority cordon', ...gnss].filter(Boolean).join(' · ') || 'Outside the authority cordon',
     src: ['cordon', ...(gnss.length ? ['sensor'] : [])],

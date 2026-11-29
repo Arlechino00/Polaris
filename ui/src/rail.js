@@ -538,7 +538,7 @@ function landHead(sites) {
     .map(([s, t]) => count(s) && `${count(s)} ${t}`).filter(Boolean).join(' · ')
   return `<div class="card landhead">
     <p class="lbl">Land assessment</p>
-    <p class="lh">Is this ground safe to send people to? Every candidate site is checked for the conflict or hazard zone, flooding, terrain, air and fire, and an on-site look.</p>
+    <p class="lh">Can people be sent to this ground? Every candidate site is checked for the hazard zone (cordon), flooding, terrain, air and fire, and an on-site look.</p>
     <div class="lsources">${['sat', 'drone', 'sensor'].map((k) => `<div class="lsrcbox">${srcTag(k)}<b>${n(k)}<small> / ${sites.length} sites</small></b><span>${esc(SOURCES[k].d)}</span></div>`).join('')}</div>
     <p class="fine">${sites.length} candidate sites · ${esc(verdicts)}</p></div>`
 }
@@ -580,6 +580,7 @@ export function sitesTab(v) {
     return `<div class="card site s-${st.toLowerCase()}">
       <div class="dt"><button type="button" class="link" data-site-focus="${esc(p.id)}"><b>${esc(p.id)} · ${esc(SITE_KIND[p.kind] || p.kind)}</b></button>
         <span class="stag">${st}${p.rank ? ` #${p.rank}` : ''}</span></div>
+      <p class="drone">${DRONE}<span>${esc(droneLine(p))}</span></p>
       ${landGrid(p)}
       <p class="fine">${esc(meta)} <span class="tg">${esc(p.label || 'SCENARIO')}</span>${p.visibility === 'officer' ? ' <span class="tg">OFFICERS ONLY</span>' : ''}</p>
       ${act}</div>`
