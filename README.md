@@ -80,8 +80,6 @@ The 60-second walkthrough of the console is [`docs/pitch/media/polaris-demo-60s.
 - **Georgescu Gabriel**: shelter nodes, firmware, gateway, mesh simulator, market research.
 - **Tomescu Vlad**: officer console, Galileo alert audit, integration and pitch.
 
-We built Polaris with AI coding agents working alongside each of us. [`AGENTS.md`](AGENTS.md) holds the working rules they followed, and [`docs/TEAM_PLAN.md`](docs/TEAM_PLAN.md) the decisions and interfaces we agreed.
-
 ## Licence
 
-The team has not chosen a licence for its own code yet. Until it does, all rights are reserved. Third-party data keeps its own terms, listed above.
+Our own code is licensed under the [Apache License 2.0](LICENSE). Third-party data keeps its own terms, listed above.

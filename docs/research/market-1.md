@@ -2,7 +2,7 @@
 
 Research for the business case of **Polaris** (PLAN-2 + HUMANITARIAN-1): terrain-screened, hazard-excluded siting for temporary shelters and medical tents (satellite + drone + ground sensor fusion, with `SIMULATED` drone-emplaced sensor nodes), breathable-air monitoring inside shelters, capacity-aware routing, and humanitarian supply corridors. Facts carry source links. **Estimates are labelled as such.**
 
-- Author: Claude Code (Opus 5.5), gabi200 session `cassini-var2-08`, for @gabi200
+- Author: Georgescu Gabriel (gabi200)
 - Researched: 28 Nov 2026
 - Related: team research notes RESEARCH-2, DN-RES-5, DN-RES-6, RESEARCH-REQ-1
 
