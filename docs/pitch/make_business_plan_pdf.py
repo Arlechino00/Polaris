@@ -249,23 +249,7 @@ s += [Paragraph("8. Risks, ethics and compliance", H1)] + table([
     ["Hardware not certified", "Certification path for gas/CO detection (OPEN); pair with certified alarms first"],
 ], [64, 110])
 
-s += [Paragraph("9. Team and next steps", H1),
-      ] + table([
-    ["Founder", "Role on Polaris", "Experience"],
-    ["Voicu Delia", "EO processing and decision engine (engine, sites, routes)", "Financial sector, including automation in the financial sector"],
-    ["Georgescu Gabriel", "Embedded hardware, radio and cryptography (shelter nodes, gateway)", "Embedded software engineer, experience in the AI industry"],
-    ["Tomescu Vlad", "UI, integration and business", "Java backend and frontend developer, 5 years in software"],
-], [36, 66, 72]) + [
-      para("<b>Team awards:</b> 2nd place in Romania at the 11th CASSINI Hackathon; a TechChallenge award for similar sensors for indoor "
-           "monitoring; EESTEC Olympics 14 (exact award names and years to be confirmed)."),
-      para("<b>Gaps:</b> public-sector and defence sales, Romanian procurement, legal and certification, a field medical advisor."),
-      ] + bullets([
-          "Keep the pitch materials (deck, 2-page summary, video) civil, matching the console (team decision BIZPLAN-2).",
-          "Build and test the flood / water-level sensor for shelters.",
-          "Book the first buyer interviews across all three segments.",
-          "Price one installed node and one field kit for real.",
-          "Get a legal opinion on dual-use and defence sales.",
-      ]) + [para("<b>Status of this plan:</b> no buyer has been interviewed yet; every buyer statement is a hypothesis. "
+s += [para("<b>Status of this plan:</b> no buyer has been interviewed yet; every buyer statement is a hypothesis. "
                  "<b>Tags:</b> ESTIMATE = our number with its assumption; OPEN = no evidence yet; ROADMAP = not built. "
                  "Structured on the CASSINI Business Design Playbook" + cite("playbook") + ".")]
 
@@ -280,7 +264,7 @@ def linked(t):
         host = re.sub(r"^https?://(www\.)?", "", url).split("/")[0]
         return f'<a href="{url}" color="#2F5D8A">{host}</a>' + m.group(0)[len(url):]
     return re.sub(r"https?://\S+", a, t)
-s += [CondPageBreak(60 * mm), Paragraph("10. Bibliography", H1),
+s += [CondPageBreak(60 * mm), Paragraph("9. Bibliography", H1),
       para("Numbers match the citations in the text. Read dates are when the team opened the source; reference entries are "
            "standard legal or product pages named in the plan and not re-read for it.")] + \
     [Paragraph(f"[{i}] {linked(t)}", REF) for i, (_, t) in enumerate(REFS, 1)]
