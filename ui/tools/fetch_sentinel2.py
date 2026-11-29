@@ -7,6 +7,9 @@ Source: Copernicus Data Space Ecosystem (https://dataspace.copernicus.eu), Senti
    with the map, at about 10 m per pixel.
 Licence: Copernicus Sentinel data are free and open; credit "Contains modified Copernicus Sentinel data <year>".
 The image stays local (ui/public/sat/ is gitignored) and the console stays offline: fetch once before the demo.
+It writes s2.jpg + s2.json beside the 2024 EOX mosaic (fetch_imagery.py: tiles + imagery.json), which stays as the
+offline backup: the console shows Sentinel-2 when s2.json is there, else the mosaic. A failed fetch writes nothing,
+so the last good scene stays.
 10 m pixels cannot show doors, cars or damage, and the image is days old, not live.
 
 Credentials: a free CDSE OAuth client (dashboard: https://shapps.dataspace.copernicus.eu/dashboard/ → User settings
@@ -125,16 +128,19 @@ def main():
     }).encode(), {**auth, "Accept": "image/jpeg"}, raw=True)
 
     os.makedirs(a.out, exist_ok=True)
-    with open(os.path.join(a.out, "s2.jpg"), "wb") as fh:
+    tmp = os.path.join(a.out, "s2.jpg.part")  # write, then swap: a half-written image never replaces the last good one
+    with open(tmp, "wb") as fh:
         fh.write(jpg)
+    os.replace(tmp, os.path.join(a.out, "s2.jpg"))
     meta = {"kind": "image", "file": "s2.jpg", "source": "Copernicus Sentinel-2 L2A (CDSE)", "scene": scene["id"],
             "date": f"{when:%Y-%m-%d}", "acquired": f"{when:%Y-%m-%dT%H:%M:%SZ}", "cloud_cover": round(cloud, 1),
             "cloud_scope": "whole tile", "bbox": list(BBOX), "width": width, "height": height, "ground_m": GROUND_M,
             "fetched_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "label": "REAL DATA", "licence": "Copernicus free and open data",
             "attribution": f"Contains modified Copernicus Sentinel data {when:%Y}"}
-    with open(os.path.join(a.out, "imagery.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(a.out, "s2.json.part"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=1)
-    print(f"wrote {a.out}/s2.jpg ({width}x{height}, {len(jpg) // 1024} KB) and imagery.json")
+    os.replace(os.path.join(a.out, "s2.json.part"), os.path.join(a.out, "s2.json"))
+    print(f"wrote {a.out}/s2.jpg ({width}x{height}, {len(jpg) // 1024} KB) and s2.json")
 
 
 if __name__ == "__main__":

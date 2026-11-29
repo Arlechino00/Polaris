@@ -190,7 +190,9 @@ export function createChart(el, { onSelect, onSite }) {
   }
   const below = 'minor' // context sits under the road hairlines and every data layer
   const hide = { layout: { visibility: 'none' } }
-  Promise.all([ready, fetch('/sat/imagery.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, m]) => {
+  // Satellite: the dated Sentinel-2 scene (s2.json) when it was fetched, else the 2024 EOX mosaic (imagery.json) as the offline backup.
+  const meta = (f) => fetch(`/sat/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  Promise.all([ready, meta('s2.json').then((m) => m || meta('imagery.json'))]).then(([, m]) => {
     if (!m) return Object.assign(layers.sat, { ok: false, short: 'not downloaded' })
     if (m.kind === 'image') { // SAT-LIVE-1: one dated Sentinel-2 scene from Copernicus (ui/tools/fetch_sentinel2.py)
       const [w, s, e, n] = m.bbox
@@ -200,7 +202,7 @@ export function createChart(el, { onSelect, onSite }) {
       Object.assign(layers.sat, { ok: true, short: `Sentinel-2 · ${day} · ${Math.round(m.cloud_cover)} % cloud · not live · can't show damage` })
     } else { // the older EOX yearly mosaic tiles (ui/tools/fetch_imagery.py)
       map.addSource('sat', { type: 'raster', tiles: ['/sat/{z}/{x}/{y}.jpg'], tileSize: 256, minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: m.bbox, attribution: m.attribution })
-      Object.assign(layers.sat, { ok: true, short: `${m.year} mosaic · not live · can't show damage` })
+      Object.assign(layers.sat, { ok: true, short: `Sentinel-2 ${m.year} mosaic (offline backup) · not live · can't show damage` })
     }
     map.addLayer({ id: 'sat', type: 'raster', source: 'sat', ...hide, paint: { 'raster-opacity': 0.92, 'raster-fade-duration': 0 } }, 'water')
   })
