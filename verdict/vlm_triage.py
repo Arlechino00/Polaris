@@ -1,6 +1,6 @@
 """Precompute local VLM triage notes for UNSURE drone frames (ROUTE-1).
 
-Runs a compact local vision-language model (default: Qwen/Qwen2-VL-2B-Instruct) on the
+Runs a compact local vision-language model (default: HuggingFaceTB/SmolVLM-500M-Instruct) on the
 GPU over RescueNet frames referenced by verdict/scenario_routes.json and writes
 verdict/triage_notes.json so precompute.py stays fast and deterministic.
 
