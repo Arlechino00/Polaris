@@ -126,6 +126,9 @@ const table = (s, rows, x, y, w, colW, fontSize = 14, rowH = 0.5) => s.addTable(
   }
   img(s, "console.jpg", 6.8, 1.7, 5.9, 5.9 * 1000 / 1600, "Polaris console: land assessment of candidate sites over Sentinel-2");
   caption(s, "Console on sample data (SCENARIO): every candidate site checked by satellite, drone and sensors. Full walkthrough in the demo video.", 6.8, 1.75 + 5.9 * 1000 / 1600, 5.9);
+  // Official logos of the two EU space programmes we use: Copernicus (copernicus.eu site logo, wordmark only) and Galileo (ESA, Wikimedia Commons).
+  s.addImage({ path: IMG("logo-copernicus.png"), x: 6.8, y: 6.13, w: 0.75 * 1180 / 425, h: 0.75, altText: "Copernicus logo", objectName: "logo copernicus" });
+  s.addImage({ path: IMG("logo-galileo.png"), x: 6.8 + 0.75 * 1180 / 425 + 0.35, y: 6.1, w: 0.8, h: 0.8, altText: "Galileo logo", objectName: "logo galileo" });
   rect(s, 0.6, 6.4, 5.8, 0.5, C.text1, "rule");
   txt(s, [{ text: "Never \"safe\". ", options: { bold: true, color: HEX.accent5 } }, { text: "How long, how sure, where there is room.", options: { color: C.background1 } }],
     { x: 0.8, y: 6.4, w: 5.5, h: 0.5, fontSize: 14, valign: "middle" });
