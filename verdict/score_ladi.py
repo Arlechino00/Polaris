@@ -11,7 +11,7 @@ from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "data" / "build"
-RESCUENET = Path("D:/Projects/cassini-data/raw/rescuenet")
+RESCUENET = Path(os.environ.get("RESCUENET_DIR", "data/raw/rescuenet"))
 SCORE_PATH = BUILD / "ladi_score.json"
 MODEL_ID = "MITLL/LADI-v2-classifier-small"
 VERDICTS = ("CLEAR", "BLOCKED", "UNSURE")

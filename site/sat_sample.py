@@ -3,8 +3,8 @@
 Usage:
     python site/sat_sample.py site/candidates_galati.json \
         --s1 data/build/s1_change_galati.tif \
-        --ems D:/Projects/cassini-data/raw/emsr758/del/EMSR758_AOI03_DEL_PRODUCT_observedEventA_v1.json \
-        --ems-aoi D:/Projects/cassini-data/raw/emsr758/del/EMSR758_AOI03_DEL_PRODUCT_areaOfInterestA_v1.json
+        --ems <data-dir>/raw/emsr758/del/EMSR758_AOI03_DEL_PRODUCT_observedEventA_v1.json \
+        --ems-aoi <data-dir>/raw/emsr758/del/EMSR758_AOI03_DEL_PRODUCT_areaOfInterestA_v1.json
 """
 
 import argparse

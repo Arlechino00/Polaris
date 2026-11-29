@@ -1,7 +1,7 @@
 """LAND-1 #3: extract real OpenStreetMap candidate facilities and ISU Galati launch point from a PBF.
 
 Usage:
-    python site/osm_candidates.py D:/Projects/cassini-data/raw/galati_city.osm.pbf \
+    python site/osm_candidates.py <data-dir>/raw/galati_city.osm.pbf \
         --bbox 27.96 45.39 28.12 45.48
 """
 
