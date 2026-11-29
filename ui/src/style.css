@@ -853,3 +853,35 @@ dialog.cfull.warn { border-color: var(--amb); }
 .l-risk .ln small { color: var(--ink); }
 .lsrc { display: flex; gap: 4px; justify-content: flex-end; }
 @media (max-width: 420px) { .lr { grid-template-columns: 96px minmax(0, 1fr); } .lsrc { grid-column: 2; justify-content: flex-start; } }
+/* DRONE-VIEW-1: the simulated drone camera and the land assessment of the site under it, pinned on the map */
+.dcam { position: absolute; left: 16px; bottom: 64px; z-index: 4; width: 380px; max-width: calc(100% - 32px);
+  background: var(--white); border-radius: 12px; box-shadow: var(--lift); overflow: hidden;
+  animation: dcam-in .2s var(--ease-out); }
+@keyframes dcam-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .dcam { animation: none; } }
+.dcam header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; }
+.dcam header b { font: 700 15px/20px var(--cond); letter-spacing: .02em; }
+.dcam header .tg { font-size: 11px; padding: 0 5px; }
+.dcam-view { position: relative; height: 190px; background: #2A3A44; }
+.dcam-map { position: absolute; inset: 0; }
+.dcam-hud { position: absolute; inset: 0; pointer-events: none; color: #F2F6F4; font: 700 12px/16px var(--cond); letter-spacing: .06em;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .7); }
+.dcam-hud .rec { position: absolute; left: 10px; top: 8px; color: #FF6B6B; }
+.dcam-hud .hdg { position: absolute; right: 10px; top: 8px; }
+.dcam-hud .cross { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; opacity: .85; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .6)); }
+.dcam-hud .cross svg { width: 100%; height: 100%; }
+.dcam-hud .bl { position: absolute; left: 10px; bottom: 24px; }
+.dcam-hud .note { position: absolute; left: 10px; bottom: 7px; font-weight: 600; opacity: .85; }
+.dcam-land { padding: 8px 12px 12px; }
+.dcam-site { font: 600 15px/20px var(--sans); }
+.dcam-site .suit { font: 700 12px/16px var(--cond); letter-spacing: .06em; margin-left: 4px; color: var(--ink-2); }
+.dcam-land ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.dcam-land li { display: grid; grid-template-columns: 88px 1fr; gap: 8px; padding: 3px 0; font: 500 13px/17px var(--sans); border-top: 1px solid var(--line); }
+.dcam-land li:first-child { border-top: none; }
+.dcam-land .lv { font: 700 12px/17px var(--cond); letter-spacing: .06em; color: var(--ink-2); }
+.dcam-land .lr-risk .lv { color: var(--red); }
+.dcam-land .lr-clear .lv { color: var(--ok); }
+.dcam-land .lr-pending .lv { color: #8A6A00; }
+.dcam-land li b { font-weight: 600; }
+.dcam-ev { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 10px; font: 500 12px/18px var(--sans); color: var(--ink-2); }
+.dcam-ev .tg { font-size: 10px; padding: 0 4px; margin-left: 2px; }

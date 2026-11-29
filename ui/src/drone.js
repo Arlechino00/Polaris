@@ -6,6 +6,8 @@
 // Smoothness: the drone and its lines are drawn every animation frame. The lines go on a canvas over the map
 // (projected each frame), not through GeoJSON setData, which re-tiles in a worker and makes lines lag and jump.
 
+import { createDroneCam } from './dronecam.js'
+
 // Top-down quadcopter: body with a nose (the heading), four arms, four rotors with blades.
 export const droneSvg = (size = 18, cls = '') => `<svg class="ic drone-ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">
   <g fill="none" stroke="currentColor" stroke-linecap="round">
@@ -111,6 +113,7 @@ function trackAt(fixes, now, replay) {
 }
 
 export function createDrone(map, maplibregl) {
+  const cam = createDroneCam(map, maplibregl)
   const el = document.createElement('div')
   el.className = 'drone-mk'
   el.innerHTML = `<div class="drone-chip">${droneSvg(26, 'drone-live')}</div><div class="drone-tag"><b></b><small></small></div>`
@@ -146,9 +149,11 @@ export function createDrone(map, maplibregl) {
   let lastCrumb = 0
   let shown = null // displayed heading, eased the short way round
   let names = {}
+  let sites = {}
 
-  function set({ track, targets, replay: r = false }) {
+  function set({ track, targets, replay: r = false, sites: sf }) {
     replay = r
+    if (sf) sites = Object.fromEntries(sf.filter((f) => f.geometry?.type === 'Point').map((f) => [f.properties?.id, { ...f.properties, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }]))
     fixes = (track || []).filter((f) => f && f.ts && Number.isFinite(f.lon) && Number.isFinite(f.lat)).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts))
     names = Object.fromEntries((targets || []).map((t) => [t.id, t.name || t.id]))
     const key = (targets || []).map((t) => t.id).join(',')
@@ -162,6 +167,7 @@ export function createDrone(map, maplibregl) {
     if (want && !on) marker.addTo(map)
     if (!want && on) {
       marker.remove()
+      cam.hide()
       ctx.clearRect(0, 0, cv.width, cv.height)
     }
     on = want
@@ -236,6 +242,7 @@ export function createDrone(map, maplibregl) {
       if (trail.length > 900) trail.shift()
     }
     draw(st)
+    cam.show(st, sites[st.task], names[st.task]) // hides itself outside recon and drop
   }
   requestAnimationFrame(frame)
   return { set }
