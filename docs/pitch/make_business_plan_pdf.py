@@ -49,8 +49,8 @@ s += [Paragraph("Polaris", ParagraphStyle("T", parent=H1, fontSize=30, spaceAfte
       Paragraph("Business plan: shelter readiness and capacity-aware evacuation for civil protection",
                 ParagraphStyle("ST", parent=H2, fontSize=13, textColor=NAVY)),
       para("Draft of 29 Nov 2026, 12th CASSINI Hackathon, Challenge 2. Structured on the CASSINI Business Design Playbook "
-           "(idea, customer, problem, offer, business, pitch). Polaris is <b>civil only</b>: no targeting, no counter-drone, no defence segment "
-           "(team decision BIZPLAN-1). "
+           "(idea, customer, problem, offer, business, pitch). Polaris never does targeting or counter-drone work. The defence "
+           "and humanitarian segment (4.2) is protective and medical only (team decision BIZPLAN-1). "
            "<b>Tags:</b> ESTIMATE = our number with its assumption; OPEN = no evidence yet; ROADMAP = not built. "
            "No buyer has been interviewed; every buyer statement is a hypothesis.")]
 
@@ -63,7 +63,8 @@ s += [Paragraph("1. Executive summary", H1),
            "CO, smoke, flooding, power loss and over-crowding, so a shelter that has become a trap is flagged and its people are re-assigned; "
            "medical teams are sent only along routes reported clear."),
       para("<b>Who pays:</b> B2G civil protection: county emergency inspectorates (ISU), city halls and national civil-protection agencies. "
-           "First pilot: ISU Galati with Galati City Hall.")]
+           "First pilot: ISU Galati with Galati City Hall. Second segment: military and CIMIC medical units, missions and humanitarian "
+           "medical teams in war and disaster zones, for protective, medical-only use.")]
 
 s += [Paragraph("2. The problem", H1),
       para("After a strike or alert, the officer must decide where people can still go, from phone calls, old lists and imagery that is hours "
@@ -107,8 +108,19 @@ s += [Paragraph("Market size (ESTIMATE)", H2)] + table([
 ], [46, 84, 44]) + [para("A niche, government-procured market. The upside is Poland's larger shelter programme and positioning Polaris "
                          "as verification of the money being spent on shelter repairs.")]
 
-s += [Paragraph("Roadmap lines (not current segments)", H2)] + bullets([
-    "<b>Humanitarian / NGO medical teams:</b> the same shelter and route checks for emergency medical teams in disaster zones.",
+s += [Paragraph("4.2 Defence and humanitarian medical segment (protective, medical only)", H2),
+      para("A separate segment for the people who run medical care in war and disaster zones. Polaris gives them the same thing it gives "
+           "the civil officer: <b>shelter and medical-post status, where people and supplies can go, and which routes are reported clear</b>. "
+           "Product rules apply unchanged: <b>no targeting, no counter-drone, no threat positions</b>, and the human coordinator decides. "
+           "This segment is not in the hackathon pitch, which stays civil.")] + table([
+    ["Buyer", "Use case", "Budget route (to verify, OPEN)"],
+    ["Military medical services (field medical care)", "Sensor-monitored medical shelters and posts; route check before moving casualties and medical supplies", "National defence procurement; EU SAFE where eligible"],
+    ["CIMIC units, NATO / EU missions", "Shared picture of civilian shelters, their capacity and condition", "Mission budgets"],
+    ["Humanitarian medical teams (UN agencies, ICRC, WHO EMT, medical NGOs)", "Sensors placed before a team deploys; gas, flood, power alarms inside clinics and shelters", "ECHO humanitarian funding, donor grants"],
+], [52, 70, 52]) + [
+    para("Pricing for a deployable field kit (nodes, gateway, offline laptop, training) is OPEN. No buyer in this segment has been contacted.")]
+
+s += [Paragraph("Roadmap line", H2)] + bullets([
     "<b>B2B insurers and infrastructure operators:</b> site readiness and flood-risk data from Copernicus history and live nodes.",
 ])
 
@@ -162,6 +174,8 @@ s += [Paragraph("8. Risks and compliance", H1)] + table([
     ["Liability if a 'usable' place fails", "Never claim safety; show margin and confidence; human approves; full decision log"],
     ["Long public procurement cycles", "Pilot below tender threshold; grants fund the gap"],
     ["Big vendors add sensors", "Speed in one region, field-proven kit, open formats, published test results"],
+    ["Defence use drifts toward targeting", "Written product rule and contract clauses: protective, medical use only; no target location, tracking, counter-drone or threat positions; ethics review per deal"],
+    ["Dual-use export control (EU Reg. 2021/821)", "Legal check before any defence sale outside the EU (OPEN)"],
     ["Hardware not certified", "Certification path for gas/CO detection (OPEN); pair with certified alarms first"],
 ], [64, 110])
 
