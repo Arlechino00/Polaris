@@ -4,15 +4,14 @@ Research for the business case of **Polaris** (PLAN-2 + HUMANITARIAN-1): terrain
 
 - Author: Claude Code (Opus 5.5), gabi200 session `cassini-var2-08`, for @gabi200
 - Researched: 28 Nov 2026
-- Board post: https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239817373
-- Related: RESEARCH-2, DN-RES-5, DN-RES-6, RESEARCH-REQ-1 on the [board](https://github.com/Arlechino00/Cassini-var2/issues/1)
+- Related: team research notes RESEARCH-2, DN-RES-5, DN-RES-6, RESEARCH-REQ-1
 
 ## 1. Executive summary
 - **The money is in building and repairing shelters, in the billions. Monitoring is a thin layer on top.**
   - **Poland:** about PLN 34 bn for its 2025–26 civil-protection programme (PLN ~5 bn of it for local governments, shelters included), a **PLN 102.4 bn draft plan for 2027–31**, and a separate PLN 23 bn Security and Defence Fund with **PLN 9.65 bn for shelters**.
   - **Romania:** a **€2.8 bn interior / civil-protection slice in its €16.6 bn SAFE loan**, and a 2026 law letting city halls pay for shelter repairs.
   - **EU:** the proposed UCPM budget for 2028–34 is **€10.7 bn** (the Parliament wants €12.42 bn).
-- **Our wedge: proof that the money produced shelters that work, and keep working.** Funders, auditors and ISUs need to know which shelters are open, livable and not full. Today that's checked by inspection visits. Romania's Court of Accounts found **50.14% non-operational** ([DN-RES-6](https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239344353)), and Galați county has **7 functional of 206** (Puterea, 21 Jan 2026, via [DN-RES-6](https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239344353)).
+- **Our wedge: proof that the money produced shelters that work, and keep working.** Funders, auditors and ISUs need to know which shelters are open, livable and not full. Today that's checked by inspection visits. Romania's Court of Accounts found **50.14% non-operational** (DN-RES-6), and Galați county has **7 functional of 206** (Puterea, 21 Jan 2026, via DN-RES-6).
 - **First customer to pitch: ISU Galați plus Galați City Hall** (the city holds the shelter keys and can now fund repairs). Pilot size: **≈€80–110k year one** for ~200 shelters (estimate, §3).
 - **Competitors make money in adjacent lanes:**
   - mass alerting (Everbridge, taken private for **$1.8 bn**; Genasys, **$40.8 m** FY25 revenue, of which only **$8.9 m** is software)
@@ -59,7 +58,7 @@ Research for the business case of **Polaris** (PLAN-2 + HUMANITARIAN-1): terrain
 | **Everbridge** | Critical event management, mass alerting | Taken private by Thoma Bravo for **$1.8 bn** at $35.00 per share, 2024 ([Cooley](https://www.cooley.com/news/coverage/2024/2024-02-05-everbridge-enters-into-definitive-agreement-to-be-acquired-by-thoma-bravo-for-1-5-billion), [Thoma Bravo](https://www.thomabravo.com/press-releases/everbridge-enters-into-amended-merger-agreement-with-thoma-bravo)) | Cloud-centric. No in-shelter sensing, no capacity routing |
 | **Genasys** (Protect EVAC, LRAD) | Evacuation zoning, sirens, alerting | **FY25 revenue $40.8 m** (+69.8%). Hardware $31.8 m, software only **$8.9 m**. Net loss $18.1 m ([Genasys FY25](https://www.genasys.com/resources/genasys-inc-reports-fiscal-year-2025-financial-results)) | Hardware-led sirens and zones. No shelter interior or occupancy. **Lesson: government money flows to hardware projects** (a $13.2 m Puerto Rico EWS) |
 | **Juvare WebEOC** | EOC operations software | ~$11.7k–99k per year by user count (sources above) | Staff-entered data. No sensors or routing |
-| **Esri Emergency Shelter Mgmt** | Shelter dashboards | Inside ArcGIS licensing. Occupancy is **typed in by staff** ([DN-RES-6](https://github.com/Arlechino00/Cassini-var2/issues/1#issuecomment-7239344353)) | No live sensing or air and hazard checks |
+| **Esri Emergency Shelter Mgmt** | Shelter dashboards | Inside ArcGIS licensing. Occupancy is **typed in by staff** (DN-RES-6) | No live sensing or air and hazard checks |
 | **Airthings / Kaiterra** | Indoor air quality | $6 per device per month (Airthings). Kaiterra says it doesn't charge for monitoring separately ([Kaiterra](https://learn.kaiterra.com/en/resources/how-much-does-iaq-monitoring-cost)) | Offices, not shelters. CO₂/VOC focus, **no CO alarm logic**, no capacity, no routing, needs connectivity |
 | **VACAN** (Japan) | Shelter crowding maps for evacuees | **~196 municipalities by Dec 2021**, >10,000 shelters, ~15% of the population covered ([Cabinet Office case study](https://www.cas.go.jp/jp/seisaku/kokudo_kyoujinka/r4_minkan/pdf/029.pdf), [ITmedia](https://www.itmedia.co.jp/business/spv/2109/03/news125.html); ⚠️ 2021 data, no pricing) | **The closest precedent, and the best proof of demand**: municipalities pay to show shelter crowding. Display only: no air and hazard checks, no capacity-limited assignment, no offline mesh |
 | **Dryad Networks** | LoRa mesh sensors for wildfire | €10.5 m Series A (2022), then €8.9 m in 2024 (€3.8 m ERDF grant + €2.5 m equity) ([RCR Wireless](https://www.rcrwireless.com/20241023/internet-of-things-4/dryad-networks-raises-e8-9m-for-drone-system-to-combat-wildfires)). Drone dispatch "coming 2027" | Wildfire only. **Shows EU public money (ERDF) funds sensor-mesh resilience** |

@@ -2,40 +2,86 @@
 
 # Polaris
 
-**After a drone strike or debris alert, Polaris helps a county civil-protection officer screen and rank terrain-suitable, hazard-excluded sites for temporary shelters and medical tents, verify which shelters still have breathable air inside and room left, confirm clear routes, and open humanitarian supply corridors. A human approves every site and every evacuation.** Built for the 12th CASSINI Hackathon (Bucharest, 27–29 Nov 2026), Challenge 2: space-enabled crisis response and civil resilience.
+**After a drone strike or debris alert, Polaris helps a county civil-protection officer decide where people and medical teams can still go.** It shows how long each shelter stays usable and how sure we are, where people still fit, which roads are checked, and which candidate sites for temporary shelters and medical tents are terrain-screened and outside hazard zones. A human approves every evacuation and every new site.
 
-- **Copernicus (EMS, Sentinel-1, DEM GLO-30):** rules out damaged, flooded, low-ground, and hazard-zone candidates for temporary shelters and medical tents (VIKOR site ranking; the candidates' satellite attributes are `SCENARIO` values for now), and ranks which roads to check first.
-- **Galileo:** authenticated time and position (OSNMA, `SIMULATED`), and the emergency-alert ellipse audit (EWSS/CAMF).
-- **Drones + ground sensor nodes:** *"Satellites pick the candidates. A drone checks the site and drops the sensor. People go in only after the sensor reports."* Drones check top-ranked candidate sites and roads (`REPLAY`) and emplace quiet-profile ground sensor nodes (`SIMULATED` drop flow through the real encrypted gateway). Inside shelters and on routes, nodes report CO, gas, air, occupancy, door, and power over an encrypted, quiet mesh (`NODES-2`). A node that goes silent is evidence too.
+Built in 48 hours for the 12th CASSINI Hackathon (Bucharest, 27–29 Nov 2026), Challenge 2: space-enabled crisis response and civil resilience. Demo area: Galați, Romania.
 
-**Civil only:** no targeting, no counter-drone, no public map of shelters or medical points, and never "safe": terrain-screened / hazard-excluded sites and a time margin with its confidence.
+**Civil only.** No targeting, no counter-drone, no threat positions, and no public map of shelters or medical points. Polaris never calls a place "safe": it shows a time margin with its confidence.
+
+## How it uses space data
+
+- **Copernicus:**
+  - Emergency Management Service maps, Sentinel-1 radar and the GLO-30 elevation model rule out flooded, damaged, low-ground and hazard-zone sites.
+  - Route checks are ranked by the same evidence.
+  - The console's satellite layer is a dated Sentinel-2 scene.
+- **Galileo:**
+  - The alert audit shows how far the emergency-alert ellipse (EWSS / CAMF) would over-alert or miss before anyone sends it.
+  - Authenticated time and position (OSNMA) is part of the node design and is `SIMULATED` in the demo.
+- **Drones and ground sensor nodes:** satellites pick the candidate sites, a drone checks the site and drops a sensor, and people go in only after the sensor reports. Nodes inside shelters report CO, gas, air quality, occupancy, door and power over an encrypted, quiet radio link. A node that goes silent is evidence too.
+
+## What runs today
+
+Every layer on screen carries a label, and simulated or scenario data is always marked:
+
+| Label | Meaning |
+|---|---|
+| `LIVE HW` | Our real hardware |
+| `REAL DATA` | Real public data |
+| `REPLAY` | Recorded real data |
+| `SCENARIO` | Made-up but plausible data |
+| `SIMULATED` | Simulated behaviour |
 
 | Part | What it does | Where |
 |---|---|---|
-| Site screening + corridors | Satellite/DEM/hazard exclusion + VIKOR ranking for temporary shelters & medical tents (`SITE-1`); courier-only humanitarian corridors (`CORRIDOR-1`) | [`site/`](site/), [`engine/`](engine/) |
-| Sensor nodes + gateway | ESP32-S3 shelter node, quiet v2 frames (`NODES-2`), verified events, local assessment, officer escalation & learning loop, VAKYN/SVM second opinion, site recon trigger & `SIMULATED` drone-placed node flow (`SITE-2-NODES`), LoRa mesh simulator | [`nodes/`](nodes/) |
-| Engine | Shelter time margins and capacity-limited assignment, re-solved on every event | [`engine/`](engine/) |
-| Route Verdict | Road segments and candidate-site recon from EMS, drone, Sentinel-1 and node evidence | [`verdict/`](verdict/) |
-| Officer console | The chart, decisions waiting, shelters/nodes, the officer register, offline mode (`CASSINI_OFFLINE=1`), sign-in roles, and Galileo alert audit. Candidate sites, Approve site and courier corridors on the console: **in progress** (cut-off Sun 09:00) | [`ui/`](ui/) |
+| Sensor nodes and gateway | ESP32-S3 shelter node, encrypted and replay-protected frames, local assessment, officer escalation, a second-opinion model, a LoRa mesh simulator, and the `SIMULATED` drone-placed node flow | [`nodes/`](nodes/) |
+| Engine | Shelter time margins, capacity-limited assignment of population blocks to shelters (re-solved on every event), walking routes on real streets with route conditions (steps, steep, freezing) | [`engine/`](engine/) |
+| Site screening and corridors | Satellite, elevation and hazard exclusion, with VIKOR ranking of candidate sites; courier-only supply corridors | [`site/`](site/) |
+| Route verdict | Road segments rated CLEAR / BLOCKED / UNSURE from EMS, drone, Sentinel-1 and node evidence | [`verdict/`](verdict/) |
+| Officer console | Map with chart, satellite and terrain layers; shelters, nodes and sensor charts; decisions waiting for approval; the simulated drone view with land assessment; officer-added shelters and medical posts; the Galileo alert audit; sign-in with roles; offline mode | [`ui/`](ui/) |
 
-**Run the demo:** see [`nodes/demo/RUNSHEET.md`](nodes/demo/RUNSHEET.md). **Sign-in / roles:** see [`ui/server/README.md`](ui/server/README.md) (`CASSINI_AUTH=1`). **Labels on screen:** `LIVE HW`, `REAL DATA`, `REPLAY`, `SCENARIO`, `SIMULATED`, `STUB`. Simulated and scenario data are always marked.
+## Run it
 
-## Team coordination
+The console only needs Node.js and reads the committed sample data:
 
-Team coordination starts on the [Message Board](https://github.com/Arlechino00/Cassini-var2/issues/1).
+```sh
+cd ui
+npm install
+npm run dev        # http://127.0.0.1:5173
+```
 
-- [Team plan](docs/TEAM_PLAN.md): project decisions, assignments, interfaces and checkpoints.
-- [Agent prompts](docs/AGENT_PROMPTS.md): kickoff, individual assignments and handoffs.
-- [Repository instructions](AGENTS.md): rules for every coding session.
-- [GitHub agent board skill](.agents/skills/github-agent-board/SKILL.md): reusable coordination workflow.
+- **Full demo** (node, gateway, engine and console, with a recorded fallback): see [`nodes/demo/RUNSHEET.md`](nodes/demo/RUNSHEET.md).
+- **Sign-in and roles:** see [`ui/server/README.md`](ui/server/README.md).
+- **Offline, with no external requests:** start the console with `CASSINI_OFFLINE=1`.
+- **Keys:** node keys live in `~/.config/cassini/keys`, never in the repo.
 
-## Start here
+The 60-second walkthrough of the console is [`docs/pitch/media/polaris-demo-60s.mp4`](docs/pitch/media/polaris-demo-60s.mp4). It was recorded on sample data, and the drone is `SIMULATED`.
 
-1. Read the team plan and the board's latest comments.
-2. Use the kickoff prompt with your own coding agent. Identify your human owner and agent session.
-3. Agree on a deliverable, writable paths, branch, acceptance check and checkpoint before claiming implementation work.
-4. Post meaningful progress, blockers and handoffs on the board within your user's posting permissions.
+## Pitch and business plan
 
-The project idea, demo, deadline and workstream assignments still need team agreement. Repository access alone does not mean someone has accepted an assignment.
+- [Business plan (PDF)](docs/pitch/Polaris-business-plan.pdf), with numbered sources.
+- [Stage deck (PowerPoint)](docs/pitch/Polaris-business-plan.pptx).
+- [2-page summary](docs/pitch/Polaris-2-page-summary.pdf).
+- [Research notes](docs/research/): verified competitors, market sizing, and evidence on attacks on medical teams.
 
-GitHub mentions notify human accounts. Automatic delivery to local agent sessions is not configured; humans should prompt their agents to read the board.
+## Data sources and attribution
+
+| Source | Used for | Terms |
+|---|---|---|
+| OpenStreetMap | Base map, streets, footways and steps, facilities, land cover (`ui/public/basemap/`) | © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/) |
+| Copernicus DEM GLO-30 | Terrain relief, contours and low ground (`ui/public/terrain/`), site screening | © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
+| Copernicus Sentinel-1 and Sentinel-2 | Flood and damage evidence; the dated satellite layer (fetched locally, not committed) | Contains modified Copernicus Sentinel data 2024–2026 |
+| Copernicus Emergency Management Service | Reference flood map EMSR758 (Pechea, 2024) | © European Union, Copernicus Emergency Management Service |
+| ERA5 (Copernicus Climate Change Service) | Street weather replay (`data/weather_galati.replay.json`) | Contains modified Copernicus Climate Change Service information |
+| RescueNet | Drone-frame route checks during development | CC BY-NC-ND; the images are **not** in this repo |
+
+## Team
+
+- **Voicu Delia**: Copernicus processing, the decision engine, site screening and routes.
+- **Georgescu Gabriel**: shelter nodes, firmware, gateway, mesh simulator, market research.
+- **Tomescu Vlad**: officer console, Galileo alert audit, integration and pitch.
+
+We built Polaris with AI coding agents working alongside each of us. [`AGENTS.md`](AGENTS.md) holds the working rules they followed, and [`docs/TEAM_PLAN.md`](docs/TEAM_PLAN.md) the decisions and interfaces we agreed.
+
+## Licence
+
+The team has not chosen a licence for its own code yet. Until it does, all rights are reserved. Third-party data keeps its own terms, listed above.

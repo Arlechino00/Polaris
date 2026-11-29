@@ -5,7 +5,7 @@ Copernicus EMSR758 AOI03 Pechea DEL polygons. Writes a widescreen PNG styled in 
 Polaris / Danube Pilot Chart palette.
 
 Usage:
-  python verdict/plot_s1_pechea.py D:\\Projects\\cassini-data\\raw\\emsr758\\del --out data/build/s1_pechea_slide.png
+  python verdict/plot_s1_pechea.py <data-dir>/raw/emsr758/del --out data/build/s1_pechea_slide.png
 """
 
 import argparse

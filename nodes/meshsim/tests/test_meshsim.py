@@ -12,7 +12,7 @@ from meshsim import DutyCycle, Scenario, airtime_ms, run  # noqa: E402
 
 def test_airtime_matches_semtech_formula():
     # 32 B, SF9/125 kHz, CR4/5, 8-symbol preamble, explicit header, CRC: 246.8 ms
-    # (computed independently by both teams on the board).
+    # (computed independently by two team members).
     assert airtime_ms(32, sf=9) == pytest.approx(246.8, abs=0.1)
     assert airtime_ms(51, sf=12) > airtime_ms(51, sf=9) > airtime_ms(51, sf=7)
 
