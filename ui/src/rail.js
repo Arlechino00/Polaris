@@ -3,6 +3,7 @@
 import { droneSvg } from './drone.js'
 import { levelOf } from './chartfull.js'
 import { dtg, esc, hm, hmz, hours, margin, reasonText, readingText, truthOf, when } from './fmt.js'
+import { SOURCES, STATES, landRows, sourcesUsed } from './land.js'
 
 const STATUS = {
   ok: { c: 'var(--ok)', t: 'OK' },
@@ -516,8 +517,31 @@ const SITE_KIND = { shelter: 'Temporary shelter', medpoint: 'Medical post' }
 const SITE_ORDER = { VERIFIED: 0, RANKED: 1, REJECTED: 2, EXCLUDED: 3 }
 const SITE_OVR = [['no_drone_available', 'No drone available'], ['checked_on_site', 'Checked on site'], ['other', 'Other']]
 const DRONE = droneSvg(18)
-const SITE_REASON = { 'not sensed': 'No ground sensor near the site', 'no recent sensor readings': 'No recent ground sensor reading', 'DEM terrain data incomplete': 'Terrain data incomplete' }
-const isDroneReason = (r) => /drone|awaiting drone|sensor silent/i.test(r) && !/^(gas alarm|CO |smoke|GNSS)/.test(r)
+const srcTag = (k) => `<span class="src src-${k}">${SOURCES[k].t}</span>`
+
+// The land assessment of one site: every risk the screen checks, its state as a word, and the source that checked it.
+function landGrid(p) {
+  const { rows, other } = landRows(p)
+  return `<ul class="land" aria-label="Land assessment of ${esc(p.id)}">${rows.map((r) => `<li class="lr l-${r.state}">
+      <span class="ls"><i aria-hidden="true"></i>${STATES[r.state]}</span>
+      <span class="ln"><b>${esc(r.name)}</b><small>${esc(r.detail)}</small></span>
+      <span class="lsrc">${r.src.map(srcTag).join('')}</span></li>`).join('')}</ul>
+    ${other.length ? `<p class="why">${other.map(esc).join(' · ')}</p>` : ''}`
+}
+
+// The tab's head: what the land assessment is and how many sites each source has looked at.
+function landHead(sites) {
+  const used = sites.map((x) => sourcesUsed(x.properties))
+  const n = (k) => used.filter((u) => u[k]).length
+  const count = (st) => sites.filter((x) => x.properties.suitability === st).length
+  const verdicts = [['VERIFIED', 'verified'], ['RANKED', 'in check'], ['REJECTED', 'rejected'], ['EXCLUDED', 'excluded']]
+    .map(([s, t]) => count(s) && `${count(s)} ${t}`).filter(Boolean).join(' · ')
+  return `<div class="card landhead">
+    <p class="lbl">Land assessment</p>
+    <p class="lh">Is this ground safe to send people to? Every candidate site is checked for the conflict or hazard zone, flooding, terrain, air and fire, and an on-site look.</p>
+    <div class="lsources">${['sat', 'drone', 'sensor'].map((k) => `<div class="lsrcbox">${srcTag(k)}<b>${n(k)}<small> / ${sites.length} sites</small></b><span>${esc(SOURCES[k].d)}</span></div>`).join('')}</div>
+    <p class="fine">${sites.length} candidate sites · ${esc(verdicts)}</p></div>`
+}
 
 // What the drone has done for this site, in one line (the SITE-2 rule: check the site, drop a sensor, wait).
 function droneLine(p) {
@@ -543,9 +567,8 @@ export function sitesTab(v) {
   const cards = sites.map((x) => {
     const p = x.properties
     const st = p.suitability
-    const other = (p.reasons || []).filter((r) => !isDroneReason(r) && r !== 'hazard-excluded / terrain-screened')
     const meta = [p.capacity != null && `${p.capacity} ${p.kind === 'medpoint' ? 'stretchers' : 'people'}`, p.vikor_q != null && `Q ${p.vikor_q.toFixed(2)}`,
-      (p.evidence || []).length && (p.evidence || []).join(' · ')].filter(Boolean).join(' · ')
+      (p.evidence || []).length && `evidence ${(p.evidence || []).join(' · ')}`].filter(Boolean).join(' · ')
     let act = ''
     if (v.write && st === 'VERIFIED') act = `<div class="btns"><button class="pri" data-site-approve="${esc(p.id)}">Approve site</button></div>`
     else if (v.write && st === 'RANKED') {
@@ -557,8 +580,7 @@ export function sitesTab(v) {
     return `<div class="card site s-${st.toLowerCase()}">
       <div class="dt"><button type="button" class="link" data-site-focus="${esc(p.id)}"><b>${esc(p.id)} · ${esc(SITE_KIND[p.kind] || p.kind)}</b></button>
         <span class="stag">${st}${p.rank ? ` #${p.rank}` : ''}</span></div>
-      <p class="drone">${DRONE}<span>${esc(droneLine(p))}</span></p>
-      ${other.length ? `<p class="why">${other.map((r) => esc(SITE_REASON[r] || r)).join(' · ')}</p>` : ''}
+      ${landGrid(p)}
       <p class="fine">${esc(meta)} <span class="tg">${esc(p.label || 'SCENARIO')}</span>${p.visibility === 'officer' ? ' <span class="tg">OFFICERS ONLY</span>' : ''}</p>
       ${act}</div>`
   }).join('')
@@ -566,5 +588,5 @@ export function sitesTab(v) {
     const c = x.properties
     return `<div class="corr"><p><b>${esc(c.id)}</b> ${esc(c.from)} → ${esc(c.to_name || c.to || 'none')}</p><span>${c.minutes != null ? `${Math.round(c.minutes)} min · ` : ''}${esc(c.status)}${c.unsure_segments ? ` · ${c.unsure_segments} unsure segment${c.unsure_segments > 1 ? 's' : ''}` : ''}</span>${condList(c.conditions)}</div>`
   }).join('')}` : ''
-  return qHtml + cards + cor
+  return landHead(v.sites) + qHtml + cards + cor
 }
