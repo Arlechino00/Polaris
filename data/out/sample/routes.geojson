@@ -1,269 +1,269 @@
 {
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0362166,
-            45.438496
-          ],
-          [
-            28.0361877,
-            45.4388737
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R1",
-        "edge": null,
-        "frame_id": "15411",
-        "osnma": true,
-        "verdict": "CLEAR",
-        "conf": 0.9571,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": null,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0550879,
-            45.4293983
-          ],
-          [
-            28.055202,
-            45.4292231
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R2",
-        "edge": null,
-        "frame_id": "11346",
-        "osnma": true,
-        "verdict": "BLOCKED",
-        "conf": 0.9299,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": null,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0341125,
-            45.4390994
-          ],
-          [
-            28.0332648,
-            45.4391919
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R3",
-        "edge": null,
-        "frame_id": "15386",
-        "osnma": true,
-        "verdict": "BLOCKED",
-        "conf": 0.95,
-        "source": "REPLAY",
-        "label": "SCENARIO",
-        "evidence": "EMS",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": null,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0620683,
-            45.4390162
-          ],
-          [
-            28.0615238,
-            45.4378254
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R4",
-        "edge": null,
-        "frame_id": null,
-        "osnma": null,
-        "verdict": "UNSURE",
-        "conf": 0.0,
-        "source": "REPLAY",
-        "label": "SIMULATED",
-        "evidence": "S1",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": 1,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0444279,
-            45.4442651
-          ],
-          [
-            28.0439889,
-            45.4451105
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R5",
-        "edge": null,
-        "frame_id": "11553",
-        "osnma": false,
-        "verdict": "UNSURE",
-        "conf": 0.581,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": 2,
-        "drone_rank": null,
-        "triage_note": "The road is severely damaged with a car missing from the right lane. There is a lot of debris on the road and a few trees are missing."
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.054973,
-            45.4297631
-          ],
-          [
-            28.0549654,
-            45.429714
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R6",
-        "edge": null,
-        "frame_id": "12327",
-        "osnma": false,
-        "verdict": "UNSURE",
-        "conf": 0.5164,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": 3,
-        "drone_rank": null,
-        "triage_note": "The road is in poor condition with visible debris and damaged buildings."
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.055592,
-            45.4406814
-          ],
-          [
-            28.055644,
-            45.4406857
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R7",
-        "edge": null,
-        "frame_id": "11392",
-        "osnma": true,
-        "verdict": "UNSURE",
-        "conf": 0.5934,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": 4,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            28.0680641,
-            45.435355
-          ],
-          [
-            28.0663801,
-            45.4343918
-          ]
-        ]
-      },
-      "properties": {
-        "id": "R8",
-        "edge": null,
-        "frame_id": "14093",
-        "osnma": true,
-        "verdict": "CLEAR",
-        "conf": 0.8175,
-        "source": "LADI-v2 (RescueNet)",
-        "label": "SIMULATED",
-        "evidence": "DRONE",
-        "node": null,
-        "obs_ts": null,
-        "s1_change": 0.0,
-        "s1_rank": null,
-        "drone_rank": null,
-        "triage_note": null
-      }
-    }
-  ]
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0362166,
+      45.438496
+     ],
+     [
+      28.0361877,
+      45.4388737
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R1",
+    "edge": null,
+    "frame_id": "15411",
+    "osnma": true,
+    "verdict": "CLEAR",
+    "conf": 0.9571,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": null,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0550879,
+      45.4293983
+     ],
+     [
+      28.055202,
+      45.4292231
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R2",
+    "edge": null,
+    "frame_id": "11346",
+    "osnma": true,
+    "verdict": "BLOCKED",
+    "conf": 0.9299,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": null,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0341125,
+      45.4390994
+     ],
+     [
+      28.0332648,
+      45.4391919
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R3",
+    "edge": null,
+    "frame_id": "15386",
+    "osnma": true,
+    "verdict": "BLOCKED",
+    "conf": 0.95,
+    "source": "REPLAY",
+    "label": "SCENARIO",
+    "evidence": "EMS",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": null,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0620683,
+      45.4390162
+     ],
+     [
+      28.0615238,
+      45.4378254
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R4",
+    "edge": null,
+    "frame_id": null,
+    "osnma": null,
+    "verdict": "UNSURE",
+    "conf": 0.0,
+    "source": "REPLAY",
+    "label": "SIMULATED",
+    "evidence": "S1",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": 1,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0444279,
+      45.4442651
+     ],
+     [
+      28.0439889,
+      45.4451105
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R5",
+    "edge": null,
+    "frame_id": "11553",
+    "osnma": false,
+    "verdict": "UNSURE",
+    "conf": 0.581,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": 2,
+    "drone_rank": null,
+    "triage_note": "The road is severely damaged with a car missing from the right lane. There is a lot of debris on the road and a few trees are missing."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.054973,
+      45.4297631
+     ],
+     [
+      28.0549654,
+      45.429714
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R6",
+    "edge": null,
+    "frame_id": "12327",
+    "osnma": false,
+    "verdict": "UNSURE",
+    "conf": 0.5164,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": 3,
+    "drone_rank": null,
+    "triage_note": "The road is in poor condition with visible debris and damaged buildings."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.055592,
+      45.4406814
+     ],
+     [
+      28.055644,
+      45.4406857
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R7",
+    "edge": null,
+    "frame_id": "11392",
+    "osnma": true,
+    "verdict": "UNSURE",
+    "conf": 0.5934,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": 4,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      28.0680641,
+      45.435355
+     ],
+     [
+      28.0663801,
+      45.4343918
+     ]
+    ]
+   },
+   "properties": {
+    "id": "R8",
+    "edge": null,
+    "frame_id": "14093",
+    "osnma": true,
+    "verdict": "CLEAR",
+    "conf": 0.8175,
+    "source": "LADI-v2 (RescueNet)",
+    "label": "SIMULATED",
+    "evidence": "DRONE",
+    "node": null,
+    "obs_ts": null,
+    "s1_change": 0.0,
+    "s1_rank": null,
+    "drone_rank": null,
+    "triage_note": null
+   }
+  }
+ ]
 }

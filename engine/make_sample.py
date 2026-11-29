@@ -133,19 +133,34 @@ def on_streets(weather):
 
     def ll(c):
         return {"lon": c[0], "lat": c[1]}
+    # verdict/precompute.py owns the route verdicts once it has run (LADI-v2 frames carry a frame_id): keep its
+    # segments rather than overwrite them with the hand-placed R1-R3 below
+    pre = os.path.join(OUT, "routes.geojson")
+    if os.path.exists(pre):
+        with open(pre, encoding="utf-8") as fh:
+            kept = json.load(fh).get("features", [])
+        if any("frame_id" in (f.get("properties") or {}) for f in kept):
+            routes["features"] = kept
+    if not any("frame_id" in (r.get("properties") or {}) for r in routes["features"]):
+        for r in routes["features"]:
+            cs = r["geometry"]["coordinates"]
+            path, _ = engine.walk_path(ll(cs[0]), ll(cs[-1]), graph=graph)
+            if path:
+                r["geometry"]["coordinates"] = path  # several street edges, so "edge" stays None
+    # walks go around BLOCKED segments, as the engine's solve does, and name only the segments they really use
+    working = graph.copy()
+    working.remove_edges_from([e for r in routes["features"] if r["properties"].get("verdict") == "BLOCKED"
+                               for e in engine._feature_edges(r, graph)])
+    route_edges = engine._route_edge_map(routes["features"])
     for fl in assignment["flows"]:
         if fl["path"]:
             a, b = ll(fl["path"][0]), ll(fl["path"][-1])
-            path, edges = engine.walk_path(a, b, graph=graph)
+            path, edges = engine.walk_path(a, b, graph=working)
             if path:
                 fl["path"], fl["path_edges"] = path, edges
-                fl["walk_min"] = round(engine.walk_min(a, b, graph=graph, dist={}))
+                fl["walk_min"] = round(engine.walk_min(a, b, graph=working, dist={}))
                 fl["conditions"] = engine.route_conditions(path, weather=weather)  # None without numpy + shapely
-    for r in routes["features"]:
-        cs = r["geometry"]["coordinates"]
-        path, _ = engine.walk_path(ll(cs[0]), ll(cs[-1]), graph=graph)
-        if path:
-            r["geometry"]["coordinates"] = path  # several street edges, so "edge" stays None
+                fl["route_ids"] = engine._match_route_ids(edges, route_edges)
     assignment["walk_model"] = engine.walk_model()
     return True
 
