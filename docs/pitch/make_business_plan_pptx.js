@@ -41,7 +41,7 @@ let s;
 pres.addSection({ title: "Intro" });
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Intro" });
 T(s, "Polaris");
-s.addText("Safe passage and protected shelter for medical teams and civilians in strike, war and disaster zones", { placeholder: "body" });
+s.addText("Protected passage and shelter for medical teams and civilians in strike, war and disaster zones", { placeholder: "body" });
 s.addNotes("Business plan deck. Built from docs/pitch/make_business_plan_pdf.py content. Numbers marked ESTIMATE or OPEN are unvalidated.");
 
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "Intro" });

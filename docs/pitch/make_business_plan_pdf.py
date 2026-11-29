@@ -46,7 +46,7 @@ def footer(cv, doc):
 
 s = []
 s += [Paragraph("Polaris", ParagraphStyle("T", parent=H1, fontSize=30, spaceAfter=2)),
-      Paragraph("Business plan: safe passage and protected shelter for people working in strike, war and disaster zones",
+      Paragraph("Business plan: protected passage and shelter for people working in strike, war and disaster zones",
                 ParagraphStyle("ST", parent=H2, fontSize=13, textColor=NAVY)),
       para("Draft of 29 Nov 2026, 12th CASSINI Hackathon, Challenge 2. Structured on the CASSINI Business Design Playbook "
            "(idea, customer, problem, offer, business, pitch). "
@@ -105,7 +105,7 @@ s += [PageBreak(), Paragraph("4. Customers and markets", H1),
       ] + table([
           ["Buyer", "Use case", "Budget route (to verify)"],
           ["Armed forces medical services (Role 1–2 field medical care)", "Route check before casualty evacuation; sensor-monitored field hospital and medical shelter", "National defence procurement; EU SAFE loans (RO €16.6 bn plan); NATO DIANA accelerator (OPEN)"],
-          ["CIMIC units, NATO / EU CSDP missions", "Civil–military cooperation: shared picture of shelters and safe corridors for civilians", "Mission budgets; European Defence Fund calls (OPEN)"],
+          ["CIMIC units, NATO / EU CSDP missions", "Civil–military cooperation: shared picture of shelters and protected corridors for civilians", "Mission budgets; European Defence Fund calls (OPEN)"],
           ["UN agencies, ICRC, WHO Emergency Medical Teams, medical NGOs", "Before deploying a team: forward sensors and drone check; inside clinics/shelters: gas, flood, power alarms", "ECHO humanitarian funding; donor grants; NGO procurement"],
           ["International NGOs (INGOs), e.g. MSF, IRC, Save the Children, Mercy Corps (examples, not contacted)", "Staff and patient safety in clinics, shelters and convoys: sensor-monitored sites, route check before moving teams and supplies, duty-of-care log", "Institutional donors (ECHO, national aid agencies); INGO security and operations budgets (OPEN)"],
           ["INSO (International NGO Safety Organisation), potential partner and channel", "Shares safety information with member NGOs in crisis countries; Polaris shelter and route status could feed its advisories, and INSO could reach INGOs for us", "Partnership, not a buyer yet (OPEN: not contacted)"],
@@ -124,7 +124,7 @@ s += [Paragraph("4.3 B2B: private sector", H2)] + table([
     ["Buyer", "Need", "Polaris product"],
     ["Private security companies", "Protect staff and client sites in high-risk regions; duty of care", "Sensor kit + console subscription; route risk before moves"],
     ["Critical-infrastructure operators (energy, water, telecom)", "Staff shelters, site monitoring; EU CER and NIS2 resilience duties", "Shelter nodes + readiness reports"],
-    ["Construction and real-estate developers", "Is this land safe to build on? Flood history, ground movement, access routes", "<b>Land-risk report</b> from historical and current Copernicus data (EMS flood maps, Sentinel-1, European Ground Motion Service)"],
+    ["Construction and real-estate developers", "How exposed is this land? Flood history, ground movement, access routes", "<b>Land-risk report</b> from historical and current Copernicus data (EMS flood maps, Sentinel-1, European Ground Motion Service)"],
     ["Insurers and reinsurers", "Price flood and conflict exposure of assets", "Site-risk data feed, portfolio screening"],
     ["NGOs and companies rebuilding post-conflict (e.g. Ukraine)", "Where to rebuild, which sites are reachable and usable", "Land-risk report + temporary site monitoring"],
 ], [48, 62, 64]) + [
