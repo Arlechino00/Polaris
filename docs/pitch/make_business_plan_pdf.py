@@ -256,7 +256,7 @@ s += [Paragraph("9. Team and next steps", H1),
     ["Georgescu Gabriel", "Embedded hardware, radio and cryptography (shelter nodes, gateway)", "Embedded software engineer, experience in the AI industry"],
     ["Tomescu Vlad", "UI, integration and business", "Java backend and frontend developer, 5 years in software"],
 ], [36, 66, 72]) + [
-      para("<b>Team awards:</b> 2nd place in Romania at the 11th CASSINI Hackathon; a TechChallenge award for similar sensors for indoor "
+      para("<b>Team awards:</b> 2nd place in Romania at the 11th CASSINI Hackathon; a Techallenge award for similar sensors for indoor "
            "monitoring; EESTEC Olympics 14 (exact award names and years to be confirmed)."),
       para("<b>Gaps:</b> public-sector and defence sales, Romanian procurement, legal and certification, a field medical advisor."),
       ] + bullets([
