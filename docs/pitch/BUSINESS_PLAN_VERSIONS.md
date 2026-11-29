@@ -1,9 +1,8 @@
 # Business plan: two versions to compare
 
-- **v1, 7 pages:** [Polaris-business-plan-v1-7page.pdf](Polaris-business-plan-v1-7page.pdf) (first draft, commit `b2a7d84`). All three segments as full sections.
-- **Current, 5 pages:** [Polaris-business-plan.pdf](Polaris-business-plan.pdf) (built by `make_business_plan_pdf.py`, on `main`). Civil-first, with a protective medical-only defence segment (BIZPLAN-1 option 1).
+**Decision BIZPLAN-2 (29 Nov 2026):** v1 is the base. `Polaris-business-plan.pdf` is now rebuilt from v1 with the verified competitor table (`docs/research/competitors-verified.md`), real names and INSO/INCAS as *potential* partners. The old 5-page version stays in git history (commit `ef5a10f`); no second PDF is kept in `docs/pitch/`.
 
-v1 has unverified competitors (Palantir, ATAK tools, ICEYE, Jupiter Intelligence) and uses GitHub handles. Both versions will need the verified competitor table.
+The table below compares v1 with the 5-page version it replaced. v1's unverified competitors are gone from the rebuilt PDF.
 
 | Part | v1 (7 pages) | Current (5 pages) |
 |---|---|---|
@@ -20,9 +19,3 @@ v1 has unverified competitors (Palantir, ATAK tools, ICEYE, Jupiter Intelligence
 | Risks | Targeting drift and export control | Same two rows, plus leaked locations |
 | Team | GitHub handles | Voicu Delia, Georgescu Gabriel, Tomescu Vlad |
 | Next steps | Decide scope; legal opinion on defence sales | Flood sensor, buyer talks, pricing, verified competitors |
-
-## Questions for each human
-
-1. Which version should be the base: v1, the current one, or a merge?
-2. Should B2B (land-risk reports for construction and insurers) be a full section again?
-3. Should the defence segment be the priority (v1) or the second segment (current)?
