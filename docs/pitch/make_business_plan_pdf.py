@@ -122,11 +122,11 @@ s += [Paragraph("4.2 B2G civil: civil protection and municipalities", H2),
 
 s += [Paragraph("4.3 B2B: private sector", H2)] + table([
     ["Buyer", "Need", "Polaris product"],
-    ["Private security companies", "Protect staff and client sites in high-risk regions; duty of care", "Sensor kit + console subscription; route risk before moves"],
-    ["Critical-infrastructure operators (energy, water, telecom)", "Staff shelters, site monitoring; EU CER and NIS2 resilience duties", "Shelter nodes + readiness reports"],
-    ["Construction and real-estate developers", "How exposed is this land? Flood history, ground movement, access routes", "<b>Land-risk report</b> from historical and current Copernicus data (EMS flood maps, Sentinel-1, European Ground Motion Service)"],
-    ["Insurers and reinsurers", "Price flood and conflict exposure of assets", "Site-risk data feed, portfolio screening"],
     ["NGOs and companies rebuilding post-conflict (e.g. Ukraine)", "Where to rebuild, which sites are reachable and usable", "Land-risk report + temporary site monitoring"],
+    ["Construction and real-estate developers", "How exposed is this land? Flood history, ground movement, access routes", "<b>Land-risk report</b> from historical and current Copernicus data (EMS flood maps, Sentinel-1, European Ground Motion Service)"],
+    ["Critical-infrastructure operators (energy, water, telecom)", "Staff shelters, site monitoring; EU CER and NIS2 resilience duties", "Shelter nodes + readiness reports"],
+    ["Insurers and reinsurers", "Price flood and conflict exposure of assets", "Site-risk data feed, portfolio screening"],
+    ["Private security companies", "Protect staff and client sites in high-risk regions; duty of care", "Sensor kit + console subscription; route risk before moves"],
 ], [48, 62, 64]) + [
     para("The land-risk report reuses the engine and data pipeline we already have (site screening, terrain, flood extent), so it is the "
          "cheapest line to start earning early, while long public procurement cycles run.")]
